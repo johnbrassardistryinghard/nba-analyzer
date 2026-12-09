@@ -24,7 +24,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - `data/warehouse/<date>/{players,teams}_joined.parquet` – wide pre-model tables (gitignored); `nba build` rescoring reads these
 - `data/snapshots/<date>/{players,teams}.parquet + meta.json` – slim scored snapshots (**committed**, ~90 KB/day). `meta.coverage` = full | partial | backfill
 - `data/runs.parquet` – run history (committed); `data/warehouse.duckdb` – views over all snapshots
-- Backfilled snapshots (opening night → 2026-12-07) come from date-filtered stats.nba.com only: no BBRef (BPM/VORP/WS/PER) and no pbpstats on/off, so composites re-weight over available metrics.
+- Backfilled snapshots (opening night → 2026-12-07) come from date-filtered stats.nba.com only: no BBRef (BPM/VORP/WS/PER) and no pbpstats on/off, so `fallbacks:` in weights.yaml substitute stats.nba.com proxies (PIE, on-court ratings, STL/BLK per game) and composites re-weight over what is available.
 
 ## Commands
 - uv run nba doctor             # source health check
