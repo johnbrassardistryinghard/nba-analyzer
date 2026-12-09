@@ -57,6 +57,7 @@ partial refresh if no snapshot today. docs/ is NOT tracked on main.
 - [x] 7 comps + head-to-head ; [x] 8 static site (docs/) ; [x] 9 automation (workflows untested on GitHub until a remote exists)
 - [x] DPOY uses its own `dpoy` block (defense_score + raw DBPM + RAPM D + DWS + BLK% + minutes, league-wide
       percentiles); backtest top-5 overlap 0.29 -> 0.60. Player rankings keep position-adjusted defense_score.
-- [ ] Owner to-do: review DRAFT weights; decide impact_block; GitHub repo + Pages on gh-pages (private repo
+- [x] impact_block = player_impact_ensemble (2026-12-09; RAPM+BPM only until DARKO/LEBRON CSVs arrive)
+- [ ] Owner to-do: review DRAFT weights; GitHub repo + Pages on gh-pages (private repo
       needs Pro); DARKO/LEBRON CSVs
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post

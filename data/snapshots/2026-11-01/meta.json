@@ -17,7 +17,7 @@
   "unmatched_pct_bbref": null,
   "network_calls": 8,
   "cache_hits": 3,
-  "rescored_at": "2026-12-09 06:19:29.300012",
+  "rescored_at": "2026-12-09 06:22:10.615580",
   "small_sample_method": "empirical_bayes",
   "awards": "ok (3 awards)",
   "sim": "ok (0.5s)"

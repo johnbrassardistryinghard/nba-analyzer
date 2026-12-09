@@ -136,7 +136,7 @@ blocks:
 # impact_block chooses which block feeds impact_score (and so Best Player):
 #   player_impact          = the Excel-style block above (BPM/VORP/WS48/PER/on-off)
 #   player_impact_ensemble = the ensemble block below (stops triple-counting BPM)
-impact_block: player_impact
+impact_block: player_impact_ensemble
 # Ensemble members: z-scored vs qualified players, weighted, missing members re-weighted.
 # xRAPM is NOT a member (it already blends BPM). EPM/DARKO/LEBRON enter when their CSVs exist.
 ensemble:
