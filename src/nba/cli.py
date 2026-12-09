@@ -1,0 +1,254 @@
+"""`nba` command-line interface."""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import subprocess
+import sys
+from pathlib import Path
+
+import polars as pl
+import typer
+from rich.console import Console
+from rich.logging import RichHandler
+from rich.table import Table
+
+from nba import paths
+
+for _stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
+app = typer.Typer(help="NBA Season Analyzer v2", no_args_is_help=True, add_completion=False)
+schedule_app = typer.Typer(help="Install/remove the daily Windows scheduled task.")
+app.add_typer(schedule_app, name="schedule")
+console = Console()
+TASK_NAME = "nba-update"
+
+
+def _setup_logging(verbose: bool, logfile: Path | None = None) -> None:
+    handlers: list[logging.Handler] = [RichHandler(console=console, show_path=False)]
+    if logfile:
+        logfile.parent.mkdir(parents=True, exist_ok=True)
+        fh = logging.FileHandler(logfile, encoding="utf-8")
+        fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        handlers.append(fh)
+    logging.basicConfig(level=logging.DEBUG if verbose else logging.INFO, handlers=handlers, force=True,
+                        format="%(message)s")
+    for noisy in ("urllib3", "requests"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
+def _date(s: str | None) -> dt.date:
+    return dt.date.fromisoformat(s) if s else dt.date.today()
+
+
+def _print_top(players: pl.DataFrame, teams: pl.DataFrame, n: int = 10) -> None:
+    t = Table(title=f"Top {n} players (Best Player, qualified)")
+    for c in ["#", "Player", "Tm", "Pos", "Best", "Off", "Def", "Imp", "2-Way", "Tier"]:
+        t.add_column(c)
+    top = players.filter(pl.col("qualified")).sort("best_player", descending=True, nulls_last=True).head(n)
+
+    def f(v):
+        return "—" if v is None else f"{v:.1f}"
+    for i, r in enumerate(top.iter_rows(named=True), 1):
+        t.add_row(str(i), r["name"], r["team"] or "", r.get("pos_group") or "", f(r["best_player"]),
+                  f(r["offense_score"]), f(r["defense_score"]), f(r["impact_score"]), f(r["two_way_score"]),
+                  r["tier"] or "")
+    console.print(t)
+    tt = Table(title=f"Top {n} teams (Power)")
+    for c in ["#", "Team", "W-L", "NRtg", "SRS", "Power", "Off#", "Def#"]:
+        tt.add_column(c)
+    for r in teams.sort("power_score", descending=True, nulls_last=True).head(n).iter_rows(named=True):
+        tt.add_row(str(r["power_rank"]), r["team"], f"{r.get('w')}-{r.get('l')}", f(r.get("net_rtg")),
+                   f(r.get("srs")), f(r["power_score"]), str(r["offense_rank"]), str(r["defense_rank"]))
+    console.print(tt)
+
+
+@app.command()
+def doctor(offline: bool = typer.Option(False, help="Only report cache/config state.")) -> None:
+    """Health-check every data source with one cheap request each."""
+    _setup_logging(False)
+    from nba.config import load_season, load_sources, load_weights
+    load_weights(), load_season()
+    cfg = load_sources().sources
+    t = Table(title="Source health")
+    for c in ["source", "cloud-safe", "enabled", "ok", "latency", "message"]:
+        t.add_column(c)
+    from nba.pipeline import make_sources
+    bad = 0
+    for src in make_sources(offline=offline):
+        h = src.health() if not offline else None
+        ok = h.ok if h else None
+        bad += 0 if ok in (True, None) or not cfg[src.name].required else 1
+        t.add_row(src.name, str(src.cloud_safe), str(cfg[src.name].enabled),
+                  "[green]yes" if ok else ("[red]NO" if ok is False else "-"),
+                  f"{h.latency_s:.1f}s" if h else "", h.message if h else "")
+    console.print(t)
+    raise typer.Exit(1 if bad else 0)
+
+
+@app.command()
+def update(date: str = typer.Option(None, help="Run date YYYY-MM-DD (default today)."),
+           cloud_safe_only: bool = typer.Option(False, "--cloud-safe-only", help="Skip stats.nba.com."),
+           offline: bool = typer.Option(False, help="Use cache only; fail on cache miss."),
+           skip_freshness: bool = typer.Option(False, help="Don't fail on stale data."),
+           verbose: bool = False) -> None:
+    """Ingest all sources, run models, write today's snapshot."""
+    run_date = _date(date)
+    _setup_logging(verbose, paths.logs_dir() / f"update-{run_date}.log")
+    from nba.pipeline import PipelineError, run_update
+    try:
+        res = run_update(run_date, cloud_safe_only=cloud_safe_only, offline=offline, skip_freshness=skip_freshness)
+    except PipelineError as exc:
+        logging.getLogger("nba").error("UPDATE FAILED: %s", exc)
+        raise typer.Exit(2) from exc
+    m = res.meta
+    console.print(f"[bold]Snapshot {res.snapshot_date}[/] coverage={res.coverage} players={m['players']} "
+                  f"(qualified {m['qualified']}) teams={m['teams']} unmatched={m['unmatched']} "
+                  f"network_calls={m['network_calls']} cache_hits={m['cache_hits']}")
+    console.print(f"freshness: {m['freshness']}")
+    for k, v in m["sources"].items():
+        console.print(f"  {k}: {v}")
+    _print_top(res.players, res.teams)
+
+
+@app.command()
+def backfill(start: str = typer.Option(None, help="First stats-through date (default: first game)."),
+             end: str = typer.Option(None, help="Last stats-through date (default: 2 days ago)."),
+             force: bool = typer.Option(False, help="Rebuild snapshots that already exist.")) -> None:
+    """Rebuild one snapshot per day from date-filtered stats.nba.com data.
+    Snapshot dated D+1 holds stats through D (like a 7 AM run)."""
+    _setup_logging(False, paths.logs_dir() / f"backfill-{dt.date.today()}.log")
+    from nba.clean.snapshot import snapshot_dates
+    from nba.config import load_season
+    from nba.pipeline import run_update
+    s = _date(start) if start else load_season().first_game_date
+    e = _date(end) if end else dt.date.today() - dt.timedelta(days=2)
+    have = set(snapshot_dates())
+    d = s
+    log = logging.getLogger("nba.backfill")
+    while d <= e:
+        snap = d + dt.timedelta(days=1)
+        if snap in have and not force:
+            d += dt.timedelta(days=1)
+            continue
+        try:
+            res = run_update(snap, date_to=d)
+            log.info("backfilled %s (through %s): %d players, net calls %d", snap, d, res.players.height,
+                     res.meta["network_calls"])
+        except Exception as exc:  # keep going; report at the end
+            log.error("backfill %s failed: %s", snap, exc)
+        d += dt.timedelta(days=1)
+
+
+@app.command()
+def build(date: str = typer.Option(None, help="Snapshot date to rescore (default latest)."),
+          all_dates: bool = typer.Option(False, "--all", help="Rescore every snapshot (after a weight change).")) -> None:
+    """Re-run the models from stored joined data (the static site is added in Phase 8)."""
+    _setup_logging(False)
+    from nba.clean.snapshot import snapshot_dates
+    from nba.config import load_weights
+    from nba.pipeline import rescore
+    load_weights.cache_clear()
+    dates = snapshot_dates() if all_dates else [_date(date) if date else snapshot_dates()[-1]]
+    res = None
+    for d in dates:
+        res = rescore(d)
+    console.print(f"rescored {len(dates)} snapshot(s)")
+    if res is not None and not all_dates:
+        _print_top(res.players, res.teams)
+
+
+@app.command()
+def check(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
+    """Run the Model Check suite on a snapshot. Exit 1 on any error-level failure."""
+    from nba.clean.snapshot import read_snapshot
+    from nba.validate.checks import run_checks
+    players, teams, meta = read_snapshot(_date(date) if date else None)
+    results = run_checks(players, teams, meta)
+    t = Table(title=f"Model Check — {meta.get('snapshot_date', '?')} ({meta.get('coverage', '?')})")
+    for c in ["check", "result", "detail"]:
+        t.add_column(c)
+    failed = 0
+    for r in results:
+        tag = "[green]PASS" if r.ok else ("[yellow]WARN" if r.severity == "warn" else "[red]FAIL")
+        failed += (not r.ok and r.severity == "error")
+        t.add_row(r.name, tag, r.detail)
+    console.print(t)
+    raise typer.Exit(1 if failed else 0)
+
+
+@app.command()
+def top(n: int = typer.Option(10, "-n", "--n", help="How many rows."), date: str = typer.Option(None)) -> None:
+    """Print the top-N players and teams from a snapshot."""
+    from nba.clean.snapshot import read_snapshot
+    players, teams, _ = read_snapshot(_date(date) if date else None)
+    _print_top(players, teams, n)
+
+
+TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>NBA Season Analyzer daily update (nba update + check + commit)</Description></RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>2026-12-09T{time}:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>
+    </CalendarTrigger>
+  </Triggers>
+  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
+    <WakeToRun>true</WakeToRun>
+    <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>
+    <RestartOnFailure><Interval>PT15M</Interval><Count>3</Count></RestartOnFailure>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>powershell.exe</Command>
+      <Arguments>-NoProfile -ExecutionPolicy Bypass -File "{script}"</Arguments>
+      <WorkingDirectory>{root}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+"""
+
+
+def render_task_xml(time: str = "07:00") -> str:
+    root = paths.root()
+    return TASK_XML.format(time=time, script=root / "scripts" / "daily_update.ps1", root=root)
+
+
+@schedule_app.command("install")
+def schedule_install(time: str = typer.Option("07:00", help="Local time HH:MM (PC is on Eastern time).")) -> None:
+    """Register the daily task (wake-to-run, run-if-missed)."""
+    if sys.platform != "win32":
+        console.print("Only Windows Task Scheduler is supported (see scripts/ for a launchd template).")
+        raise typer.Exit(1)
+    xml_path = paths.root() / "scripts" / "nba-update-task.xml"
+    xml_path.write_text(render_task_xml(time), encoding="utf-16")
+    r = subprocess.run(["schtasks", "/Create", "/TN", TASK_NAME, "/XML", str(xml_path), "/F"],
+                       capture_output=True, text=True)
+    console.print(r.stdout or r.stderr)
+    raise typer.Exit(r.returncode)
+
+
+@schedule_app.command("remove")
+def schedule_remove() -> None:
+    r = subprocess.run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"], capture_output=True, text=True)
+    console.print(r.stdout or r.stderr)
+
+
+def main() -> None:
+    app()
+
+
+if __name__ == "__main__":
+    main()

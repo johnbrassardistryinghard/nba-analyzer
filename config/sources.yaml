@@ -1,0 +1,68 @@
+# Data sources. cloud_safe=false sources are never called with --cloud-safe-only (GitHub Actions).
+user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) nba-analyzer/0.1 (personal, low-volume)"
+
+sources:
+  nba_stats:
+    enabled: true
+    cloud_safe: false          # stats.nba.com blocks cloud IP ranges
+    requests_per_minute: 40    # ≥1.5 s between calls
+    burst: 1
+    timeout_s: 60
+    ttl_hours: 20
+    max_retries: 4
+    required: true             # a failure aborts a normal (non cloud-safe) run
+  nba_live:
+    enabled: true
+    cloud_safe: true           # cdn.nba.com
+    requests_per_minute: 30
+    burst: 2
+    timeout_s: 60
+    ttl_hours: 6
+    max_retries: 4
+    required: true
+  bbref:
+    enabled: true
+    cloud_safe: true
+    requests_per_minute: 17    # hard cap is 20/min; ~3.5 s spacing
+    burst: 1
+    timeout_s: 60
+    ttl_hours: 24
+    max_retries: 3
+    required: false
+  pbpstats:
+    enabled: true
+    cloud_safe: true
+    requests_per_minute: 10
+    burst: 1
+    timeout_s: 90
+    ttl_hours: 20
+    max_retries: 3
+    required: false
+  csv_metrics:
+    enabled: true
+    cloud_safe: true
+    requests_per_minute: 1000
+    burst: 10
+    timeout_s: 1
+    ttl_hours: 0
+    max_retries: 0
+    required: false
+
+# Manually downloaded impact-metric CSVs: newest file in data/raw/<dir>/ is used.
+# Column names are matched case-insensitively; first match wins.
+csv_metrics:
+  darko:
+    dir: darko
+    id_columns: [nba_id, player_id, nba_player_id]
+    name_columns: [player_name, player, name]
+    values: {darko_dpm: [dpm, darko], darko_odpm: [o_dpm, "o-dpm", odpm], darko_ddpm: [d_dpm, "d-dpm", ddpm]}
+  lebron:
+    dir: lebron
+    id_columns: [nba_id, player_id]
+    name_columns: [player, player_name, name]
+    values: {lebron: [lebron], lebron_o: [o-lebron, o_lebron, olebron], lebron_d: [d-lebron, d_lebron, dlebron]}
+  epm:
+    dir: epm
+    id_columns: [nba_id, player_id]
+    name_columns: [player_name, player, name]
+    values: {epm: [epm, tot], epm_o: [oepm, "off"], epm_d: [depm, "def"]}

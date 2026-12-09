@@ -1,0 +1,54 @@
+[project]
+name = "nba"
+version = "0.1.0"
+description = "NBA Season Analyzer v2: transparent, validated player/team rankings"
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.1",
+    "html5lib>=1.1",
+    "jinja2>=3.1.6",
+    "lxml>=6.2.1",
+    "nba-api>=1.12.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pandera[polars]>=0.36.0",
+    "plotly>=7.2.0",
+    "polars>=2.2.0",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "requests>=2.34.2",
+    "rich>=15.0.0",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+nba = "nba.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/nba/cli.py" = ["E501"]  # embedded Task Scheduler XML
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

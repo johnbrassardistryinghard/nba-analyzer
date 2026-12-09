@@ -1,0 +1,28 @@
+season: "2026-27"          # nba_api season string
+bbref_year: 2027           # Basketball-Reference season year
+season_type: "Regular Season"
+first_game_date: 2026-10-20
+regular_season_games: 82
+
+# Tiers by Best Player rank among qualified players (inclusive upper rank).
+# Non-qualified players get the tier whose cutoff score they clear.
+tiers:
+  - {name: "MVP Tier",        max_rank: 5}
+  - {name: "All-NBA",         max_rank: 15}
+  - {name: "All-Star",        max_rank: 30}
+  - {name: "Starter",         max_rank: 75}
+  - {name: "Quality Starter", max_rank: 120}
+  - {name: "Rotation",        max_rank: 200}
+  - {name: "Bench/Developing", max_rank: 100000}
+
+awards:
+  mvp:   {min_team_games_share: 0.75, games_pace_check: 65}
+  dpoy:  {min_minutes: 400}
+  smoy:  {max_gs_share: 0.50, min_team_games_share: 0.50}
+  roy:   {}
+  mip:   {min_prev_games: 50}
+  clutch: {min_clutch_minutes: 40}
+
+role_players:
+  max_usg_pct: 0.20
+  exclude_top_n: 30

@@ -1,0 +1,105 @@
+"""Snapshot storage.
+
+data/warehouse/<date>/{players,teams}_joined.parquet   wide, pre-model (local, gitignored)
+data/snapshots/<date>/{players,teams}.parquet           slim, scored (committed to git)
+data/snapshots/<date>/meta.json                         coverage + source status
+data/runs.parquet                                       one row per run (committed)
+data/warehouse.duckdb                                   views over all dates for ad-hoc SQL
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import json
+from pathlib import Path
+
+import duckdb
+import polars as pl
+
+from nba import paths
+
+SLIM_PLAYERS = [
+    "player_key", "player_id", "name", "team", "pos_group", "position", "age", "is_rookie", "draft_number",
+    "gp", "gs", "mpg", "total_min", "availability", "pts_pg", "reb_pg", "ast_pg", "stl_pg", "blk_pg",
+    "ts_pct", "usg_pct", "tov_pct", "net_rtg", "per", "bpm", "obpm", "dbpm", "vorp", "ws", "ws_per_48", "on_off",
+    "darko_dpm", "lebron", "epm",
+    "offense_score", "defense_score", "impact_score", "workload_score", "two_way_score", "best_player",
+    "rank", "pos_rank", "tier", "qualified", "limited_sample", "status",
+]
+SLIM_TEAMS = [
+    "team", "team_id", "name", "conference", "division", "games", "w", "l", "win_pct", "mov", "last10_mov",
+    "srs", "sos", "ortg", "drtg", "net_rtg", "pace", "efg_pct", "tov_pct", "orb_pct", "ftr",
+    "opp_efg_pct", "opp_tov_pct", "drb_pct", "ppg", "stl_pg", "blk_pg",
+    "offense_score", "defense_score", "power_score", "offense_rank", "defense_rank", "power_rank",
+]
+
+
+def _slim(df: pl.DataFrame, cols: list[str]) -> pl.DataFrame:
+    return df.select([c for c in cols if c in df.columns])
+
+
+def write_joined(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> Path:
+    d = paths.warehouse_dir() / date.isoformat()
+    d.mkdir(parents=True, exist_ok=True)
+    players.write_parquet(d / "players_joined.parquet")
+    teams.write_parquet(d / "teams_joined.parquet")
+    return d
+
+
+def read_joined(date: dt.date) -> tuple[pl.DataFrame, pl.DataFrame]:
+    d = paths.warehouse_dir() / date.isoformat()
+    return pl.read_parquet(d / "players_joined.parquet"), pl.read_parquet(d / "teams_joined.parquet")
+
+
+def write_snapshot(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, meta: dict) -> Path:
+    d = paths.snapshots_dir() / date.isoformat()
+    d.mkdir(parents=True, exist_ok=True)
+    _slim(players, SLIM_PLAYERS).with_columns(pl.lit(date).alias("snapshot_date")) \
+        .write_parquet(d / "players.parquet", compression="zstd")
+    _slim(teams, SLIM_TEAMS).with_columns(pl.lit(date).alias("snapshot_date")) \
+        .write_parquet(d / "teams.parquet", compression="zstd")
+    (d / "meta.json").write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
+    return d
+
+
+def snapshot_dates() -> list[dt.date]:
+    root = paths.snapshots_dir()
+    if not root.exists():
+        return []
+    out = []
+    for p in root.iterdir():
+        if p.is_dir() and (p / "players.parquet").exists():
+            with contextlib.suppress(ValueError):
+                out.append(dt.date.fromisoformat(p.name))
+    return sorted(out)
+
+
+def read_snapshot(date: dt.date | None = None) -> tuple[pl.DataFrame, pl.DataFrame, dict]:
+    dates = snapshot_dates()
+    if not dates:
+        raise FileNotFoundError("no snapshots yet; run `nba update`")
+    date = date or dates[-1]
+    d = paths.snapshots_dir() / date.isoformat()
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8")) if (d / "meta.json").exists() else {}
+    return pl.read_parquet(d / "players.parquet"), pl.read_parquet(d / "teams.parquet"), meta
+
+
+def append_run(row: dict) -> None:
+    p = paths.data_dir() / "runs.parquet"
+    new = pl.DataFrame([row])
+    if p.exists():
+        new = pl.concat([pl.read_parquet(p), new], how="diagonal_relaxed")
+    new.write_parquet(p)
+
+
+def refresh_duckdb() -> None:
+    """(Re)create views so `duckdb data/warehouse.duckdb` can query all history."""
+    db = paths.data_dir() / "warehouse.duckdb"
+    snap = (paths.snapshots_dir() / "*" / "players.parquet").as_posix()
+    snap_t = (paths.snapshots_dir() / "*" / "teams.parquet").as_posix()
+    if not paths.snapshots_dir().exists() or not any(paths.snapshots_dir().glob("*/players.parquet")):
+        return
+    with duckdb.connect(str(db)) as con:
+        con.execute(f"CREATE OR REPLACE VIEW players AS SELECT * FROM read_parquet('{snap}', union_by_name=true)")
+        con.execute(f"CREATE OR REPLACE VIEW teams AS SELECT * FROM read_parquet('{snap_t}', union_by_name=true)")

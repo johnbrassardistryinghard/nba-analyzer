@@ -1,0 +1,31 @@
+team_id,team,bbref,name,conference,division
+1610612737,ATL,ATL,Atlanta Hawks,East,Southeast
+1610612738,BOS,BOS,Boston Celtics,East,Atlantic
+1610612751,BKN,BRK,Brooklyn Nets,East,Atlantic
+1610612766,CHA,CHO,Charlotte Hornets,East,Southeast
+1610612741,CHI,CHI,Chicago Bulls,East,Central
+1610612739,CLE,CLE,Cleveland Cavaliers,East,Central
+1610612742,DAL,DAL,Dallas Mavericks,West,Southwest
+1610612743,DEN,DEN,Denver Nuggets,West,Northwest
+1610612765,DET,DET,Detroit Pistons,East,Central
+1610612744,GSW,GSW,Golden State Warriors,West,Pacific
+1610612745,HOU,HOU,Houston Rockets,West,Southwest
+1610612754,IND,IND,Indiana Pacers,East,Central
+1610612746,LAC,LAC,LA Clippers,West,Pacific
+1610612747,LAL,LAL,Los Angeles Lakers,West,Pacific
+1610612763,MEM,MEM,Memphis Grizzlies,West,Southwest
+1610612748,MIA,MIA,Miami Heat,East,Southeast
+1610612749,MIL,MIL,Milwaukee Bucks,East,Central
+1610612750,MIN,MIN,Minnesota Timberwolves,West,Northwest
+1610612740,NOP,NOP,New Orleans Pelicans,West,Southwest
+1610612752,NYK,NYK,New York Knicks,East,Atlantic
+1610612760,OKC,OKC,Oklahoma City Thunder,West,Northwest
+1610612753,ORL,ORL,Orlando Magic,East,Southeast
+1610612755,PHI,PHI,Philadelphia 76ers,East,Atlantic
+1610612756,PHX,PHO,Phoenix Suns,West,Pacific
+1610612757,POR,POR,Portland Trail Blazers,West,Northwest
+1610612758,SAC,SAC,Sacramento Kings,West,Pacific
+1610612759,SAS,SAS,San Antonio Spurs,West,Southwest
+1610612761,TOR,TOR,Toronto Raptors,East,Atlantic
+1610612762,UTA,UTA,Utah Jazz,West,Northwest
+1610612764,WAS,WAS,Washington Wizards,East,Southeast

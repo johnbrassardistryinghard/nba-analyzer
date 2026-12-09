@@ -1,0 +1,21 @@
+{
+  "snapshot_date": "2026-12-08",
+  "stats_through": "2026-12-07",
+  "coverage": "full",
+  "sources": {
+    "nba_stats": "ok (10 tables)",
+    "nba_live": "ok (1 tables)",
+    "bbref": "ok (1 tables)",
+    "pbpstats": "ok (2 tables)",
+    "csv_metrics": "ok (no data for this mode)"
+  },
+  "freshness": "4 games from 2026-12-07 present",
+  "players": 492,
+  "qualified": 271,
+  "teams": 30,
+  "unmatched": 0,
+  "unmatched_pct_bbref": 0.0,
+  "network_calls": 1,
+  "cache_hits": 13,
+  "rescored_at": "2026-12-08 23:22:25.100489"
+}

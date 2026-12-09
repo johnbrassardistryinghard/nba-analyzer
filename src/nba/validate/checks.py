@@ -1,0 +1,71 @@
+"""Model Check suite (= the Excel "Model Check" tab)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import polars as pl
+
+from nba.config import load_weights
+
+SCORE_COLS = ["offense_score", "defense_score", "impact_score", "workload_score", "two_way_score", "best_player"]
+
+
+@dataclass
+class CheckResult:
+    name: str
+    ok: bool
+    detail: str
+    severity: str = "error"  # "error" fails the run, "warn" is reported only
+
+
+def run_checks(players: pl.DataFrame, teams: pl.DataFrame, meta: dict | None = None) -> list[CheckResult]:
+    meta = meta or {}
+    out: list[CheckResult] = []
+
+    try:
+        load_weights.cache_clear()
+        w = load_weights()
+        out.append(CheckResult("weights sum to 1", True, f"{len(w.blocks)} blocks valid"))
+    except Exception as exc:
+        out.append(CheckResult("weights sum to 1", False, str(exc)[:300]))
+
+    q = players.filter(pl.col("qualified"))
+    for col in ["offense_score", "impact_score", "workload_score", "best_player"]:
+        n = q[col].null_count() if col in q.columns else q.height
+        out.append(CheckResult(f"no null {col} (qualified)", n == 0, f"{n} nulls among {q.height} qualified"))
+    n_def = q["defense_score"].null_count()
+    out.append(CheckResult("defense coverage (qualified)", n_def <= 0.05 * max(q.height, 1),
+                           f"{n_def} qualified players without a defense score", "warn"))
+
+    missing_tier = q.filter(pl.col("tier").is_null()).height
+    out.append(CheckResult("every qualified player has a tier", missing_tier == 0, f"{missing_tier} missing"))
+
+    bad = []
+    for df, cols in ((players, SCORE_COLS), (teams, ["offense_score", "defense_score", "power_score"])):
+        for c in cols:
+            if c in df.columns:
+                s = df[c].drop_nulls()
+                if s.len() and (s.min() < 0 or s.max() > 100):
+                    bad.append(f"{c} [{s.min():.1f}, {s.max():.1f}]")
+    out.append(CheckResult("scores within 0–100", not bad, ", ".join(bad) or "ok"))
+
+    out.append(CheckResult("30 teams", teams.height == 30, f"{teams.height} teams"))
+    if {"w", "l"}.issubset(teams.columns):
+        w_, l_ = int(teams["w"].sum() or 0), int(teams["l"].sum() or 0)
+        out.append(CheckResult("team W total = L total", w_ == l_, f"W={w_} L={l_}"))
+
+    dup = players.filter(pl.col("player_key").is_duplicated()).height
+    out.append(CheckResult("no player ID collisions", dup == 0, f"{dup} duplicated keys"))
+    if "player_id" in players.columns:
+        names = players.filter(pl.col("player_id").is_not_null()).group_by("player_id") \
+            .agg(pl.col("name").n_unique().alias("n")).filter(pl.col("n") > 1).height
+        out.append(CheckResult("one name per player_id", names == 0, f"{names} IDs with several names"))
+
+    out.append(CheckResult("player count ≥ 400", players.height >= 400, f"{players.height} players", "warn"))
+    pct = meta.get("unmatched_pct_bbref")
+    if pct is not None:
+        out.append(CheckResult("BBRef unmatched < 1%", pct < 1.0, f"{pct}%", "warn"))
+    if meta.get("coverage") in ("partial", "backfill"):
+        out.append(CheckResult("full source coverage", False, f"coverage={meta.get('coverage')}", "warn"))
+    return out

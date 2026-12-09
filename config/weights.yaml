@@ -1,0 +1,139 @@
+# NBA Season Analyzer v2: model weights (= the Excel "Weights" tab).
+# Each block's |weights| must sum to 1.0 (validated by src/nba/config.py).
+# direction: +1 = higher is better, -1 = lower is better.
+# `metric` names are columns produced by src/nba/model/player.py / team.py prepare_*().
+# Blocks marked DRAFT were not visible in the source video; Claude proposed them for owner review.
+
+reliability:
+  full_credit_minutes: 400      # min total minutes for full credit
+  min_games: 12                 # games for full credit / qualification
+  min_mpg: 15                   # qualification
+  defense_min_minutes: 100      # below this, no defense score
+  small_sample_baseline: 40     # Excel method: scores pulled toward this when credit < 1
+  injury_flag_availability: 0.60
+  per_minute_floor: 65          # shown in video; meaning unclear, currently unused
+  small_sample_method: excel_baseline   # excel_baseline | none  (empirical_bayes in Phase 2b)
+  min_metric_coverage: 0.40     # composite needs at least this share of block weight non-null
+  apply_to: [offense, defense, impact]
+
+blocks:
+  player_offense:
+    - {metric: pts_pg,   weight: 0.20, direction: 1,  note: "Points per game"}
+    - {metric: ts_pct,   weight: 0.15, direction: 1,  note: "True shooting %"}
+    - {metric: ast_pg,   weight: 0.15, direction: 1,  note: "Assists per game"}
+    - {metric: obpm,     weight: 0.20, direction: 1,  note: "Offensive Box Plus/Minus (BBRef)"}
+    - {metric: ows,      weight: 0.10, direction: 1,  note: "Offensive Win Shares (BBRef)"}
+    - {metric: usg_pct,  weight: 0.10, direction: 1,  note: "Usage rate"}
+    - {metric: tov_pct,  weight: 0.10, direction: -1, note: "Turnover % (lower is better)"}
+
+  player_impact:
+    - {metric: bpm,       weight: 0.25, direction: 1, note: "Box Plus/Minus"}
+    - {metric: vorp,      weight: 0.20, direction: 1, note: "Value over replacement (derived from BPM; Phase 3 demotes it)"}
+    - {metric: ws_per_48, weight: 0.20, direction: 1, note: "Win Shares per 48"}
+    - {metric: per,       weight: 0.25, direction: 1, note: "Player Efficiency Rating"}
+    - {metric: on_off,    weight: 0.10, direction: 1, note: "On-court minus off-court net rating (pbpstats)"}
+
+  # DRAFT: percentiles computed within position group (G/F/C)
+  player_defense:
+    - {metric: dbpm,           weight: 0.300, direction: 1,  note: "Defensive BPM"}
+    - {metric: dws_per_48,     weight: 0.150, direction: 1,  note: "Defensive Win Shares per 48"}
+    - {metric: stl_pct,        weight: 0.125, direction: 1,  note: "Steal %"}
+    - {metric: blk_pct,        weight: 0.125, direction: 1,  note: "Block %"}
+    - {metric: drb_pct,        weight: 0.100, direction: 1,  note: "Defensive rebound %"}
+    - {metric: hustle_per36,   weight: 0.100, direction: 1,  note: "Deflections + contested shots per 36"}
+    - {metric: dfg_diff,       weight: 0.100, direction: -1, note: "Opponent FG% vs expected when defended (lower is better)"}
+
+  # DRAFT
+  player_workload:
+    - {metric: mpg,          weight: 0.40, direction: 1, note: "Minutes per game"}
+    - {metric: availability, weight: 0.25, direction: 1, note: "Games played / team games"}
+    - {metric: usg_pct,      weight: 0.20, direction: 1, note: "Usage rate"}
+    - {metric: total_min,    weight: 0.15, direction: 1, note: "Total minutes"}
+
+  best_player:
+    - {metric: offense_score,  weight: 0.35, direction: 1, note: "Offense score"}
+    - {metric: defense_score,  weight: 0.20, direction: 1, note: "Defense score"}
+    - {metric: impact_score,   weight: 0.35, direction: 1, note: "Impact score"}
+    - {metric: workload_score, weight: 0.10, direction: 1, note: "Workload score"}
+
+  team_offense:
+    - {metric: ortg,    weight: 0.40, direction: 1,  note: "Offensive rating"}
+    - {metric: efg_pct, weight: 0.20, direction: 1,  note: "Effective FG%"}
+    - {metric: tov_pct, weight: 0.15, direction: -1, note: "Turnover %"}
+    - {metric: orb_pct, weight: 0.15, direction: 1,  note: "Offensive rebound %"}
+    - {metric: ftr,     weight: 0.05, direction: 1,  note: "Free-throw rate"}
+    - {metric: ppg,     weight: 0.05, direction: 1,  note: "Points per game"}
+
+  # STL/BLK split is DRAFT (video truncated after "Steals 7.5%")
+  team_defense:
+    - {metric: drtg,        weight: 0.400, direction: -1, note: "Defensive rating"}
+    - {metric: opp_efg_pct, weight: 0.200, direction: -1, note: "Opponent eFG%"}
+    - {metric: opp_tov_pct, weight: 0.150, direction: 1,  note: "Opponent turnover % forced"}
+    - {metric: drb_pct,     weight: 0.100, direction: 1,  note: "Defensive rebound %"}
+    - {metric: stl_pg,      weight: 0.075, direction: 1,  note: "Steals per game"}
+    - {metric: blk_pg,      weight: 0.075, direction: 1,  note: "Blocks per game"}
+
+  team_power:
+    - {metric: win_pct, weight: 0.30, direction: 1, note: "Win %"}
+    - {metric: net_rtg, weight: 0.35, direction: 1, note: "Net rating"}
+    - {metric: srs,     weight: 0.35, direction: 1, note: "Simple Rating System (computed from game results)"}
+
+  # --- Used from Phase 4 on (loaded and validated now) ---
+  most_valuable:
+    - {metric: vorp,          weight: 0.25, direction: 1, note: "VORP"}
+    - {metric: ws,            weight: 0.20, direction: 1, note: "Win Shares"}
+    - {metric: on_off,        weight: 0.15, direction: 1, note: "On-off net"}
+    - {metric: team_load,     weight: 0.25, direction: 1, note: "Share of team minutes/points/assists"}
+    - {metric: team_win_pct,  weight: 0.05, direction: 1, note: "Team win %"}
+    - {metric: availability,  weight: 0.10, direction: 1, note: "Availability"}
+
+  # DRAFT
+  role_player:
+    - {metric: impact_score,  weight: 0.35, direction: 1, note: "Impact"}
+    - {metric: defense_score, weight: 0.25, direction: 1, note: "Defense"}
+    - {metric: ts_rel,        weight: 0.20, direction: 1, note: "TS% minus league average"}
+    - {metric: coach_trust,   weight: 0.20, direction: 1, note: "MPG and games-started share"}
+
+  # DRAFT ("ROY blends 50% production")
+  roy:
+    - {metric: production,     weight: 0.50, direction: 1, note: "PTS/REB/AST composite"}
+    - {metric: best_player,    weight: 0.30, direction: 1, note: "Best Player score"}
+    - {metric: impact_score,   weight: 0.10, direction: 1, note: "Impact"}
+    - {metric: availability,   weight: 0.10, direction: 1, note: "Availability"}
+
+  # DRAFT
+  mip:
+    - {metric: best_player_delta, weight: 0.60, direction: 1, note: "Best Player change vs last season"}
+    - {metric: bpm_delta,         weight: 0.25, direction: 1, note: "BPM change"}
+    - {metric: mpg_delta,         weight: 0.15, direction: 1, note: "Minutes change"}
+
+  # DRAFT
+  clutch:
+    - {metric: clutch_pm_per36, weight: 0.40, direction: 1, note: "Clutch +/- per 36"}
+    - {metric: clutch_pts,      weight: 0.30, direction: 1, note: "Clutch points"}
+    - {metric: clutch_ts_pct,   weight: 0.30, direction: 1, note: "Clutch TS%"}
+
+# Proxies used ONLY when a metric is missing for an entire snapshot (backfilled days have
+# no BBRef/pbpstats; cloud-safe days may lose a source). Full daily runs never use these.
+fallbacks:
+  - {metric: bpm,     use: pie,     direction: 1,  note: "PIE (stats.nba.com) as BPM proxy"}
+  - {metric: per,     use: pie,     direction: 1,  note: "PIE as PER proxy"}
+  - {metric: on_off,  use: net_rtg, direction: 1,  note: "On-court net rating"}
+  - {metric: dbpm,    use: def_rtg, direction: -1, note: "On-court defensive rating (lower is better)"}
+  - {metric: stl_pct, use: stl_pg,  direction: 1,  note: "Steals per game"}
+  - {metric: blk_pct, use: blk_pg,  direction: 1,  note: "Blocks per game"}
+  - {metric: obpm,    use: off_rtg, direction: 1,  note: "On-court offensive rating"}
+
+blends:
+  two_way:
+    offense_weight: 0.50
+    defense_weight: 0.50
+    weaker_side_weight: 0.75     # 75% of the two-way score comes from the weaker end
+  mvp:
+    best_player_weight: 0.70
+    most_valuable_weight: 0.30
+
+team_outlook:
+  recent_form_weight: 0.15       # last-10 margin
+  games: 82
+  win_pct_per_srs_point: 0.033   # +1 SRS ≈ +3.3% win rate
