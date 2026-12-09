@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
 
 import polars as pl
@@ -73,6 +74,16 @@ def run_checks(players: pl.DataFrame, teams: pl.DataFrame, meta: dict | None = N
         top = q.sort("impact_disagreement", descending=True, nulls_last=True).head(5)
         names = ", ".join(f"{r['name']} ({r['impact_disagreement']:.2f})" for r in top.iter_rows(named=True))
         out.append(CheckResult("largest impact-model disagreements (info)", True, names, "warn"))
+    darko = (meta.get("sources") or {}).get("darko")
+    if darko is not None and meta.get("coverage") != "backfill":
+        have = q.height and "darko_dpm" in players.columns and q["darko_dpm"].null_count() < q.height
+        stale = ""
+        if have and "through " in darko:
+            through = dt.date.fromisoformat(darko.rsplit("through ", 1)[1][:10])
+            snap = dt.date.fromisoformat(str(meta.get("snapshot_date"))[:10])
+            stale = f"; {(snap - through).days} days old" if (snap - through).days > 4 else ""
+        out.append(CheckResult("DARKO present and fresh", bool(have) and not stale,
+                               f"{darko}{stale}" if have else f"no DARKO values ({darko})", "warn"))
     out.append(CheckResult("player count ≥ 400", players.height >= 400, f"{players.height} players", "warn"))
     pct = meta.get("unmatched_pct_bbref")
     if pct is not None:

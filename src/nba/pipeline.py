@@ -17,6 +17,7 @@ from nba.ingest import schemas
 from nba.ingest.base import Source
 from nba.ingest.bbref import BbrefSource
 from nba.ingest.csv_metrics import CsvMetricsSource
+from nba.ingest.darko import DarkoSource
 from nba.ingest.freshness import check_freshness
 from nba.ingest.http import Fetcher
 from nba.ingest.nba_live import NbaLiveSource
@@ -39,6 +40,7 @@ def make_sources(*, offline: bool = False) -> list[Source]:
         BbrefSource(Fetcher("bbref", offline=offline)),
         PbpStatsSource(Fetcher("pbpstats", offline=offline)),
         CsvMetricsSource(),
+        DarkoSource(Fetcher("darko", offline=offline)),  # after csv_metrics: auto pull replaces a stale CSV
     ]
 
 
@@ -66,6 +68,8 @@ def ingest(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_only
             tables = src.fetch(run_date, date_to=date_to)
             res.tables.update(tables)
             res.status[src.name] = f"ok ({len(tables)} tables)" if tables else "ok (no data for this mode)"
+            if tables and getattr(src, "through", None):
+                res.status[src.name] += f", ratings through {src.through}"
         except Exception as exc:
             res.status[src.name] = f"FAILED: {type(exc).__name__}: {exc}"[:300]
             log.error("source %s failed: %s", src.name, exc)
@@ -211,7 +215,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     players, teams = model(players_j, teams_j)
 
     failed = [k for k, v in ing.status.items()
-              if k != "rapm" and (v.startswith("FAILED") or v.startswith("skipped"))]
+              if k not in ("rapm", "darko") and (v.startswith("FAILED") or v.startswith("skipped"))]
     coverage = "backfill" if backfill else ("partial" if cloud_safe_only or failed else "full")
     bb_rows = ing.tables["bbref_advanced"].height if "bbref_advanced" in ing.tables else 0
     bb_unmatched = unmatched.filter(pl.col("source") == "bbref").height if unmatched.height else 0

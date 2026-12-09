@@ -8,6 +8,7 @@
     "bbref": "ok (1 tables)",
     "pbpstats": "ok (2 tables)",
     "csv_metrics": "ok (no data for this mode)",
+    "darko": "ok (1 tables), ratings through 2026-12-08",
     "rapm": "ok (339 games, lambda=2000)"
   },
   "freshness": "2 games from 2026-12-08 present",
@@ -17,8 +18,8 @@
   "teams": 30,
   "unmatched": 0,
   "unmatched_pct_bbref": 0.0,
-  "network_calls": 0,
-  "cache_hits": 15,
+  "network_calls": 2,
+  "cache_hits": 14,
   "awards": "ok (6 awards)",
   "sim": "ok (0.4s)"
 }

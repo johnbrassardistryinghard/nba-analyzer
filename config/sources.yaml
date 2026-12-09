@@ -38,6 +38,15 @@ sources:
     ttl_hours: 20
     max_retries: 3
     required: false
+  darko:                       # darko.app leaderboard data (auto, daily); see src/nba/ingest/darko.py
+    enabled: true
+    cloud_safe: true
+    requests_per_minute: 6
+    burst: 1
+    timeout_s: 60
+    ttl_hours: 20
+    max_retries: 2
+    required: false
   csv_metrics:
     enabled: true
     cloud_safe: true
