@@ -229,6 +229,57 @@ def backtest(first: int = typer.Option(2017, help="First season start year."),
     console.print(f"[bold]report: {path}")
 
 
+def _current_full(date: str | None = None) -> pl.DataFrame:
+    """Full scored player table (joined + model) for a snapshot — richer than the slim snapshot."""
+    from nba.clean.snapshot import read_joined, snapshot_dates
+    from nba.pipeline import model
+    pj, tj = read_joined(_date(date) if date else snapshot_dates()[-1])
+    players, _ = model(pj, tj)
+    return players
+
+
+def _history_all() -> pl.DataFrame:
+    hist = sorted((paths.warehouse_dir() / "history").glob("*/players.parquet"))
+    return pl.concat([pl.read_parquet(h) for h in hist], how="diagonal_relaxed") if hist else pl.DataFrame()
+
+
+@app.command()
+def h2h(player_a: str, player_b: str, date: str = typer.Option(None)) -> None:
+    """Head-to-head: side-by-side stats, edges, percentiles, strengths/weaknesses, verdict."""
+    _setup_logging(False)
+    from nba.model.comps import head_to_head
+    r = head_to_head(_current_full(date), player_a, player_b)
+    t = Table(title=f"{r.a}  vs  {r.b}")
+    for c in [r.a, "pct", "", "category", "", "pct ", r.b]:
+        t.add_column(c, justify="center")
+    for row in r.table.iter_rows(named=True):
+        pa = "" if row["a_pct"] != row["a_pct"] else f"{row['a_pct']:.0f}"
+        pb = "" if row["b_pct"] != row["b_pct"] else f"{row['b_pct']:.0f}"
+        t.add_row(row["a"], pa, "◀" if row["edge"] == "◀" else "", row["category"],
+                  "▶" if row["edge"] == "▶" else "", pb, row["b"])
+    console.print(t)
+    console.print(f"[bold]{r.verdict}")
+    for nm in (r.a, r.b):
+        console.print(f"{nm}: strengths {', '.join(r.strengths[nm])} | weaknesses {', '.join(r.weaknesses[nm])}")
+    for w in r.warnings:
+        console.print(f"[yellow]⚠ {w}")
+
+
+@app.command(name="comps")
+def comps_cmd(player: str, n: int = typer.Option(5, "-n"), date: str = typer.Option(None)) -> None:
+    """Most similar current players and historical player-seasons (2017-18 onward)."""
+    _setup_logging(False)
+    from nba.model.comps import comps
+    cur, hist = comps(_current_full(date), player, _history_all(), n)
+    for title, df in (("Most similar this season", cur), ("Most similar player-seasons (history)", hist)):
+        t = Table(title=title)
+        for c in df.columns:
+            t.add_column(c)
+        for r in df.iter_rows():
+            t.add_row(*[f"{v:.3f}" if isinstance(v, float) else str(v) for v in r])
+        console.print(t)
+
+
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>NBA Season Analyzer daily update (nba update + check + commit)</Description></RegistrationInfo>
