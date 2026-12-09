@@ -2,7 +2,7 @@
 # Each block's |weights| must sum to 1.0 (validated by src/nba/config.py).
 # direction: +1 = higher is better, -1 = lower is better.
 # `metric` names are columns produced by src/nba/model/player.py / team.py prepare_*().
-# Blocks marked DRAFT were not visible in the source video; Claude proposed them for owner review.
+# Blocks first proposed by Claude (not visible in the source video) were approved by the owner on 2026-12-09.
 
 reliability:
   full_credit_minutes: 400      # min total minutes for full credit
@@ -33,7 +33,7 @@ blocks:
     - {metric: per,       weight: 0.25, direction: 1, note: "Player Efficiency Rating"}
     - {metric: on_off,    weight: 0.10, direction: 1, note: "On-court minus off-court net rating (pbpstats)"}
 
-  # DRAFT: percentiles computed within position group (G/F/C)
+  # Approved 2026-12-09: percentiles computed within position group (G/F/C)
   player_defense:
     - {metric: dbpm,           weight: 0.300, direction: 1,  note: "Defensive BPM"}
     - {metric: dws_per_48,     weight: 0.150, direction: 1,  note: "Defensive Win Shares per 48"}
@@ -43,13 +43,13 @@ blocks:
     - {metric: hustle_per36,   weight: 0.100, direction: 1,  note: "Deflections + contested shots per 36"}
     - {metric: dfg_diff,       weight: 0.100, direction: -1, note: "Opponent FG% vs expected when defended (lower is better)"}
 
-  # DRAFT (Phase 3b): used when impact_block = player_impact_ensemble
+  # Approved 2026-12-09 (Phase 3b): used when impact_block = player_impact_ensemble
   player_impact_ensemble:
     - {metric: impact_ensemble, weight: 0.75, direction: 1, note: "Impact ensemble (pts/100, BPM units)"}
     - {metric: ensemble_vorp,   weight: 0.15, direction: 1, note: "Ensemble value over replacement (volume)"}
     - {metric: ws_per_48,       weight: 0.10, direction: 1, note: "Win Shares per 48 (team-success anchored)"}
 
-  # DRAFT
+  # Approved 2026-12-09
   player_workload:
     - {metric: mpg,          weight: 0.40, direction: 1, note: "Minutes per game"}
     - {metric: availability, weight: 0.25, direction: 1, note: "Games played / team games"}
@@ -70,7 +70,7 @@ blocks:
     - {metric: ftr,     weight: 0.05, direction: 1,  note: "Free-throw rate"}
     - {metric: ppg,     weight: 0.05, direction: 1,  note: "Points per game"}
 
-  # STL/BLK split is DRAFT (video truncated after "Steals 7.5%")
+  # STL/BLK split approved 2026-12-09 (video truncated after "Steals 7.5%")
   team_defense:
     - {metric: drtg,        weight: 0.400, direction: -1, note: "Defensive rating"}
     - {metric: opp_efg_pct, weight: 0.200, direction: -1, note: "Opponent eFG%"}
@@ -93,21 +93,21 @@ blocks:
     - {metric: team_win_pct,  weight: 0.05, direction: 1, note: "Team win %"}
     - {metric: availability,  weight: 0.10, direction: 1, note: "Availability"}
 
-  # DRAFT
+  # Approved 2026-12-09
   role_player:
     - {metric: impact_score,  weight: 0.35, direction: 1, note: "Impact"}
     - {metric: defense_score, weight: 0.25, direction: 1, note: "Defense"}
     - {metric: ts_rel,        weight: 0.20, direction: 1, note: "TS% minus league average"}
     - {metric: coach_trust,   weight: 0.20, direction: 1, note: "MPG and games-started share"}
 
-  # DRAFT ("ROY blends 50% production")
+  # Approved 2026-12-09 ("ROY blends 50% production")
   roy:
     - {metric: production,     weight: 0.50, direction: 1, note: "PTS/REB/AST composite"}
     - {metric: best_player,    weight: 0.30, direction: 1, note: "Best Player score"}
     - {metric: impact_score,   weight: 0.10, direction: 1, note: "Impact"}
     - {metric: availability,   weight: 0.10, direction: 1, note: "Availability"}
 
-  # DRAFT
+  # Approved 2026-12-09
   mip:
     - {metric: best_player_delta, weight: 0.60, direction: 1, note: "Best Player change vs last season"}
     - {metric: bpm_delta,         weight: 0.25, direction: 1, note: "BPM change"}
@@ -126,13 +126,13 @@ blocks:
     - {metric: blk_pct,       weight: 0.09, direction: 1, note: "Block % (rim protection)"}
     - {metric: total_min,     weight: 0.09, direction: 1, note: "Total minutes (defensive volume)"}
 
-  # DRAFT
+  # Approved 2026-12-09
   clutch:
     - {metric: clutch_pm_per36, weight: 0.40, direction: 1, note: "Clutch +/- per 36"}
     - {metric: clutch_pts,      weight: 0.30, direction: 1, note: "Clutch points"}
     - {metric: clutch_ts_pct,   weight: 0.30, direction: 1, note: "Clutch TS%"}
 
-# --- Phase 3b impact ensemble (DRAFT) ---
+# --- Phase 3b impact ensemble (approved 2026-12-09) ---
 # impact_block chooses which block feeds impact_score (and so Best Player):
 #   player_impact          = the Excel-style block above (BPM/VORP/WS48/PER/on-off)
 #   player_impact_ensemble = the ensemble block below (stops triple-counting BPM)

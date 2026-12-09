@@ -10,5 +10,5 @@
 lambda: 2000
 lambda_grid: [250, 500, 1000, 2000, 4000, 8000, 16000]
 cv_folds: 5
-bpm_prior_scale: 0.5        # DRAFT: BPM spreads wider than RAPM; 1.0 over-trusts the box score (Phase 6 to tune)
+bpm_prior_scale: 0.5        # Approved 2026-12-09: BPM spreads wider than RAPM; 1.0 over-trusts the box score (Phase 6 to tune)
 min_poss_reliable: 1000   # below this many offensive possessions on court, flag rapm as low-sample
