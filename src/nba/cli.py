@@ -218,6 +218,17 @@ def sim(date: str = typer.Option(None, help="Snapshot date (default latest)."),
     console.print(t)
 
 
+@app.command()
+def backtest(first: int = typer.Option(2017, help="First season start year."),
+             last: int = typer.Option(None, help="Last completed season start year.")) -> None:
+    """Backtest on completed seasons and tune Best Player weights (writes reports/backtest_<date>.md)."""
+    _setup_logging(False)
+    from nba.validate.backtest import run_backtest
+    path = run_backtest(first, last)
+    console.print(Path(path).read_text(encoding="utf-8"))
+    console.print(f"[bold]report: {path}")
+
+
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>NBA Season Analyzer daily update (nba update + check + commit)</Description></RegistrationInfo>
