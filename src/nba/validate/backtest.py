@@ -62,7 +62,8 @@ def team_target(cur: SeasonData, nxt: SeasonData, best: np.ndarray) -> tuple[np.
         .filter(pl.col("player_id").is_not_null() & pl.col("bp").is_not_nan()).unique("player_id")
     nx = nxt.players.select("player_id", "team", "total_min").join(scores, on="player_id", how="left") \
         .with_columns(pl.col("bp").fill_null(UNKNOWN_SCORE).fill_nan(UNKNOWN_SCORE))
-    agg = nx.group_by("team").agg(((pl.col("bp") * pl.col("total_min")).sum() / pl.col("total_min").sum()).alias("pred"))
+    weighted = (pl.col("bp") * pl.col("total_min")).sum() / pl.col("total_min").sum()
+    agg = nx.group_by("team").agg(weighted.alias("pred"))
     j = agg.join(nxt.teams.select("team", "net_rtg"), on="team").drop_nulls()
     return j["pred"].to_numpy(), j["net_rtg"].to_numpy()
 
@@ -91,7 +92,8 @@ def award_hits(sd: SeasonData, votes: pl.DataFrame) -> dict[str, dict]:
     for award, m in models.items():
         top = m.sort("s", descending=True, nulls_last=True).head(5)["_n"].to_list()
         v = votes.filter(pl.col("award") == award).with_columns(
-            pl.col("name").map_elements(normalize_name, return_dtype=pl.Utf8).alias("_n")).sort("share", descending=True)
+            pl.col("name").map_elements(normalize_name, return_dtype=pl.Utf8).alias("_n")
+        ).sort("share", descending=True)
         actual = v.head(5)["_n"].to_list()
         if not actual:
             continue
@@ -181,7 +183,8 @@ def _report(res: pl.DataFrame, aw: pl.DataFrame, hand: np.ndarray, opt: np.ndarr
     if aw.height and "top5_overlap" in aw.columns:
         s = aw.filter(pl.col("award") != "ERR").group_by("award").agg(
             pl.col("top5_overlap").mean().alias("top5_overlap"), pl.col("winner_hit").mean().alias("winner_hit_rate"))
-        lines += ["", "## Awards (same season, vs actual voting)", "", "| award | mean top-5 overlap | winner hit rate |",
+        lines += ["", "## Awards (same season, vs actual voting)", "",
+                  "| award | mean top-5 overlap | winner hit rate |",
                   "|---|---|---|"]
         for r in s.sort("award").iter_rows(named=True):
             lines.append(f"| {r['award']} | {r['top5_overlap']:.2f} | {r['winner_hit_rate']:.2f} |")
