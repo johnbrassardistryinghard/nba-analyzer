@@ -5,12 +5,15 @@ Each award returns its top 10 with the score, team record and the eligibility re
 
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 import polars as pl
 
 from nba.config import Metric, Season, Weights
 from nba.model.scale import composite
 
+log = logging.getLogger(__name__)
 COLS = ["award", "rank", "player_id", "name", "team", "score", "record", "gp", "mpg", "reason"]
 
 
@@ -32,7 +35,7 @@ def dpoy_score(p: pl.DataFrame, w: Weights, min_minutes: float = 400) -> np.ndar
 
 
 def award_races(p: pl.DataFrame, teams: pl.DataFrame, w: Weights, season: Season,
-                prev: pl.DataFrame | None = None) -> pl.DataFrame:
+                prev: pl.DataFrame | None = None, sim: pl.DataFrame | None = None) -> pl.DataFrame:
     rules = season.awards
     rec = teams.select("team", pl.format("{}-{}", "w", "l").alias("record"))
     p = p.join(rec, on="team", how="left").with_columns(
@@ -47,7 +50,23 @@ def award_races(p: pl.DataFrame, teams: pl.DataFrame, w: Weights, season: Season
     ok = (gp >= r.get("min_team_games_share", .75) * tg) & (pace >= r.get("games_pace_check", 65))
     b = w.blends.mvp
     s = b.best_player_weight * p["best_player"].to_numpy() + b.most_valuable_weight * p["most_valuable"].to_numpy()
-    out.append(_top(p, "MVP", np.where(ok, s, np.nan),
+    # "MVP" = the voter model (odds %, fitted on real ballots; model/mvp.py). Our analytical view is kept
+    # as "MVP Deserves" (Best Player 70% + Most Valuable 30%).
+    from nba.model.mvp import voter_odds
+    try:
+        progress = float(np.nanmedian(tg)) / 82 if tg.size else None
+        vo = voter_odds(p.drop("record", "_tg", "_pace", strict=False), teams,
+                        season_start=season.first_game_date.year, projected=sim, progress=progress)
+    except Exception as exc:              # missing columns (e.g. backfill days): keep the analytical race only
+        log.warning("MVP voter model skipped: %s", exc)
+        vo = pl.DataFrame()
+    if vo.height:
+        vo = vo.join(p.select("player_id", "record", "mpg"), on="player_id", how="left").head(10).with_columns(
+            pl.col("odds").alias("score"))
+        out.append(vo.with_row_index("rank", 1).with_columns(
+            pl.lit("MVP").alias("award"),
+            pl.format("{} · {}", pl.col("why"), pl.lit("voter model")).alias("reason")).select(COLS))
+    out.append(_top(p, "MVP Deserves", np.where(ok, s, np.nan),
                     pl.format("{} of {} team games; pace {} G", "gp", pl.col("_tg").cast(pl.Int64),
                               pl.col("_pace").round(0).cast(pl.Int64))))
 

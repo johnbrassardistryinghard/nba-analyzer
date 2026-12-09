@@ -118,6 +118,8 @@ def fmt(v, kind: str = "1") -> str:
         return f"{v:.0f}"
     if kind == "3":
         return f"{v:.3f}"
+    if kind == "odds":
+        return f"{v:.0f}%" if v >= 1 else "<1%"
     return f"{v:.1f}" if isinstance(v, float) else html.escape(str(v))
 
 
@@ -276,7 +278,7 @@ def page_dashboard(D) -> list[dict]:
                              f'<span class="who">{nm}<small><i class="tdot" style="--tc:{brand.team_color(r["team"])}">'
                              f'</i>{html.escape(r["team"])} · {html.escape(str(r.get("record") or ""))}</small></span>'
                              f'<span class="bar"><i style="width:{max(2, min(100, r["score"])):.0f}%"></i></span>'
-                             f'<span class="val">{r["score"]:.1f}</span></li>')
+                             f'<span class="val">{fmt(r["score"], "odds" if award == "MVP" else "1")}</span></li>')
         secs.append(section("Award race leaders", '<ul class="lb aw">' + "".join(items) + "</ul>"
                             '<p class="cap"><a href="awards.html">All award races →</a></p>'))
     eff = next((c for c in team_charts(t) if c.key == "efficiency"), None)
@@ -316,11 +318,28 @@ def page_roles(D) -> list[dict]:
 def page_awards(D) -> list[dict]:
     a = D["awards"]
     secs = []
+    ids = D["players"].select("name", "player_id", "player_key").unique("name")
+
+    def sub(r):
+        return f'{html.escape(str(r.get("record") or ""))} · {html.escape(str(r.get("reason") or ""))}'
     for award in a["award"].unique(maintain_order=True).to_list() if a.height else []:
-        x = a.filter(pl.col("award") == award).join(
-            D["players"].select("name", "player_id", "player_key").unique("name"), on="name", how="left")
-        secs.append(section(award, leaderboard(
-            x, "score", sub=lambda r: f'{html.escape(str(r.get("record") or ""))} · {html.escape(str(r.get("reason") or ""))}')))
+        if award == "MVP Deserves":
+            continue
+        x = a.filter(pl.col("award") == award).join(ids, on="name", how="left")
+        if award == "MVP":
+            d = a.filter(pl.col("award") == "MVP Deserves").join(ids, on="name", how="left")
+            body = ('<div class="tabs"><button class="on" data-tab="0">Likely winner</button>'
+                    '<button data-tab="1">Who deserves it</button></div>'
+                    f'<div class="tabpane">{leaderboard(x, "score", vfmt="odds", vmax=None, sub=sub)}'
+                    '<p class="cap">Win probability from a voter model fit to real MVP ballots (2017-18 to 2025-26): '
+                    'points per game, conference seed, team record, BPM, VORP and our scores. It picked 7 of 9 '
+                    'past winners out of sample. Team records use the projected final standings from the simulation.</p></div>'
+                    f'<div class="tabpane" hidden>{leaderboard(d, "score", sub=sub)}'
+                    '<p class="cap">Our analytical view: 70% Best Player + 30% Most Valuable. It rates who is best, '
+                    'which is not always who wins the vote: see Methodology → MVP voter model.</p></div>')
+            secs.append(section("MVP", body))
+            continue
+        secs.append(section(award, leaderboard(x, "score", sub=sub)))
     h = D["aw_hist"]
     for award in ("MVP", "DPOY", "ROY"):
         if h.height == 0:
@@ -337,11 +356,14 @@ def page_awards(D) -> list[dict]:
                 if s.height:
                     fig.add_annotation(x=s["snapshot_date"][-1], y=s["score"][-1], text=n.split()[-1], showarrow=False,
                                        xanchor="left", xshift=6, font=dict(size=11, color=theme.TEXT2))
-            fig.update_layout(title=f"{award} race over the season", yaxis_title="Award score", hovermode="x unified",
+            fig.update_layout(title=f"{award} race over the season", hovermode="x unified",
+                              yaxis_title="Win probability (%)" if award == "MVP" else "Award score",
                               margin=dict(r=110))
             secs.append(section(f"{award} race over time", chart(theme.apply(fig, 380)),
                                 "Each line is a current top-6 candidate's award score in every daily snapshot "
-                                "(a candidate disappears on days he was not top 10 or not yet eligible).", wide=True))
+                                "(a candidate disappears on days he was not top 10 or not yet eligible)."
+                                + (" MVP: win probability; days rebuilt from the opening-night backfill lack BPM and "
+                                   "VORP, so their odds are flatter." if award == "MVP" else ""), wide=True))
     return secs
 
 
@@ -442,6 +464,20 @@ def page_methodology(D) -> list[dict]:
         "<p>RAPM is our own ridge regression on lineup stints from play-by-play; xRAPM uses a BPM prior and is "
         "labelled separately. All weights live in config/weights.yaml — this page is generated from it.</p>"),
         wide=True))
+    from nba.model.mvp import LABELS, load_model
+    mm = load_model()
+    if mm:
+        rows = "".join(f"<tr><td>{html.escape(LABELS.get(f, f))}</td><td>{b:+.2f}</td></tr>"
+                       for f, b in sorted(mm["coefficients"].items(), key=lambda x: -abs(x[1])))
+        cv = mm["cv"]
+        secs.append(section("MVP voter model", (
+            f"<p>Fit to real MVP ballots ({mm['seasons'][0]} to {mm['seasons'][-1]}). Out of sample it picked "
+            f"<b>{cv['winner_hits']} of {cv['seasons']}</b> winners (our 'who deserves it' ranking: "
+            f"{cv['baseline_winner_hits']} of {cv['seasons']}); top-5 overlap {cv['top5_overlap']:.2f} vs "
+            f"{cv['baseline_top5_overlap']:.2f}. Voters reward scoring volume, team seed and record on top of "
+            "impact. Our percentile scores also compress the elite tier, so they under-sell historic seasons "
+            "(huge VORP/BPM).</p><p>Weights on within-season z-scores:</p>"
+            f'<div class="tablewrap"><table class="data"><tbody>{rows}</tbody></table></div>'), wide=False))
     secs.insert(1, section("Impact data sources", (
         "<p><b>DARKO</b> (Kostya Medvedovsky, <a href=\"https://www.darko.app\">darko.app</a>) is pulled "
         "automatically every day and shown on player pages.</p>"

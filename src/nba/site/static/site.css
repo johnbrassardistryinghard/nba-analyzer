@@ -187,6 +187,12 @@ table.h2h td.win{color:#fff;font-weight:800}table.h2h td.win.a{box-shadow:inset 
 .two>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
 .warn{color:#ffd98a}
 
+/* ---------- tabs */
+.tabs{display:flex;gap:4px;margin:-4px 0 12px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:6px 10px 8px;cursor:pointer;
+  font:600 12.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;margin-bottom:-1px}
+.tabs button:hover{color:var(--text)}.tabs button.on{color:#fff;border-bottom-color:var(--accent)}
+
 /* ---------- misc */
 .lead{font-size:15px}
 pre{white-space:pre-wrap;font-size:12px;color:#c9d1d9;background:#070d18;padding:12px;border-radius:10px;max-height:640px;overflow:auto;border:1px solid var(--line)}

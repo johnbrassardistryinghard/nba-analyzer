@@ -34,7 +34,7 @@ def test_mvp_games_rule():
         "availability": [1.0, .4]})
     teams = pl.DataFrame({"team": ["T"], "w": [15], "l": [9]})
     a = award_races(p, teams, load_weights(), load_season())
-    mvp = a.filter(pl.col("award") == "MVP")
+    mvp = a.filter(pl.col("award") == "MVP Deserves")
     assert mvp["name"].to_list() == ["Healthy"]           # 10 of 24 games < 75%: ineligible
     assert mvp["record"][0] == "15-9"
 

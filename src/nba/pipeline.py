@@ -153,7 +153,9 @@ def write_awards(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> s
             prev, _ = score_season(load_season().first_game_date.year - 1, offline=True)
         except Exception as exc:
             log.warning("no prior season for MIP: %s", exc)
-        a = award_races(players, teams, load_weights(), load_season(), prev)
+        simf = paths.snapshots_dir() / date.isoformat() / "sim.parquet"
+        sim = pl.read_parquet(simf) if simf.exists() else None
+        a = award_races(players, teams, load_weights(), load_season(), prev, sim=sim)
         a.write_parquet(paths.snapshots_dir() / date.isoformat() / "awards.parquet", compression="zstd")
         return f"ok ({a['award'].n_unique()} awards)"
     except Exception as exc:
@@ -230,9 +232,9 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     }
     snapshot.write_joined(run_date, players_j, teams_j)
     snapshot.write_snapshot(run_date, players, teams, meta)
-    meta["awards"] = write_awards(run_date, players, teams)
-    if "schedule" in ing.tables:
+    if "schedule" in ing.tables:          # sim first: the MVP voter model uses projected records
         meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"])
+    meta["awards"] = write_awards(run_date, players, teams)
     snapshot.write_snapshot(run_date, players, teams, meta)
     if not backfill:
         _save_crosswalk(xw)
@@ -260,12 +262,12 @@ def rescore(date: dt.date) -> RunSummary:
     meta["rescored_at"] = dt.datetime.now()
     meta["small_sample_method"] = load_weights().reliability.small_sample_method
     snapshot.write_snapshot(date, players, teams, meta)
-    meta["awards"] = write_awards(date, players, teams)
     try:  # replay the schedule as of this snapshot (cached CDN schedule, no extra calls)
         through = dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1))))
         sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=through)["schedule"]
         meta["sim"] = run_sim(date, teams, sched)
     except Exception as exc:
         meta["sim"] = f"skipped: {exc}"[:120]
+    meta["awards"] = write_awards(date, players, teams)
     snapshot.write_snapshot(date, players, teams, meta)
     return RunSummary(date, meta.get("coverage", "?"), players, teams, meta)

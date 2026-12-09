@@ -73,6 +73,13 @@
     window.addEventListener("load", () => document.querySelectorAll(".js-plotly-plot").forEach(el => ro.observe(el.parentElement)));
   }
 
+  // simple tabs: <div class="tabs"><button data-tab="0">…</button>…</div> followed by .tabpane siblings
+  document.querySelectorAll(".tabs").forEach(tabs => tabs.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    const panes = [...tabs.parentElement.querySelectorAll(":scope > .tabpane")];
+    tabs.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    panes.forEach((p, i) => { p.hidden = String(i) !== b.dataset.tab; });
+  })));
+
   const NBA = window.NBA = {};
   const axis = extra => Object.assign({gridcolor: C.grid, zerolinecolor: C.axis, linecolor: C.axis,
     tickfont: {color: C.muted}, title: {font: {color: C.text2}}}, extra);

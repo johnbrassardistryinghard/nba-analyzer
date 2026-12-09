@@ -1,0 +1,29 @@
+# Written by `nba mvp fit`. Do not hand-edit; refit instead.
+fitted: '2026-12-09'
+seasons:
+- 2017-18
+- 2018-19
+- 2019-20
+- 2020-21
+- 2021-22
+- 2022-23
+- 2023-24
+- 2024-25
+- 2025-26
+lambda: 1.0
+temperature: 0.55
+coefficients:
+  best_player: 0.3718
+  most_valuable: 0.3382
+  pts_pg: 0.652
+  team_win_pct: 0.378
+  seed_score: 0.499
+  bpm: 0.465
+  vorp_pace: 0.3974
+  best_on_team: 0.2142
+cv:
+  winner_hits: 7
+  seasons: 9
+  top5_overlap: 0.778
+  baseline_winner_hits: 2
+  baseline_top5_overlap: 0.667

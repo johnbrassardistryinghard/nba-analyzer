@@ -29,6 +29,9 @@ app.add_typer(shrink_app, name="shrink")
 from nba.cli_rapm import rapm_app  # noqa: E402
 
 app.add_typer(rapm_app, name="rapm")
+from nba.cli_mvp import mvp_app  # noqa: E402
+
+app.add_typer(mvp_app, name="mvp")
 console = Console()
 TASK_NAME = "nba-update"
 

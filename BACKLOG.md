@@ -16,7 +16,7 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   LEBRON raw values never published (subscription data).
   Done when: `nba import lebron <csv>` reports the match rate, the daily job imports from Downloads, and Model Check
   warns if it is more than 14 days old.
-- [ ] **S2 · MVP voter model + "why we missed" report**
+- [x] **S2 · MVP voter model + "why we missed" report** (2026-12-09): out of sample 7/9 winners (was 2/9), top-5 overlap 0.78 (was 0.67). `nba mvp fit` → config/mvp_model.yaml + reports/mvp_diagnostics.md; Awards MVP has "Likely winner" (odds) and "Who deserves it" tabs.
   Goal: predict the actual vote (team record, seed, scoring, games, impact) next to our "who deserves it" ranking.
   Done when: leave-one-season-out winner hits and top-5 overlap are reported; the Awards page has both tabs;
   `reports/mvp_diagnostics.md` explains each past miss.
@@ -44,6 +44,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Goal: swap players and re-run an in-browser simulation to see the change in wins and playoff and title odds.
 
 ## Later
+
+- [ ] Calibrate in-season MVP odds (the temperature flattening is a heuristic) once several seasons of daily snapshots exist
+- [ ] Extend MVP training back to 2010-11 (more ballots) if `history.pull_season` handles pre-tracking seasons
 
 - [ ] Moneyball v2: value over the full contract (future years, aging curve)
 - [ ] Multi-season RAPM prior (previous seasons' stints) to steady early-season RAPM
