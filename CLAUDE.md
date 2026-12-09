@@ -54,10 +54,12 @@ partial refresh if no snapshot today. docs/ is NOT tracked on main.
 - [x] 4 Most Valuable, role clustering (GMM/BIC), awards (MVP/DPOY/ROY/6MOY/MIP/Clutch); history.py scores 2017-18..2025-26
 - [x] 5 season sim (10k, play-in + bracket, 0.5 s) for every snapshot
 - [x] 6 backtest: team-level r ≈ 0.78; optimized blend gains nothing out-of-sample → hand-set weights kept (reports/)
-- [x] 7 comps + head-to-head ; [x] 8 static site (docs/) ; [x] 9 automation (workflows untested on GitHub until a remote exists)
+- [x] 7 comps + head-to-head ; [x] 8 static site (docs/) ; [x] 9 automation (workflows verified on GitHub 2026-12-09)
 - [x] DPOY uses its own `dpoy` block (defense_score + raw DBPM + RAPM D + DWS + BLK% + minutes, league-wide
       percentiles); backtest top-5 overlap 0.29 -> 0.60. Player rankings keep position-adjusted defense_score.
 - [x] DRAFT weights approved by owner 2026-12-09 (weights.yaml blocks, xRAPM prior 0.5, sim regress_games 20)
-- [ ] Owner to-do: GitHub repo + Pages on gh-pages (private repo
-      needs Pro); DARKO/LEBRON CSVs
+- [x] GitHub: public repo johnbrassardistryinghard/nba-analyzer (2026-12-09); Pages from gh-pages at
+      https://johnbrassardistryinghard.github.io/nba-analyzer/ ; CI, Check snapshot and fallback verified green.
+      Commits use the GitHub noreply email (repo-local git config). gh is the git credential helper.
+- [ ] Owner to-do: DARKO/LEBRON CSVs
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post
