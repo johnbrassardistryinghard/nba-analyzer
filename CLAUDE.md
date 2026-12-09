@@ -50,14 +50,13 @@ partial refresh if no snapshot today. docs/ is NOT tracked on main.
 - [x] Phases 0, 1, 2a (2026-12-08): scaffold, ingestion, backfill from opening night, Excel-style models, checks, daily task
 - [x] 2b empirical-Bayes shrinkage — DEFAULT (owner decision: Best Player = talent; missed games penalized in awards/MV)
 - [x] 3a own RAPM (stints from GameRotation+PBP, λ=2000 by CV, calibrated SEs; xRAPM = BPM prior, scale 0.5 DRAFT)
-- [x] 3b impact ensemble — built but OFF (`impact_block: player_impact`); DARKO/LEBRON/EPM CSVs not yet supplied
+- [x] 3b impact ensemble — ON since 2026-12-09 (`impact_block: player_impact_ensemble`); DARKO/LEBRON/EPM CSVs not yet supplied
 - [x] 4 Most Valuable, role clustering (GMM/BIC), awards (MVP/DPOY/ROY/6MOY/MIP/Clutch); history.py scores 2017-18..2025-26
 - [x] 5 season sim (10k, play-in + bracket, 0.5 s) for every snapshot
 - [x] 6 backtest: team-level r ≈ 0.78; optimized blend gains nothing out-of-sample → hand-set weights kept (reports/)
 - [x] 7 comps + head-to-head ; [x] 8 static site (docs/) ; [x] 9 automation (workflows untested on GitHub until a remote exists)
 - [x] DPOY uses its own `dpoy` block (defense_score + raw DBPM + RAPM D + DWS + BLK% + minutes, league-wide
       percentiles); backtest top-5 overlap 0.29 -> 0.60. Player rankings keep position-adjusted defense_score.
-- [x] impact_block = player_impact_ensemble (2026-12-09; RAPM+BPM only until DARKO/LEBRON CSVs arrive)
 - [ ] Owner to-do: review DRAFT weights; GitHub repo + Pages on gh-pages (private repo
       needs Pro); DARKO/LEBRON CSVs
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post
