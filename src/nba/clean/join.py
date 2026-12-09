@@ -60,6 +60,12 @@ def _nba_players(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
             pl.col("player_id").cast(pl.Int64), pl.col("min").alias("hustle_min"),
             "deflections", "contested_shots", "charges_drawn", "screen_assists", "box_outs")
         b = b.join(h, on="player_id", how="left")
+    if "player_clutch" in t:
+        c = t["player_clutch"].select(
+            pl.col("player_id").cast(pl.Int64), pl.col("min").alias("clutch_min"), pl.col("pts").alias("clutch_pts"),
+            pl.col("plus_minus").alias("clutch_pm"), pl.col("fga").alias("clutch_fga"),
+            pl.col("fta").alias("clutch_fta"))
+        b = b.join(c, on="player_id", how="left")
     if "player_defend" in t:
         d = t["player_defend"].select(
             pl.col("close_def_person_id").cast(pl.Int64).alias("player_id"),

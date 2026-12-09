@@ -27,6 +27,8 @@ SLIM_PLAYERS = [
     "darko_dpm", "lebron", "epm", "impact_ensemble", "impact_disagreement", "impact_members", "ensemble_vorp",
     "offense_score", "defense_score", "impact_score", "workload_score", "two_way_score", "best_player",
     "rank", "pos_rank", "tier", "qualified", "limited_sample", "status",
+    "most_valuable", "mv_rank", "team_load", "role_eligible", "role_score", "role_rank", "archetype", "role_traits",
+    "height", "draft_year", "clutch_min", "clutch_pts", "clutch_pm",
 ]
 SLIM_TEAMS = [
     "team", "team_id", "name", "conference", "division", "games", "w", "l", "win_pct", "mov", "last10_mov",

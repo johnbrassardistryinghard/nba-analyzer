@@ -55,7 +55,11 @@ def prepare_players(p: pl.DataFrame, teams: pl.DataFrame, season: Season) -> pl.
         .map_elements(lambda s: _pos_group(s.get("position"), s.get("bbref_pos")), return_dtype=pl.Utf8)
         .alias("pos_group"),
     )
-    p = p.with_columns((_c(p, "dws") / _c(p, "bbref_mp") * 48).alias("dws_per_48"))
+    p = p.with_columns(
+        (_c(p, "dws") / _c(p, "bbref_mp") * 48).alias("dws_per_48"),
+        (_c(p, "clutch_pm") / _c(p, "clutch_min") * 36).alias("clutch_pm_per36"),
+        (_c(p, "clutch_pts") / (2 * (_c(p, "clutch_fga") + 0.44 * _c(p, "clutch_fta")))).alias("clutch_ts_pct"),
+    )
     return p
 
 

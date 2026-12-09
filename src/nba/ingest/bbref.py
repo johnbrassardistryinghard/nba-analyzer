@@ -62,16 +62,39 @@ class BbrefSource:
     name = "bbref"
     cloud_safe = True
 
-    def __init__(self, fetcher: Fetcher | None = None, season: Season | None = None) -> None:
+    def __init__(self, fetcher: Fetcher | None = None, season: Season | None = None,
+                 immutable_day: dt.date | None = None) -> None:
         self.f = fetcher or Fetcher(self.name)
         self.season = season or load_season()
+        self.immutable_day = immutable_day
 
     def fetch(self, run_date: dt.date, date_to: dt.date | None = None) -> dict[str, pl.DataFrame]:
         if date_to is not None:
             return {}  # BBRef pages are season-to-date only; cannot be backfilled
         url = f"{BASE}/leagues/NBA_{self.season.bbref_year}_advanced.html"
-        page = self.f.cached("advanced", {"url": url}, run_date, lambda: self.f.get(url).text, kind="text")
+        page = self.f.cached("advanced", {"url": url}, self.immutable_day or run_date, lambda: self.f.get(url).text,
+                             kind="text", immutable=self.immutable_day is not None)
         return {"bbref_advanced": parse_advanced(page)}
+
+    def awards_voting(self, year: int) -> pl.DataFrame:
+        """Actual award voting (MVP, DPOY, ROY, SMOY, MIP) from /awards/awards_<year>.html. Completed
+        seasons only; cached permanently."""
+        url = f"{BASE}/awards/awards_{year}.html"
+        page = self.f.cached("awards", {"url": url}, dt.date(2000, 1, 1), lambda: self.f.get(url).text,
+                             kind="text", immutable=True)
+        doc = lhtml.fromstring(page.replace("<!--", "").replace("-->", ""))
+        rows = []
+        for award in ("mvp", "dpoy", "roy", "smoy", "mip"):
+            for tr in doc.xpath(f'//table[@id="{award}"]/tbody/tr'):
+                cells = {c.get("data-stat"): c for c in tr.xpath("./th|./td")}
+                if "player" not in cells:
+                    continue
+                share = cells.get("award_share")
+                rank = cells.get("rank")
+                rows.append({"award": award, "name": cells["player"].text_content().strip(),
+                             "rank": rank.text_content().strip() if rank is not None else "",
+                             "share": float(share.text_content() or 0) if share is not None else None})
+        return pl.DataFrame(rows, schema={"award": pl.Utf8, "name": pl.Utf8, "rank": pl.Utf8, "share": pl.Float64})
 
     def health(self) -> HealthResult:
         def probe():

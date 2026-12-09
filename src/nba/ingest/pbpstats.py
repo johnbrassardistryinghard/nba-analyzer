@@ -51,14 +51,17 @@ class PbpStatsSource:
     name = "pbpstats"
     cloud_safe = True
 
-    def __init__(self, fetcher: Fetcher | None = None, season: Season | None = None) -> None:
+    def __init__(self, fetcher: Fetcher | None = None, season: Season | None = None,
+                 immutable_day: dt.date | None = None) -> None:
         self.f = fetcher or Fetcher(self.name)
         self.season = season or load_season()
+        self.immutable_day = immutable_day
 
     def _get(self, typ: str, run_date: dt.date) -> dict:
         params = {"Season": self.season.season, "SeasonType": self.season.season_type, "Type": typ}
-        return self.f.cached(f"totals_{typ.lower()}", params, run_date,
-                             lambda: self.f.get(URL, params=params).json(), kind="json")
+        return self.f.cached(f"totals_{typ.lower()}", params, self.immutable_day or run_date,
+                             lambda: self.f.get(URL, params=params).json(), kind="json",
+                             immutable=self.immutable_day is not None)
 
     def fetch(self, run_date: dt.date, date_to: dt.date | None = None) -> dict[str, pl.DataFrame]:
         if date_to is not None:

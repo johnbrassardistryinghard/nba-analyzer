@@ -124,12 +124,37 @@ def add_rapm(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt
 
 
 def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+    from nba.model.roles import add_roles
+    from nba.model.value import add_value
     w, season = load_weights(), load_season()
     teams = score_teams(teams_joined, w)
     players = score_players(prepare_players(players_joined, teams_joined, season), w, season)
+    players = add_value(players, teams, w)
+    try:
+        players = add_roles(players, w, season)
+    except Exception as exc:  # clustering is additive; never block a snapshot
+        log.error("roles failed: %s", exc)
     schemas.players_scored.validate(players)
     schemas.teams_scored.validate(teams)
     return players, teams
+
+
+def write_awards(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> str:
+    """Award races → data/snapshots/<date>/awards.parquet. MIP uses last season from history (cached)."""
+    from nba.model.awards import award_races
+    try:
+        prev = None
+        try:
+            from nba.history import score_season
+            prev, _ = score_season(load_season().first_game_date.year - 1, offline=True)
+        except Exception as exc:
+            log.warning("no prior season for MIP: %s", exc)
+        a = award_races(players, teams, load_weights(), load_season(), prev)
+        a.write_parquet(paths.snapshots_dir() / date.isoformat() / "awards.parquet", compression="zstd")
+        return f"ok ({a['award'].n_unique()} awards)"
+    except Exception as exc:
+        log.error("awards failed: %s", exc)
+        return f"FAILED: {exc}"[:200]
 
 
 def run_sim(date: dt.date, teams: pl.DataFrame, schedule: pl.DataFrame) -> str:
@@ -201,9 +226,10 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     }
     snapshot.write_joined(run_date, players_j, teams_j)
     snapshot.write_snapshot(run_date, players, teams, meta)
+    meta["awards"] = write_awards(run_date, players, teams)
     if "schedule" in ing.tables:
         meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"])
-        snapshot.write_snapshot(run_date, players, teams, meta)
+    snapshot.write_snapshot(run_date, players, teams, meta)
     if not backfill:
         _save_crosswalk(xw)
         um_path = paths.data_dir() / "unmatched.csv"
@@ -229,5 +255,7 @@ def rescore(date: dt.date) -> RunSummary:
     _, _, meta = snapshot.read_snapshot(date)
     meta["rescored_at"] = dt.datetime.now()
     meta["small_sample_method"] = load_weights().reliability.small_sample_method
+    snapshot.write_snapshot(date, players, teams, meta)
+    meta["awards"] = write_awards(date, players, teams)
     snapshot.write_snapshot(date, players, teams, meta)
     return RunSummary(date, meta.get("coverage", "?"), players, teams, meta)
