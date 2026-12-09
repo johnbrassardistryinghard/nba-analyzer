@@ -12,7 +12,7 @@ reliability:
   small_sample_baseline: 40     # Excel method: scores pulled toward this when credit < 1
   injury_flag_availability: 0.60
   per_minute_floor: 65          # shown in video; meaning unclear, currently unused
-  small_sample_method: excel_baseline   # excel_baseline | none  (empirical_bayes in Phase 2b)
+  small_sample_method: empirical_bayes  # empirical_bayes (config/shrinkage.yaml) | excel_baseline (pull toward small_sample_baseline) | none
   min_metric_coverage: 0.40     # composite needs at least this share of block weight non-null
   apply_to: [offense, defense, impact]
 

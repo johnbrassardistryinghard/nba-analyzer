@@ -144,6 +144,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     meta = {
         "snapshot_date": run_date, "stats_through": date_to or (run_date - dt.timedelta(days=1)),
         "coverage": coverage, "sources": ing.status, "freshness": fresh_msg,
+        "small_sample_method": load_weights().reliability.small_sample_method,
         "players": players.height, "qualified": int(players["qualified"].sum()), "teams": teams.height,
         "unmatched": unmatched.height,
         "unmatched_pct_bbref": round(100 * bb_unmatched / bb_rows, 2) if bb_rows else None,
@@ -175,5 +176,6 @@ def rescore(date: dt.date) -> RunSummary:
     players, teams = model(players_j, teams_j)
     _, _, meta = snapshot.read_snapshot(date)
     meta["rescored_at"] = dt.datetime.now()
+    meta["small_sample_method"] = load_weights().reliability.small_sample_method
     snapshot.write_snapshot(date, players, teams, meta)
     return RunSummary(date, meta.get("coverage", "?"), players, teams, meta)

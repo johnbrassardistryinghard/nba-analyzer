@@ -11,9 +11,10 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from nba.config import Season, Weights
+from nba.config import Season, Shrinkage, Weights, load_shrinkage
 from nba.model import defense
 from nba.model.scale import composite, fseries, reliability_adjust
+from nba.model.shrink import apply_shrinkage
 
 POS_MAP = {"PG": "G", "SG": "G", "G": "G", "SF": "F", "PF": "F", "F": "F", "C": "C"}
 
@@ -93,7 +94,10 @@ def games_needed(p: pl.DataFrame, min_games: int) -> float:
     return float(min(min_games, np.ceil(0.5 * float(p["team_games"].max()))))
 
 
-def score_players(p: pl.DataFrame, w: Weights, season: Season) -> pl.DataFrame:
+def score_players(p: pl.DataFrame, w: Weights, season: Season, shrink_cfg: Shrinkage | None = None) -> pl.DataFrame:
+    """Score every player. With small_sample_method = empirical_bayes, composites are
+    computed on shrunk metric values (config/shrinkage.yaml); the returned frame keeps
+    the raw observed stats."""
     rel = w.reliability
     gp = p["gp"].cast(pl.Float64).fill_null(0).to_numpy()
     mpg = p["mpg"].cast(pl.Float64).fill_null(0).to_numpy()
@@ -101,12 +105,16 @@ def score_players(p: pl.DataFrame, w: Weights, season: Season) -> pl.DataFrame:
     qualified = (gp >= games_needed(p, rel.min_games)) & (mpg >= rel.min_mpg)
     ref = qualified if qualified.sum() >= 5 else gp > 0  # opening-week fallback
 
+    m = p
+    if rel.small_sample_method == "empirical_bayes":
+        m = apply_shrinkage(p, shrink_cfg or load_shrinkage())
+
     kw = {"min_coverage": rel.min_metric_coverage, "fallbacks": w.fallback_map()}
     scores = {
-        "offense": composite(p, w.block("player_offense"), ref, **kw),
-        "impact": composite(p, w.block("player_impact"), ref, **kw),
-        "workload": composite(p, w.block("player_workload"), ref, **kw),
-        "defense": defense.defense_score(p, w, ref),
+        "offense": composite(m, w.block("player_offense"), ref, **kw),
+        "impact": composite(m, w.block("player_impact"), ref, **kw),
+        "workload": composite(m, w.block("player_workload"), ref, **kw),
+        "defense": defense.defense_score(m, w, ref),
     }
     if rel.small_sample_method == "excel_baseline":
         for k in rel.apply_to:

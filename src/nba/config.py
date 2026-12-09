@@ -153,6 +153,40 @@ class Sources(BaseModel):
     csv_metrics: dict[str, CsvMetricCfg]
 
 
+class ShrinkSettings(BaseModel):
+    prior_min_minutes: float = 250
+    split_half_min_minutes: float = 150
+    moments_min_minutes: float = 100
+    k_min: float = 25
+    k_max: float = 5000
+
+
+class ShrinkMetric(BaseModel):
+    type: Literal["rate", "per_game"]
+    method: Literal["split_half", "moments", "fixed"]
+    # minutes: evidence = minutes played. on_off: on- AND off-court samples are both noisy, so
+    # evidence = m*(T-m)/T with T = team minutes (a 1,000-min starter has only ~150 off-court min).
+    exposure: Literal["minutes", "on_off"] = "minutes"
+    k: float | None = Field(default=None, gt=0)
+    # diagnostics written by `nba shrink estimate`
+    reliability_half: float | None = None
+    n: int | None = None
+    estimated_on: dt.date | None = None
+    note: str = ""
+
+
+class Shrinkage(BaseModel):
+    settings: ShrinkSettings = ShrinkSettings()
+    metrics: dict[str, ShrinkMetric]
+
+    @model_validator(mode="after")
+    def _fixed_needs_k(self) -> Shrinkage:
+        for name, m in self.metrics.items():
+            if m.method == "fixed" and m.k is None:
+                raise ValueError(f"shrinkage metric '{name}' is method: fixed but has no k")
+        return self
+
+
 def _load_yaml(path: Path) -> dict:
     with path.open(encoding="utf-8") as f:
         return yaml.safe_load(f)
@@ -171,3 +205,12 @@ def load_season(path: Path | None = None) -> Season:
 @lru_cache
 def load_sources(path: Path | None = None) -> Sources:
     return Sources.model_validate(_load_yaml(path or paths.config_dir() / "sources.yaml"))
+
+
+def shrinkage_path() -> Path:
+    return paths.config_dir() / "shrinkage.yaml"
+
+
+@lru_cache
+def load_shrinkage(path: Path | None = None) -> Shrinkage:
+    return Shrinkage.model_validate(_load_yaml(path or shrinkage_path()))

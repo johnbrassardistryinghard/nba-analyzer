@@ -85,6 +85,14 @@ class NbaStatsSource:
         t["team_gamelog"] = games
         return t
 
+    def player_gamelogs(self, run_date: dt.date) -> pl.DataFrame:
+        """Every player-game of the season (one call). Used to estimate shrinkage k."""
+        kw = {"season": self.season.season, "season_type_all_star": self.season.season_type,
+              "player_or_team_abbreviation": "P", "timeout": self.f.cfg.timeout_s}
+        logs = self.f.cached("player_gamelog", {k: v for k, v in kw.items() if k != "timeout"}, run_date,
+                             lambda: _pl(leaguegamelog.LeagueGameLog(**kw).get_data_frames()[0]))
+        return logs.with_columns(pl.col("game_date").str.to_date(strict=False))
+
     def health(self) -> HealthResult:
         def probe():
             df = leaguedashteamstats.LeagueDashTeamStats(

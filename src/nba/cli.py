@@ -23,6 +23,9 @@ for _stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252
 app = typer.Typer(help="NBA Season Analyzer v2", no_args_is_help=True, add_completion=False)
 schedule_app = typer.Typer(help="Install/remove the daily Windows scheduled task.")
 app.add_typer(schedule_app, name="schedule")
+from nba.cli_shrink import shrink_app  # noqa: E402
+
+app.add_typer(shrink_app, name="shrink")
 console = Console()
 TASK_NAME = "nba-update"
 
