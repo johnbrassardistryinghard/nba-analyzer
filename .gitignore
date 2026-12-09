@@ -17,3 +17,7 @@ data/*.duckdb.wal
 data/unmatched.csv
 logs/
 scripts/nba-update-task.xml
+
+# Built site: published to the gh-pages branch, never committed to main
+docs/
+.pages/
