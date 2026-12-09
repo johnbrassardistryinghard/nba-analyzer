@@ -45,7 +45,9 @@ def _height(h: str | None) -> float | None:
 
 def _features(p: pl.DataFrame) -> pl.DataFrame:
     def c(name):
-        return pl.col(name).cast(pl.Float64, strict=False) if name in p.columns else pl.lit(None, pl.Float64)
+        if name in p.columns:
+            return pl.col(name).cast(pl.Float64, strict=False)
+        return pl.lit(None, pl.Float64).alias(name)
     per36 = 36 / c("hustle_min")
     return p.select(
         "player_key",

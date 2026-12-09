@@ -65,6 +65,9 @@ def award_races(p: pl.DataFrame, teams: pl.DataFrame, w: Weights, season: Season
 
     # MIP: change vs last season (≥ min_prev_games last season)
     if prev is not None and prev.height:
+        for col in ("bpm",):
+            if col not in p.columns:
+                p = p.with_columns(pl.lit(None, pl.Float64).alias(col))
         pv = prev.select("player_id", pl.col("best_player").alias("_bp0"), pl.col("bpm").alias("_bpm0"),
                          pl.col("mpg").alias("_mpg0"), pl.col("gp").alias("_gp0"))
         m = p.join(pv, on="player_id", how="left").with_columns(

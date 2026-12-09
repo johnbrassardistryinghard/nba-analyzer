@@ -17,7 +17,8 @@
   "unmatched_pct_bbref": null,
   "network_calls": 8,
   "cache_hits": 3,
-  "rescored_at": "2026-12-09 00:00:01.655608",
+  "rescored_at": "2026-12-09 00:01:07.497644",
   "small_sample_method": "empirical_bayes",
-  "awards": "FAILED: unable to find column \"bpm\"; valid columns: [\"player_id\", \"name\", \"team\", \"age\", \"gp\", \"mpg\", \"pts_pg\", \"reb_pg\", \"ast_pg\", \"stl_pg\", \"blk_pg\", \"tov_pg\", \"fga_pg\", \"fta_pg\", \"fg3a_pg\", \"plus_m"
+  "awards": "ok (3 awards)",
+  "sim": "ok (0.5s)"
 }

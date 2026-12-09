@@ -257,5 +257,11 @@ def rescore(date: dt.date) -> RunSummary:
     meta["small_sample_method"] = load_weights().reliability.small_sample_method
     snapshot.write_snapshot(date, players, teams, meta)
     meta["awards"] = write_awards(date, players, teams)
+    try:  # replay the schedule as of this snapshot (cached CDN schedule, no extra calls)
+        through = dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1))))
+        sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=through)["schedule"]
+        meta["sim"] = run_sim(date, teams, sched)
+    except Exception as exc:
+        meta["sim"] = f"skipped: {exc}"[:120]
     snapshot.write_snapshot(date, players, teams, meta)
     return RunSummary(date, meta.get("coverage", "?"), players, teams, meta)
