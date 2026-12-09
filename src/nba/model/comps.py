@@ -96,7 +96,7 @@ def comps(current: pl.DataFrame, name: str, history: pl.DataFrame | None = None,
     hist = pl.DataFrame()
     if history is not None and history.height:
         parts = []
-        for season, h in history.group_by("season"):
+        for _season, h in history.group_by("season"):
             H = profile_matrix(h)
             s = cosine(P[i], H)
             s[~h["qualified"].to_numpy()] = np.nan
