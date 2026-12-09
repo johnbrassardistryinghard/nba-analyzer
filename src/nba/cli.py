@@ -26,6 +26,9 @@ app.add_typer(schedule_app, name="schedule")
 from nba.cli_shrink import shrink_app  # noqa: E402
 
 app.add_typer(shrink_app, name="shrink")
+from nba.cli_rapm import rapm_app  # noqa: E402
+
+app.add_typer(rapm_app, name="rapm")
 console = Console()
 TASK_NAME = "nba-update"
 
@@ -189,6 +192,30 @@ def top(n: int = typer.Option(10, "-n", "--n", help="How many rows."), date: str
     from nba.clean.snapshot import read_snapshot
     players, teams, _ = read_snapshot(_date(date) if date else None)
     _print_top(players, teams, n)
+
+
+@app.command()
+def sim(date: str = typer.Option(None, help="Snapshot date (default latest)."),
+        rerun: bool = typer.Option(False, help="Re-simulate from the snapshot instead of reading sim.parquet.")) -> None:
+    """Season simulation: projected W-L, playoff / play-in / title odds."""
+    from nba.clean.snapshot import read_snapshot, snapshot_dates
+    from nba.pipeline import run_sim
+    d = _date(date) if date else snapshot_dates()[-1]
+    path = paths.snapshots_dir() / d.isoformat() / "sim.parquet"
+    if rerun or not path.exists():
+        from nba.ingest.nba_live import NbaLiveSource
+        sched = NbaLiveSource().fetch(dt.date.today(), date_to=d - dt.timedelta(days=1))["schedule"]
+        _, teams, _ = read_snapshot(d)
+        console.print(run_sim(d, teams, sched))
+    s = pl.read_parquet(path)
+    t = Table(title=f"Season simulation — {d}")
+    for c in ["Team", "Conf", "Rating", "Proj W-L", "10–90%", "Playoffs", "Play-in", "Finals", "Title"]:
+        t.add_column(c)
+    for r in s.iter_rows(named=True):
+        t.add_row(r["team"], r["conference"], f"{r['sim_rating']:+.1f}", f"{r['proj_w']:.1f}-{r['proj_l']:.1f}",
+                  f"{r['w_p10']:.0f}–{r['w_p90']:.0f}", f"{r['playoff_pct']:.1f}%", f"{r['playin_pct']:.1f}%",
+                  f"{r['finals_pct']:.1f}%", f"{r['title_pct']:.1f}%")
+    console.print(t)
 
 
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>

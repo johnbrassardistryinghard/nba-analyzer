@@ -93,6 +93,36 @@ def _save_crosswalk(new: pl.DataFrame) -> None:
     merged.unique("bbref_id", keep="first").sort("bbref_id").write_parquet(p)
 
 
+def add_rapm(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt.date, *,
+             fetch_new: bool, offline: bool = False) -> tuple[pl.DataFrame, str]:
+    """Join as-of-`through` RAPM (pure) and xRAPM (BPM prior) onto the players table.
+    fetch_new: pull rotation/play-by-play for new final games first (stats.nba.com)."""
+    from nba.config import load_rapm
+    from nba.ingest.stints import StintSource, stints_path
+    from nba.model.rapm import rapm_table
+    try:
+        if fetch_new and "schedule" in tables:
+            stints = StintSource(Fetcher("nba_stats", offline=offline)).update(tables["schedule"], through)
+        elif stints_path().exists():
+            stints = pl.read_parquet(stints_path())
+        else:
+            return players, "no stints stored"
+        stints = stints.filter(pl.col("game_date") <= through)
+        if stints.height == 0:
+            return players, "no stints before date"
+        cfg = load_rapm()
+        prior = None
+        if "obpm" in players.columns and players["obpm"].null_count() < players.height:
+            prior = players.select("player_id", "obpm", "dbpm").filter(pl.col("player_id").is_not_null())
+        table, info = rapm_table(stints, cfg.lam, bpm_prior=prior, prior_scale=cfg.bpm_prior_scale)
+        old = [c for c in players.columns if c.startswith(("rapm", "xrapm"))]
+        players = players.drop(old).join(table, on="player_id", how="left")
+        return players, f"ok ({info.n_games} games, lambda={cfg.lam:g})"
+    except Exception as exc:  # RAPM is additive; never block the daily snapshot on it
+        log.error("RAPM failed: %s", exc)
+        return players, f"FAILED: {type(exc).__name__}: {exc}"[:200]
+
+
 def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     w, season = load_weights(), load_season()
     teams = score_teams(teams_joined, w)
@@ -100,6 +130,20 @@ def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.
     schemas.players_scored.validate(players)
     schemas.teams_scored.validate(teams)
     return players, teams
+
+
+def run_sim(date: dt.date, teams: pl.DataFrame, schedule: pl.DataFrame) -> str:
+    """Monte Carlo rest of season → data/snapshots/<date>/{sim,seeds}.parquet."""
+    from nba.model.sim import simulate
+    try:
+        res = simulate(teams, schedule, load_weights().team_outlook)
+        d = paths.snapshots_dir() / date.isoformat()
+        res.teams.write_parquet(d / "sim.parquet", compression="zstd")
+        res.seeds.filter(pl.col("pct") > 0).write_parquet(d / "seeds.parquet", compression="zstd")
+        return f"ok ({res.seconds:.1f}s)"
+    except Exception as exc:
+        log.error("simulation failed: %s", exc)
+        return f"FAILED: {exc}"[:200]
 
 
 @dataclass
@@ -120,6 +164,10 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
 
     players_j, unmatched, xw = build_players(ing.tables, prior_xw=_prior_crosswalk())
     teams_j = build_teams(ing.tables)
+    through = date_to or (run_date - dt.timedelta(days=1))
+    players_j, rapm_status = add_rapm(players_j, ing.tables, through,
+                                      fetch_new=not (backfill or cloud_safe_only), offline=offline)
+    ing.status["rapm"] = rapm_status
     schemas.players_joined.validate(players_j)
     schemas.teams_joined.validate(teams_j)
 
@@ -137,7 +185,8 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
 
     players, teams = model(players_j, teams_j)
 
-    failed = [k for k, v in ing.status.items() if v.startswith("FAILED") or v.startswith("skipped")]
+    failed = [k for k, v in ing.status.items()
+              if k != "rapm" and (v.startswith("FAILED") or v.startswith("skipped"))]
     coverage = "backfill" if backfill else ("partial" if cloud_safe_only or failed else "full")
     bb_rows = ing.tables["bbref_advanced"].height if "bbref_advanced" in ing.tables else 0
     bb_unmatched = unmatched.filter(pl.col("source") == "bbref").height if unmatched.height else 0
@@ -152,6 +201,9 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     }
     snapshot.write_joined(run_date, players_j, teams_j)
     snapshot.write_snapshot(run_date, players, teams, meta)
+    if "schedule" in ing.tables:
+        meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"])
+        snapshot.write_snapshot(run_date, players, teams, meta)
     if not backfill:
         _save_crosswalk(xw)
         um_path = paths.data_dir() / "unmatched.csv"

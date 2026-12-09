@@ -1,0 +1,119 @@
+"""`nba rapm ...`: pull stints, fit RAPM (with lambda CV), add RAPM to snapshot history."""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+
+import polars as pl
+import typer
+from rich.console import Console
+from rich.table import Table
+
+rapm_app = typer.Typer(help="Our own RAPM from play-by-play stints.", no_args_is_help=True)
+console = Console()
+
+
+def _schedule() -> pl.DataFrame:
+    from nba.ingest.nba_live import NbaLiveSource
+    return NbaLiveSource().fetch(dt.date.today())["schedule"]
+
+
+def _bpm_prior(date: dt.date | None = None) -> pl.DataFrame | None:
+    from nba.clean.snapshot import read_joined, snapshot_dates
+    dates = snapshot_dates()
+    if not dates:
+        return None
+    pj, _ = read_joined(date or dates[-1])
+    if "obpm" not in pj.columns or pj["obpm"].null_count() == pj.height:
+        return None
+    return pj.select("player_id", "obpm", "dbpm").filter(pl.col("player_id").is_not_null())
+
+
+@rapm_app.command("pull")
+def pull(through: str = typer.Option(None, help="Last game date (default yesterday)."),
+         max_games: int = typer.Option(None, help="Limit games this run (for testing).")) -> None:
+    """Fetch rotation + play-by-play for every final game not yet stored (cached forever)."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", force=True)
+    from nba.ingest.stints import StintSource
+    t = dt.date.fromisoformat(through) if through else dt.date.today() - dt.timedelta(days=1)
+    st = StintSource().update(_schedule(), t, max_games=max_games)
+    if st.height:
+        console.print(f"{st['game_id'].n_unique()} games, {st.height} stints "
+                      f"({int((~st['valid']).sum())} invalid), through {st['game_date'].max()}")
+
+
+def _names() -> dict[int, tuple[str, str]]:
+    from nba.clean.snapshot import read_snapshot
+    p, _, _ = read_snapshot()
+    return {int(r["player_id"]): (r["name"], r["team"] or "") for r in p.filter(pl.col("player_id").is_not_null())
+            .select("player_id", "name", "team").iter_rows(named=True)}
+
+
+@rapm_app.command("fit")
+def fit(cv: bool = typer.Option(False, "--cv", help="Choose lambda by game-grouped CV and save it."),
+        n: int = typer.Option(15, "-n", help="Rows to show.")) -> None:
+    """Fit RAPM on all stored stints and print leaders + diagnostics."""
+    from nba.config import load_rapm, rapm_path
+    from nba.ingest.stints import stints_path
+    from nba.model.rapm import cv_lambda, rapm_table
+
+    stints = pl.read_parquet(stints_path())
+    cfg = load_rapm()
+    lam = cfg.lam
+    if cv:
+        scores = cv_lambda(stints, cfg.lambda_grid, cfg.cv_folds)
+        best = min(scores, key=scores.get)
+        t = Table(title="Lambda CV (weighted out-of-fold MSE, points per 100 poss squared)")
+        t.add_column("lambda")
+        t.add_column("MSE")
+        for k, v in scores.items():
+            t.add_row(f"{k:g}" + (" ←" if k == best else ""), f"{v:,.1f}")
+        console.print(t)
+        text = rapm_path().read_text(encoding="utf-8")
+        import re
+        rapm_path().write_text(re.sub(r"(?m)^lambda: .*$", f"lambda: {best:g}", text), encoding="utf-8")
+        load_rapm.cache_clear()
+        lam = best
+    table, info = rapm_table(stints, lam, bpm_prior=_bpm_prior(), prior_scale=cfg.bpm_prior_scale)
+    console.print(f"lambda={lam:g}  games={info.n_games}  stints={info.n_stints}  "
+                  f"home advantage={info.home_adv:+.2f} pts/100  residual SD={info.resid_sd:.1f}")
+    names = _names()
+    reliable = table.filter(pl.col("rapm_off_poss") >= cfg.min_poss_reliable)
+    for title, df in [("Top RAPM", reliable.sort("rapm", descending=True).head(n)),
+                      ("Bottom RAPM", reliable.sort("rapm").head(min(n, 8)))]:
+        t = Table(title=f"{title} (≥ {cfg.min_poss_reliable:g} off. possessions)")
+        for c in ["player", "tm", "RAPM", "O", "D", "±SE", "xRAPM", "poss"]:
+            t.add_column(c)
+        for r in df.iter_rows(named=True):
+            nm, tm = names.get(r["player_id"], (str(r["player_id"]), ""))
+            t.add_row(nm, tm, f"{r['rapm']:+.2f}", f"{r['rapm_o']:+.2f}", f"{r['rapm_d']:+.2f}",
+                      f"{r['rapm_se']:.2f}", f"{r.get('xrapm', float('nan')):+.2f}", f"{r['rapm_off_poss']:.0f}")
+        console.print(t)
+
+
+@rapm_app.command("history")
+def history() -> None:
+    """Add as-of-date RAPM/xRAPM to every stored snapshot's joined table, then rescore."""
+    from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates, write_joined
+    from nba.config import load_rapm
+    from nba.ingest.stints import stints_path
+    from nba.model.rapm import rapm_table
+    from nba.pipeline import rescore
+
+    stints = pl.read_parquet(stints_path())
+    cfg = load_rapm()
+    for d in snapshot_dates():
+        _, _, meta = read_snapshot(d)
+        through = dt.date.fromisoformat(str(meta.get("stats_through", d - dt.timedelta(days=1))))
+        if stints.filter(pl.col("game_date") <= through).height == 0:
+            continue
+        pj, tj = read_joined(d)
+        prior = None
+        if "obpm" in pj.columns and pj["obpm"].null_count() < pj.height:
+            prior = pj.select("player_id", "obpm", "dbpm").filter(pl.col("player_id").is_not_null())
+        table, _ = rapm_table(stints, cfg.lam, through=through, bpm_prior=prior, prior_scale=cfg.bpm_prior_scale)
+        pj = pj.drop([c for c in pj.columns if c.startswith(("rapm", "xrapm"))]).join(table, on="player_id", how="left")
+        write_joined(d, pj, tj)
+        rescore(d)
+    console.print(f"RAPM added to {len(snapshot_dates())} snapshots")

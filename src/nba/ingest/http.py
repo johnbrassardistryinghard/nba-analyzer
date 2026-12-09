@@ -126,9 +126,10 @@ class Fetcher:
 
     # ---------- main entry ----------
     def cached(self, endpoint: str, params: dict[str, Any], date: dt.date,
-               fn: Callable[[], Any], kind: str = "parquet") -> Any:
+               fn: Callable[[], Any], kind: str = "parquet", immutable: bool = False) -> Any:
+        """immutable=True: once cached, never expires (e.g. play-by-play of a final game)."""
         path = self._path(endpoint, params, date, kind)
-        if self._fresh(path):
+        if (immutable and path.exists()) or self._fresh(path):
             self.stats.cache_hits += 1
             log.debug("cache hit %s/%s", self.source, endpoint)
             return self._read(path, kind)

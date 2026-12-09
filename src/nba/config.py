@@ -77,6 +77,11 @@ class TeamOutlook(BaseModel):
     recent_form_weight: float = Field(ge=0, le=1)
     games: int
     win_pct_per_srs_point: float
+    regress_games: float = 20.0        # season rating regressed to 0 with this many games of "average"
+    home_court_points: float = 2.0
+    game_margin_sd: float = 12.5       # single-game margin SD; drives rating uncertainty per sim
+    sims: int = 10000
+    seed: int = 2027
 
 
 class Weights(BaseModel):
@@ -85,6 +90,8 @@ class Weights(BaseModel):
     blends: Blends
     team_outlook: TeamOutlook
     fallbacks: list[Fallback] = []
+    impact_block: Literal["player_impact", "player_impact_ensemble"] = "player_impact"
+    ensemble: list[Metric] = []
 
     @field_validator("blocks")
     @classmethod
@@ -187,6 +194,15 @@ class Shrinkage(BaseModel):
         return self
 
 
+class RapmCfg(BaseModel):
+    model_config = {"populate_by_name": True}
+    lam: float = Field(alias="lambda", gt=0)
+    lambda_grid: list[float]
+    cv_folds: int = Field(ge=2)
+    bpm_prior_scale: float = Field(ge=0)
+    min_poss_reliable: float = 1000
+
+
 def _load_yaml(path: Path) -> dict:
     with path.open(encoding="utf-8") as f:
         return yaml.safe_load(f)
@@ -209,6 +225,15 @@ def load_sources(path: Path | None = None) -> Sources:
 
 def shrinkage_path() -> Path:
     return paths.config_dir() / "shrinkage.yaml"
+
+
+def rapm_path() -> Path:
+    return paths.config_dir() / "rapm.yaml"
+
+
+@lru_cache
+def load_rapm(path: Path | None = None) -> RapmCfg:
+    return RapmCfg.model_validate(_load_yaml(path or rapm_path()))
 
 
 @lru_cache

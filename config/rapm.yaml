@@ -1,0 +1,14 @@
+# Regularized Adjusted Plus-Minus (our own), fit from stints in data/warehouse/stints.parquet.
+# Each stint = 2 observations (home offense vs away defense, and the reverse):
+#   y = 100 * points / possessions,  weight = possessions
+#   y ~ intercept + home + sum(offense players' O) + sum(defense players' D)
+# Ridge penalty `lambda` (possessions of evidence) shrinks every player toward the prior:
+#   rapm  : prior 0           -> pure RAPM
+#   xrapm : prior = scale*BPM -> box-score-informed RAPM (OBPM -> O, DBPM -> D). Labeled separately.
+# `lambda` is written by `uv run nba rapm fit --cv` (game-grouped K-fold cross-validation).
+
+lambda: 2000
+lambda_grid: [250, 500, 1000, 2000, 4000, 8000, 16000]
+cv_folds: 5
+bpm_prior_scale: 0.5        # DRAFT: BPM spreads wider than RAPM; 1.0 over-trusts the box score (Phase 6 to tune)
+min_poss_reliable: 1000   # below this many offensive possessions on court, flag rapm as low-sample

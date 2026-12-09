@@ -23,7 +23,8 @@ SLIM_PLAYERS = [
     "player_key", "player_id", "name", "team", "pos_group", "position", "age", "is_rookie", "draft_number",
     "gp", "gs", "mpg", "total_min", "availability", "pts_pg", "reb_pg", "ast_pg", "stl_pg", "blk_pg",
     "ts_pct", "usg_pct", "tov_pct", "net_rtg", "per", "bpm", "obpm", "dbpm", "vorp", "ws", "ws_per_48", "on_off",
-    "darko_dpm", "lebron", "epm",
+    "rapm", "rapm_o", "rapm_d", "rapm_se", "rapm_off_poss", "xrapm", "xrapm_o", "xrapm_d",
+    "darko_dpm", "lebron", "epm", "impact_ensemble", "impact_disagreement", "impact_members", "ensemble_vorp",
     "offense_score", "defense_score", "impact_score", "workload_score", "two_way_score", "best_player",
     "rank", "pos_rank", "tier", "qualified", "limited_sample", "status",
 ]

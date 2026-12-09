@@ -13,6 +13,7 @@ import polars as pl
 
 from nba.config import Season, Shrinkage, Weights, load_shrinkage
 from nba.model import defense
+from nba.model.ensemble import add_ensemble
 from nba.model.scale import composite, fseries, reliability_adjust
 from nba.model.shrink import apply_shrinkage
 
@@ -109,10 +110,11 @@ def score_players(p: pl.DataFrame, w: Weights, season: Season, shrink_cfg: Shrin
     if rel.small_sample_method == "empirical_bayes":
         m = apply_shrinkage(p, shrink_cfg or load_shrinkage())
 
+    m = add_ensemble(m, w, ref)
     kw = {"min_coverage": rel.min_metric_coverage, "fallbacks": w.fallback_map()}
     scores = {
         "offense": composite(m, w.block("player_offense"), ref, **kw),
-        "impact": composite(m, w.block("player_impact"), ref, **kw),
+        "impact": composite(m, w.block(w.impact_block), ref, **kw),
         "workload": composite(m, w.block("player_workload"), ref, **kw),
         "defense": defense.defense_score(m, w, ref),
     }
@@ -126,7 +128,9 @@ def score_players(p: pl.DataFrame, w: Weights, season: Season, shrink_cfg: Shrin
     ws = tw.weaker_side_weight
     two_way = np.where(np.isnan(off) | np.isnan(de), np.nan, ws * lo + (1 - ws) * hi)
 
-    p = p.with_columns(
+    ens_cols = [c for c in ("impact_ensemble", "impact_disagreement", "impact_members", "ensemble_vorp")
+                if c in m.columns]
+    p = p.with_columns([m[c] for c in ens_cols]).with_columns(
         fseries("offense_score", off), fseries("defense_score", de),
         fseries("impact_score", scores["impact"]), fseries("workload_score", scores["workload"]),
         fseries("two_way_score", two_way), pl.Series("qualified", qualified),

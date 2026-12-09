@@ -43,6 +43,12 @@ blocks:
     - {metric: hustle_per36,   weight: 0.100, direction: 1,  note: "Deflections + contested shots per 36"}
     - {metric: dfg_diff,       weight: 0.100, direction: -1, note: "Opponent FG% vs expected when defended (lower is better)"}
 
+  # DRAFT (Phase 3b): used when impact_block = player_impact_ensemble
+  player_impact_ensemble:
+    - {metric: impact_ensemble, weight: 0.75, direction: 1, note: "Impact ensemble (pts/100, BPM units)"}
+    - {metric: ensemble_vorp,   weight: 0.15, direction: 1, note: "Ensemble value over replacement (volume)"}
+    - {metric: ws_per_48,       weight: 0.10, direction: 1, note: "Win Shares per 48 (team-success anchored)"}
+
   # DRAFT
   player_workload:
     - {metric: mpg,          weight: 0.40, direction: 1, note: "Minutes per game"}
@@ -113,6 +119,20 @@ blocks:
     - {metric: clutch_pts,      weight: 0.30, direction: 1, note: "Clutch points"}
     - {metric: clutch_ts_pct,   weight: 0.30, direction: 1, note: "Clutch TS%"}
 
+# --- Phase 3b impact ensemble (DRAFT) ---
+# impact_block chooses which block feeds impact_score (and so Best Player):
+#   player_impact          = the Excel-style block above (BPM/VORP/WS48/PER/on-off)
+#   player_impact_ensemble = the ensemble block below (stops triple-counting BPM)
+impact_block: player_impact
+# Ensemble members: z-scored vs qualified players, weighted, missing members re-weighted.
+# xRAPM is NOT a member (it already blends BPM). EPM/DARKO/LEBRON enter when their CSVs exist.
+ensemble:
+  - {metric: darko_dpm, weight: 0.25, direction: 1, note: "DARKO DPM (CSV in data/raw/darko)"}
+  - {metric: epm,       weight: 0.25, direction: 1, note: "EPM (CSV in data/raw/epm, subscription)"}
+  - {metric: lebron,    weight: 0.20, direction: 1, note: "LEBRON (CSV in data/raw/lebron)"}
+  - {metric: rapm,      weight: 0.15, direction: 1, note: "Our pure RAPM (ridge, prior 0)"}
+  - {metric: bpm,       weight: 0.15, direction: 1, note: "Box Plus/Minus"}
+
 # Proxies used ONLY when a metric is missing for an entire snapshot (backfilled days have
 # no BBRef/pbpstats; cloud-safe days may lose a source). Full daily runs never use these.
 fallbacks:
@@ -137,3 +157,8 @@ team_outlook:
   recent_form_weight: 0.15       # last-10 margin
   games: 82
   win_pct_per_srs_point: 0.033   # +1 SRS ≈ +3.3% win rate
+  regress_games: 20              # season NRtg shrunk toward 0: g/(g+20)
+  home_court_points: 2.0
+  game_margin_sd: 12.5           # per-game margin SD; sets how uncertain each team's true rating is
+  sims: 10000
+  seed: 2027

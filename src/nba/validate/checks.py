@@ -62,6 +62,17 @@ def run_checks(players: pl.DataFrame, teams: pl.DataFrame, meta: dict | None = N
             .agg(pl.col("name").n_unique().alias("n")).filter(pl.col("n") > 1).height
         out.append(CheckResult("one name per player_id", names == 0, f"{names} IDs with several names"))
 
+    if "rapm" in players.columns:
+        qr = q.filter(pl.col("rapm").is_null()).height
+        out.append(CheckResult("RAPM coverage (qualified)", qr <= 0.02 * max(q.height, 1),
+                               f"{qr} qualified players without RAPM", "warn"))
+        from nba.model.rapm import team_consistency
+        r = team_consistency(players, teams)
+        out.append(CheckResult("team RAPM vs net rating (r ≥ 0.7)", r >= 0.7, f"r = {r:.2f}", "warn"))
+    if "impact_disagreement" in players.columns and q["impact_disagreement"].drop_nulls().len():
+        top = q.sort("impact_disagreement", descending=True, nulls_last=True).head(5)
+        names = ", ".join(f"{r['name']} ({r['impact_disagreement']:.2f})" for r in top.iter_rows(named=True))
+        out.append(CheckResult("largest impact-model disagreements (info)", True, names, "warn"))
     out.append(CheckResult("player count ≥ 400", players.height >= 400, f"{players.height} players", "warn"))
     pct = meta.get("unmatched_pct_bbref")
     if pct is not None:

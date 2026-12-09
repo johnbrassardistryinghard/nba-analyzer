@@ -7,9 +7,11 @@
     "nba_live": "ok (1 tables)",
     "bbref": "ok (1 tables)",
     "pbpstats": "ok (2 tables)",
-    "csv_metrics": "ok (no data for this mode)"
+    "csv_metrics": "ok (no data for this mode)",
+    "rapm": "ok (337 games, lambda=2000)"
   },
   "freshness": "4 games from 2026-12-07 present",
+  "small_sample_method": "empirical_bayes",
   "players": 492,
   "qualified": 271,
   "teams": 30,
@@ -17,6 +19,5 @@
   "unmatched_pct_bbref": 0.0,
   "network_calls": 0,
   "cache_hits": 14,
-  "rescored_at": "2026-12-08 23:31:04.278225",
-  "small_sample_method": "empirical_bayes"
+  "sim": "ok (0.4s)"
 }
