@@ -47,6 +47,7 @@ GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallba
 partial refresh if no snapshot today. docs/ is NOT tracked on main.
 
 ## Status (update at the end of every session)
+The active work queue is **BACKLOG.md**; run `/next` to plan and build the top item.
 - [x] Phases 0, 1, 2a (2026-12-08): scaffold, ingestion, backfill from opening night, Excel-style models, checks, daily task
 - [x] 2b empirical-Bayes shrinkage — DEFAULT (owner decision: Best Player = talent; missed games penalized in awards/MV)
 - [x] 3a own RAPM (stints from GameRotation+PBP, λ=2000 by CV, calibrated SEs; xRAPM = BPM prior, scale 0.5)

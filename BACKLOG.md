@@ -1,0 +1,57 @@
+# Backlog
+
+The working list for continuous improvement. One item per ~1 hr session, top to bottom.
+Run **`/next`** in Claude Code to plan and build the top open item. Add ideas under **Inbox** at any time.
+
+Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
+
+## Now (approved plan v3, 2026-12-09)
+
+- [x] **S1 · Rankings show the sort stat** (2026-12-09)
+  Sorting Player Rankings by any stat adds that stat as a highlighted column; `#` follows the current sort;
+  `players.html?sort=ts_pct&team=BOS` links work.
+- [x] **S1 · Improvement loop** (2026-12-09). This file plus `/next`.
+- [x] **S1b · DARKO + LEBRON intake** (2026-12-09): save a LEBRON export to Downloads (auto-imported) or `nba import lebron <csv>`; >14-day warning; raw LEBRON/EPM never committed or published.
+  Goal: DARKO stays automatic; LEBRON is dropped into Downloads and auto-imported; `nba import`; freshness warning;
+  LEBRON raw values never published (subscription data).
+  Done when: `nba import lebron <csv>` reports the match rate, the daily job imports from Downloads, and Model Check
+  warns if it is more than 14 days old.
+- [ ] **S2 · MVP voter model + "why we missed" report**
+  Goal: predict the actual vote (team record, seed, scoring, games, impact) next to our "who deserves it" ranking.
+  Done when: leave-one-season-out winner hits and top-5 overlap are reported; the Awards page has both tabs;
+  `reports/mvp_diagnostics.md` explains each past miss.
+- [ ] **S3 · Team tab ("My Team")**
+  Goal: pick a team and get hero, identity bars, roster leaderboards, team-highlighted quadrants, trends and
+  odds, with the choice remembered.
+  Done when: 30 team pages plus a picker; the nav "My Team" link remembers the choice.
+- [ ] **S4 · Weights Studio**
+  Goal: presets (Default, Front Office fit to winning, Analytics, Box Score) plus live sliders that re-rank
+  players; shareable link.
+  Done when: JS re-ranking matches Python within 0.05 at default weights (node test); the Front Office fit has
+  an out-of-sample report.
+- [ ] **S5 · Moneyball (this season)**
+  Goal: value in dollars (WAR × market $/WAR) vs 2026-27 salary (BBRef contracts); bargains, overpays and team
+  payroll efficiency.
+  Done when: the money page, a player contract card and a team payroll panel are live.
+- [ ] **S6 · Lineups + best closing lineup** (Phase 10)
+  Goal: 2-, 3- and 5-man net ratings from stints; closing lineups (last 5 minutes, within 5 points); shown on
+  team pages.
+- [ ] **S7 · Shot quality (xFG)** (Phase 10)
+  Goal: separate shot selection from shot making, using zone frequency × league zone FG%.
+- [ ] **S8 · Weekly risers and fallers** (Phase 10)
+  Goal: a daily "This Week" page plus a Monday post archive in `posts/`.
+- [ ] **S9 · Trade machine** (Phase 10)
+  Goal: swap players and re-run an in-browser simulation to see the change in wins and playoff and title odds.
+
+## Later
+
+- [ ] Moneyball v2: value over the full contract (future years, aging curve)
+- [ ] Multi-season RAPM prior (previous seasons' stints) to steady early-season RAPM
+
+## Inbox (owner ideas: add freely, Claude triages into Now/Later)
+
+-
+
+## Dropped
+
+- Fold into the Celtics offseason pipeline. The repo stays fully standalone (decision 2026-12-08).

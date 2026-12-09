@@ -92,3 +92,30 @@ def test_crosswalk_team_disambiguation():
     out, unmatched = crosswalk(ext, ref, source="x", team_col="team")
     assert out["player_id"].to_list() == [2, 3, None]
     assert unmatched["external_name"].to_list() == ["Nobody Here"]
+
+
+def test_auto_import_from_downloads(tmp_path, monkeypatch):
+    import os
+    import time
+
+    from nba.ingest.csv_metrics import CsvMetricsSource, auto_import_downloads, import_file
+    dl, root = tmp_path / "Downloads", tmp_path / "raw"
+    dl.mkdir()
+    f = dl / "LEBRON_2026-27_export.csv"
+    f.write_text("Player,NBA_ID,LEBRON,O-LEBRON,D-LEBRON\nA,1,3.1,2.0,1.1\nB,2,-1.0,-0.5,-0.5\n", encoding="utf-8")
+    reps = auto_import_downloads(root=root, downloads=dl)
+    assert [r.metric for r in reps] == ["lebron"] and reps[0].rows == 2
+    assert set(reps[0].values_found) == {"lebron", "lebron_o", "lebron_d"}
+    assert auto_import_downloads(root=root, downloads=dl) == []          # nothing newer: no re-import
+    old = time.time() - 3 * 86400                                       # a newer download is picked up
+    os.utime(next((root / "lebron").glob("*.csv")), (old, old))
+    assert len(auto_import_downloads(root=root, downloads=dl)) == 1
+    t = CsvMetricsSource(root=root, auto_import=False).fetch(__import__("datetime").date(2026, 12, 9))
+    assert t["metric_lebron"]["lebron"].to_list() == [3.1, -1.0]
+    bad = dl / "lebron_bad.csv"
+    bad.write_text("x,y\n1,2\n", encoding="utf-8")
+    try:
+        import_file("lebron", bad, root=root)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "none of the expected" in str(exc)

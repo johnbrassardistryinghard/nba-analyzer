@@ -141,6 +141,8 @@ table.data td.l,table.data td:nth-child(2){text-align:left}
 table.data td a{color:var(--text);font-weight:600}table.data td a:hover{color:var(--blue-hi)}
 table.data td .pl{display:inline-flex;align-items:center;gap:9px}
 th.asc::after{content:" ▲";color:var(--accent)}th.desc::after{content:" ▼";color:var(--accent)}
+table.data th.sorted{color:#fff}table.data th.added{color:var(--accent)}
+table.data td.sorted{background:rgba(255,61,85,.07)}table.data tbody tr:hover td.sorted{background:rgba(255,61,85,.12)}
 td.rkc{color:var(--muted);font:600 14px/1 var(--display)}
 /* score chip: one-hue (blue) sequential tint; text stays primary ink */
 .sc{display:inline-block;min-width:46px;text-align:center;padding:3px 7px;border-radius:6px;font-weight:700;

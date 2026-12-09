@@ -46,6 +46,9 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003", "E741"]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
+
 [tool.ruff.lint.per-file-ignores]
 "src/nba/cli.py" = ["E501"]  # embedded Task Scheduler XML
 "src/nba/site/build.py" = ["E501"]  # inline HTML

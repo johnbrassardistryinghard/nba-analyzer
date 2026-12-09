@@ -38,7 +38,7 @@ EXPLORE_FIELDS = {
     "pts_pg": "PTS/G", "reb_pg": "REB/G", "ast_pg": "AST/G", "stl_pg": "STL/G", "blk_pg": "BLK/G", "mpg": "MPG",
     "ts_pct": "TS%", "usg_pct": "USG%", "tov_pct": "TOV%", "bpm": "BPM", "obpm": "OBPM", "dbpm": "DBPM",
     "per": "PER", "ws_per_48": "WS/48", "vorp": "VORP", "rapm": "RAPM", "rapm_o": "O-RAPM", "rapm_d": "D-RAPM",
-    "xrapm": "xRAPM", "on_off": "On-off", "impact_ensemble": "Impact ensemble",
+    "xrapm": "xRAPM", "on_off": "On-off", "impact_ensemble": "Impact ensemble", "darko_dpm": "DARKO DPM",
     "impact_disagreement": "Model disagreement", "age": "Age", "total_min": "Minutes", "team_load": "Team load",
 }
 
@@ -442,6 +442,13 @@ def page_methodology(D) -> list[dict]:
         "<p>RAPM is our own ridge regression on lineup stints from play-by-play; xRAPM uses a BPM prior and is "
         "labelled separately. All weights live in config/weights.yaml — this page is generated from it.</p>"),
         wide=True))
+    secs.insert(1, section("Impact data sources", (
+        "<p><b>DARKO</b> (Kostya Medvedovsky, <a href=\"https://www.darko.app\">darko.app</a>) is pulled "
+        "automatically every day and shown on player pages.</p>"
+        "<p><b>LEBRON</b> (BBall Index) is subscription data and is never published here. The owner exports it "
+        "from BBall Index's LEBRON database (or Fanspo's LEBRON tool) and saves the CSV to their Downloads "
+        "folder; the daily update imports it and uses it only inside the impact ensemble. Without it the "
+        "ensemble re-weights its other members (DARKO, our RAPM, BPM).</p>"), wide=True))
     sk = load_shrinkage()
     rows = "".join(f"<tr><td>{k}</td><td>{m.type}</td><td>{m.method}</td><td>{fmt(m.k, 'int')}</td>"
                    f"<td>{fmt(m.reliability_half, '3')}</td></tr>" for k, m in sk.metrics.items())

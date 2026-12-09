@@ -95,11 +95,36 @@
     Object.entries(F).forEach(([k, v]) => $("sort").add(new Option("Sort: " + v, k)));
     $("sort").value = "best_player";
     let sortKey = "best_player", asc = false;
-    $("ptable").tHead.innerHTML = "<tr>" + cols.map(([k, h]) => `<th data-k="${k}">${h}</th>`).join("") + "</tr>";
-    $("ptable").tHead.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
-      asc = sortKey === th.dataset.k ? !asc : th.dataset.k === "name" || th.dataset.k === "rank";
-      sortKey = th.dataset.k; render();
-    }));
+    // Sorting by a stat that isn't a default column adds that stat as a column (after "Best") so the
+    // values are visible, not just the order. "#" is the position in the current sort.
+    const SCORE = new Set([...heatCols, "workload_score"]);
+    const PCT = new Set(["ts_pct", "usg_pct", "tov_pct", "team_load"]);
+    const SIGNED = new Set(["bpm", "obpm", "dbpm", "rapm", "rapm_o", "rapm_d", "xrapm", "on_off", "impact_ensemble", "darko_dpm"]);
+    const fmtStat = (k, v) => {
+      if (v == null) return "—";
+      if (SCORE.has(k)) return chip(v, f1(v));
+      if (PCT.has(k)) return (100 * v).toFixed(1) + "%";
+      if (SIGNED.has(k)) return `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${(v >= 0 ? "+" : "") + v.toFixed(k.startsWith("rapm") ? 2 : 1)}</span>`;
+      if (k === "ws_per_48" || k === "impact_disagreement") return v.toFixed(3);
+      if (["gp", "pos_rank", "age", "total_min"].includes(k)) return Math.round(v);
+      return f1(v);
+    };
+    const viewCols = () => {
+      if (cols.some(([k]) => k === sortKey) || !F[sortKey]) return cols;
+      const i = cols.findIndex(([k]) => k === "best_player") + 1;
+      return [...cols.slice(0, i), [sortKey, F[sortKey], true], ...cols.slice(i)];
+    };
+    function header(view) {
+      $("ptable").tHead.innerHTML = "<tr>" + view.map(([k, h, extra]) =>
+        `<th data-k="${k}" class="${k === sortKey ? (asc ? "asc" : "desc") + " sorted" : ""}${extra ? " added" : ""}">${esc(h)}</th>`).join("") + "</tr>";
+      $("ptable").tHead.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+        if (th.dataset.k === "rank") return;
+        asc = sortKey === th.dataset.k ? !asc : th.dataset.k === "name";
+        sortKey = th.dataset.k;
+        if ([...$("sort").options].some(o => o.value === sortKey)) $("sort").value = sortKey;
+        render();
+      }));
+    }
     function render() {
       const q = $("q").value.toLowerCase();
       let rows = P.filter(p => (!$("qual").checked || p.qualified) && (!q || p.name.toLowerCase().includes(q)) &&
@@ -107,24 +132,26 @@
         (!$("conf").value || p.conference === $("conf").value));
       rows.sort((a, b) => { const x = a[sortKey], y = b[sortKey];
         if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
-      $("count").textContent = rows.length + " players";
-      $("ptable").tHead.querySelectorAll("th").forEach(th => { th.classList.remove("asc", "desc");
-        if (th.dataset.k === sortKey) th.classList.add(asc ? "asc" : "desc"); });
-      $("ptable").tBodies[0].innerHTML = rows.map(p => "<tr>" + cols.map(([k]) => {
-        let v = p[k];
-        if (k === "name") return `<td class="l"><span class="pl">${avatar(p)}<a href="players/${p.player_key}.html">${esc(v)}</a></span></td>`;
-        if (k === "team") return `<td class="l">${teamCell(v)}</td>`;
+      $("count").textContent = rows.length + " players" + (sortKey !== "best_player" && F[sortKey] ? ` · sorted by ${F[sortKey]}` : "");
+      const view = viewCols();
+      header(view);
+      $("ptable").tBodies[0].innerHTML = rows.map((p, i) => "<tr>" + view.map(([k]) => {
+        const v = p[k], cls = k === sortKey ? " sorted" : "";
+        if (k === "rank") return `<td class="rkc">${i + 1}</td>`;
+        if (k === "name") return `<td class="l${cls}"><span class="pl">${avatar(p)}<a href="players/${p.player_key}.html">${esc(v)}</a></span></td>`;
+        if (k === "team") return `<td class="l${cls}">${teamCell(v)}</td>`;
         if (k === "tier") return `<td>${v ? `<span class="tier ${TIER[v] || ""}">${esc(v)}</span>` : ""}</td>`;
         if (k === "status") return `<td class="muted">${v === "OK" ? "" : esc(v)}</td>`;
-        if (k === "rank") return `<td class="rkc">${v ?? ""}</td>`;
-        if (typeof v === "number") {
-          if (heatCols.has(k)) return `<td>${chip(v, f1(v))}</td>`;
-          if (k === "rapm") return `<td class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${(v >= 0 ? "+" : "") + v.toFixed(2)}</td>`;
-          return `<td>${["pos_rank", "gp"].includes(k) ? v : f1(v)}</td>`;
-        }
-        return `<td>${esc(v ?? "")}</td>`;
+        if (typeof v === "number" || v == null && F[k]) return `<td class="${cls.trim()}">${fmtStat(k, v)}</td>`;
+        return `<td class="${cls.trim()}">${esc(v ?? "")}</td>`;
       }).join("") + "</tr>").join("");
     }
+    const qs = new URLSearchParams(location.search);          // shareable: players.html?sort=ts_pct&team=BOS
+    if (qs.get("sort") && (F[qs.get("sort")] || cols.some(([k]) => k === qs.get("sort")))) {
+      sortKey = qs.get("sort"); asc = qs.get("asc") === "1";
+      if ([...$("sort").options].some(o => o.value === sortKey)) $("sort").value = sortKey;
+    }
+    if (qs.get("team")) $("team").value = qs.get("team");
     ["q", "team", "pos", "conf", "qual"].forEach(id => $(id).addEventListener("input", render));
     $("sort").addEventListener("change", () => { sortKey = $("sort").value; asc = false; render(); });
     render();

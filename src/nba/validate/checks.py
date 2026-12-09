@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import polars as pl
 
+from nba import paths
 from nba.config import load_weights
 
 SCORE_COLS = ["offense_score", "defense_score", "impact_score", "workload_score", "two_way_score", "best_player"]
@@ -84,6 +85,17 @@ def run_checks(players: pl.DataFrame, teams: pl.DataFrame, meta: dict | None = N
             stale = f"; {(snap - through).days} days old" if (snap - through).days > 4 else ""
         out.append(CheckResult("DARKO present and fresh", bool(have) and not stale,
                                f"{darko}{stale}" if have else f"no DARKO values ({darko})", "warn"))
+    if meta.get("coverage") != "backfill":
+        from nba.config import load_sources
+        from nba.ingest.csv_metrics import STALE_DAYS, file_age_days, newest_file
+        for metric in ("lebron", "epm"):
+            cfg = load_sources().csv_metrics.get(metric)
+            f = newest_file(paths.raw_dir() / cfg.dir) if cfg else None
+            if f is not None:
+                age = file_age_days(f)
+                out.append(CheckResult(f"{metric.upper()} file fresh (≤ {STALE_DAYS} days)", age <= STALE_DAYS,
+                                       f"{f.name}, {age} days old" + ("" if age <= STALE_DAYS else
+                                       " — download a fresh copy into Downloads; it auto-imports"), "warn"))
     out.append(CheckResult("player count ≥ 400", players.height >= 400, f"{players.height} players", "warn"))
     pct = meta.get("unmatched_pct_bbref")
     if pct is not None:

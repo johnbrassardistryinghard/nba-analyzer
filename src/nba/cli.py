@@ -188,6 +188,38 @@ def site(partial: bool = typer.Option(False, help="Show the 'partial refresh' ba
     _build_site(partial)
 
 
+@app.command(name="import")
+def import_cmd(metric: str = typer.Argument(..., help="darko, lebron or epm"),
+               file: Path = typer.Argument(None, help="CSV to import (default: newest matching file in Downloads)."),
+               ) -> None:
+    """Import a downloaded impact-metric CSV (validates columns, reports the player match rate)."""
+    from nba.clean.snapshot import read_snapshot
+    from nba.ingest.csv_metrics import downloads_dir, import_file
+    _setup_logging(False)
+    metric = metric.lower()
+    if file is None:
+        cands = sorted((p for p in downloads_dir().glob("*.csv") if metric in p.name.lower()),
+                       key=lambda p: p.stat().st_mtime)
+        if not cands:
+            console.print(f"[red]No *{metric}*.csv in {downloads_dir()}. Save the export there or pass a file path.")
+            raise typer.Exit(1)
+        file = cands[-1]
+    try:
+        players, _, _ = read_snapshot(None)
+    except Exception:
+        players = None
+    try:
+        rep = import_file(metric, file, ref=players)
+    except ValueError as exc:
+        console.print(f"[red]{exc}")
+        raise typer.Exit(1) from exc
+    console.print(f"[green]Imported[/] {rep.summary()}")
+    if rep.unmatched:
+        console.print(f"[yellow]Unmatched names[/] (add to config/id_overrides.csv if they matter): "
+                      f"{', '.join(map(str, rep.unmatched))}")
+    console.print("Used from the next update. Rebuild now with: uv run nba build --all")
+
+
 @app.command()
 def check(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
     """Run the Model Check suite on a snapshot. Exit 1 on any error-level failure."""
