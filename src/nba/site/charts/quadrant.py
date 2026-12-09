@@ -72,7 +72,8 @@ def quadrant(df: pl.DataFrame, x: str, y: str, *, size: str | None = None, color
              reverse_y: bool = False, quadrant_labels=("Elite", "Offense-only", "Defense-only", "Struggling"),
              highlight: list[str] | None = None, annotate_top: int = 8, animate_by: str | None = None,
              title: str = "", x_title: str | None = None, y_title: str | None = None,
-             hover: list[str] | None = None, height: int = 560) -> go.Figure:
+             hover: list[str] | None = None, height: int = 560, logos: dict[str, str] | None = None) -> go.Figure:
+    """logos: label -> image URL; when given, each point is drawn as that image (team quadrants)."""
     df = df.filter(pl.col(x).is_not_null() & pl.col(y).is_not_null())
     if animate_by:
         return _animated(df, x, y, size=size, label=label, x_split=x_split, y_split=y_split, reverse_x=reverse_x,
@@ -100,22 +101,29 @@ def quadrant(df: pl.DataFrame, x: str, y: str, *, size: str | None = None, color
             fig.add_trace(go.Scatter(
                 x=xv[m], y=yv[m], mode="markers", name=cat, text=np.array(labels)[m],
                 customdata=None if custom is None else custom[m], hovertemplate=htmpl,
-                marker=dict(size=sizes[m], color=theme.CATEGORICAL[k % len(theme.CATEGORICAL)], opacity=.85,
-                            line=dict(width=.5, color=theme.BG))))
+                marker=dict(size=sizes[m], color=theme.CATEGORICAL[k % len(theme.CATEGORICAL)], opacity=.9,
+                            line=dict(width=1.5, color=theme.PANEL))))
     else:
         cv = _num(df, color) if color and color in df.columns else None
+        use_logos = bool(logos) and all(lab in logos for lab in labels)
         fig.add_trace(go.Scatter(
             x=xv, y=yv, mode="markers", text=labels, customdata=custom, hovertemplate=htmpl, showlegend=False,
-            marker=dict(size=sizes, color=cv if cv is not None else theme.ACCENT, colorscale="Viridis", opacity=.85,
-                        showscale=cv is not None, colorbar=dict(title=color) if cv is not None else None,
-                        line=dict(width=.5, color=theme.BG))))
+            marker=dict(size=12 if use_logos else sizes, color=cv if cv is not None else theme.BLUE,
+                        colorscale=theme.SEQ_BLUE, opacity=.9, showscale=cv is not None,
+                        colorbar=dict(title=color, outlinewidth=0, thickness=10) if cv is not None else None,
+                        line=dict(width=1.5, color=theme.PANEL))))
+        if use_logos:
+            # cdn.nba.com sends no CORS headers, which Plotly layout images require; instead site.js overlays
+            # plain <img> logos on trace 0's points (meta.logos, same order). The dots remain as the fallback.
+            fig.update_layout(meta={"logos": [logos[lab] for lab in labels]})
+            annotate_top = 0
 
     hl_idx = [i for i, n in enumerate(labels) if highlight and n in highlight]
     lab_idx = _pick_labels(xv, yv, xs, ys, reverse_x, reverse_y, annotate_top, hl_idx)
-    if lab_idx:
+    if lab_idx and annotate_top:
         fig.add_trace(go.Scatter(
             x=xv[lab_idx], y=yv[lab_idx], mode="text", text=[labels[i] for i in lab_idx],
-            textposition=_positions(xv, yv, lab_idx), textfont=dict(size=11, color=theme.TEXT),
+            textposition=_positions(xv, yv, lab_idx), textfont=dict(size=11, color=theme.TEXT2),
             hoverinfo="skip", showlegend=False))
     _decorate(fig, xv, yv, xs, ys, reverse_x, reverse_y, quadrant_labels)
     fig.update_layout(title=title, xaxis_title=x_title or x, yaxis_title=y_title or y)
@@ -135,12 +143,13 @@ def _decorate(fig, xv, yv, xs, ys, reverse_x, reverse_y, quadrant_labels) -> Non
     for (ax0, ax1), (by0, by1), kind in cells:
         fig.add_shape(type="rect", x0=ax0, x1=ax1, y0=by0, y1=by1, fillcolor=theme.QUADRANT_FILL[kind],
                       line_width=0, layer="below")
-    fig.add_shape(type="line", x0=xs, x1=xs, y0=y0, y1=y1, line=dict(color=theme.MUTED, dash="dash", width=1))
-    fig.add_shape(type="line", x0=x0, x1=x1, y0=ys, y1=ys, line=dict(color=theme.MUTED, dash="dash", width=1))
+    fig.add_shape(type="line", x0=xs, x1=xs, y0=y0, y1=y1, line=dict(color=theme.AXIS, width=1.2))
+    fig.add_shape(type="line", x0=x0, x1=x1, y0=ys, y1=ys, line=dict(color=theme.AXIS, width=1.2))
     corners = [(1, 1, "right", "top"), (1, 0, "right", "bottom"), (0, 1, "left", "top"), (0, 0, "left", "bottom")]
     for text, (cx, cy, xa, ya) in zip(quadrant_labels, corners, strict=True):
         fig.add_annotation(xref="paper", yref="paper", x=0.99 if cx else 0.01, y=0.99 if cy else 0.01, text=text,
-                           showarrow=False, xanchor=xa, yanchor=ya, font=dict(size=12, color=theme.MUTED))
+                           showarrow=False, xanchor=xa, yanchor=ya,
+                           font=dict(size=13, color=theme.TEXT2 if (cx and cy) else theme.MUTED, family=theme.DISPLAY))
     fig.update_xaxes(range=[x1, x0] if reverse_x else [x0, x1])
     fig.update_yaxes(range=[y1, y0] if reverse_y else [y0, y1])
 
@@ -156,8 +165,8 @@ def _animated(df, x, y, *, size, label, x_split, y_split, reverse_x, reverse_y, 
     def trace(k):
         f = df.filter(pl.col(animate_by) == k)
         return go.Scatter(x=_num(f, x), y=_num(f, y), mode="markers+text", text=f[label].to_list(),
-                          textposition="top center", textfont=dict(size=10),
-                          marker=dict(size=11, color=theme.ACCENT, opacity=.85),
+                          textposition="top center", textfont=dict(size=10, color=theme.TEXT2),
+                          marker=dict(size=11, color=theme.BLUE, opacity=.9, line=dict(width=1.5, color=theme.PANEL)),
                           hovertemplate="<b>%{text}</b><br>%{x:.1f}, %{y:.1f}<extra></extra>")
     fig = go.Figure(data=[trace(keys[-1])], frames=[go.Frame(data=[trace(k)], name=str(k)) for k in keys])
     _decorate(fig, xv_all, yv_all, xs, ys, reverse_x, reverse_y, quadrant_labels)

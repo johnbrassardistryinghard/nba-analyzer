@@ -61,5 +61,9 @@ partial refresh if no snapshot today. docs/ is NOT tracked on main.
 - [x] GitHub: public repo johnbrassardistryinghard/nba-analyzer (2026-12-09); Pages from gh-pages at
       https://johnbrassardistryinghard.github.io/nba-analyzer/ ; CI, Check snapshot and fallback verified green.
       Commits use the GitHub noreply email (repo-local git config). gh is the git credential helper.
-- [ ] Owner to-do: DARKO/LEBRON CSVs
+- [x] DARKO pulled automatically each day from darko.app (src/nba/ingest/darko.py; manual CSV < 2 days old wins).
+- [x] Site overhaul (2026-12-09): "broadcast" theme — Oswald/Inter, navy + red accent, headshots/logos hot-linked
+      from cdn.nba.com (src/nba/site/brand.py; never stored), leaderboards, hero cards, logo markers on team
+      quadrants via HTML overlay in site.js (cdn.nba.com has no CORS, so Plotly layout images can't load them).
+- [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post

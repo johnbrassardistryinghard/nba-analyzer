@@ -1,11 +1,28 @@
-/* NBA Season Analyzer — client-side behaviour (no framework). */
+/* NBA Season Analyzer — client-side behaviour (no framework). Broadcast theme. */
 (function () {
   const TIER = {"MVP Tier": "t1", "All-NBA": "t2", "All-Star": "t3", "Starter": "t4", "Quality Starter": "t5",
                 "Rotation": "t6", "Bench/Developing": "t7"};
-  const heat = v => v == null ? "" :
-    `background:hsla(${(1.3 * Math.max(0, Math.min(100, v))).toFixed(0)},65%,42%,${(0.25 + 0.5 * Math.abs(v - 50) / 50).toFixed(2)})`;
+  // chart tokens (match theme.py): dataviz dark categorical order, one-hue blue sequential
+  const C = {text: "#eef2f8", text2: "#b9c3d6", muted: "#7f8ca6", grid: "#1c2741", axis: "#28365a", panel: "#0f182b",
+             cat: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]};
+  const TIER_COLOR = {"MVP Tier": "#f5b324", "All-NBA": "#dfe6f2", "All-Star": "#3987e5", "Starter": "#2a6fc4",
+                      "Quality Starter": "#5c6f93", "Rotation": "#3d4a66", "Bench/Developing": "#2b3650"};
   const f1 = v => v == null ? "—" : (+v).toFixed(1);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const chip = (v, text) => {
+    if (v == null) return text;
+    if (v >= 90) return `<span class="sc top">${text}</span>`;
+    const a = Math.max(0, Math.min(1, (v - 35) / 55)) * 0.55;
+    return `<span class="sc" style="--a:${a.toFixed(2)}">${text}</span>`;
+  };
+  const teams = () => (window.META && window.META.teams) || {};
+  const tcolor = t => (teams()[t] || ["#5b6b86"])[0];
+  const shotUrl = (pid, size) => pid ? `https://cdn.nba.com/headshots/nba/latest/${size || "260x190"}/${pid}.png` : "";
+  const ini = n => String(n || "").replace(/\./g, "").split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  const avatar = (p, cls) => `<span class="av ${cls ?? "sm"}" style="--tc:${tcolor(p.team)}"><span class="ini">${esc(ini(p.name))}</span>` +
+    (p.player_id ? `<img src="${shotUrl(p.player_id)}" alt="" loading="lazy" onerror="this.remove()">` : "") + "</span>";
+  const teamCell = t => { if (!t) return ""; const lg = (teams()[t] || [])[1];
+    return `<span class="tm">${lg ? `<img src="${lg}" alt="" loading="lazy" onerror="this.remove()">` : `<i class="tdot" style="--tc:${tcolor(t)}"></i>`}${esc(t)}</span>`; };
 
   // ---- generic: sortable server-rendered tables + row filters
   function sortable(table) {
@@ -25,11 +42,45 @@
     [...t.tBodies[0].rows].forEach(r => { r.hidden = sel.value && r.dataset.filter !== sel.value; });
   }));
 
+  // Plotly sizes a chart when its markup is parsed, before later grid columns exist; re-fit every chart
+  // to its final container once the page has laid out, and whenever a container changes size.
+  const fitCharts = () => window.Plotly && document.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
+  window.addEventListener("load", fitCharts);
+
+  // Team logos as quadrant markers: plain <img> overlays positioned on trace 0's points (see quadrant.py).
+  function logoOverlay(gd) {
+    const L = gd.layout && gd.layout.meta && gd.layout.meta.logos, fl = gd._fullLayout, tr = gd._fullData && gd._fullData[0];
+    if (!L || !fl || !tr || !fl.xaxis) return;
+    let ov = gd.querySelector(":scope > .logo-ov");
+    if (!ov) {
+      ov = document.createElement("div"); ov.className = "logo-ov";
+      ov.innerHTML = L.map(u => `<img src="${u}" alt="" onerror="this.remove()">`).join("");
+      gd.appendChild(ov);
+    }
+    const xa = fl.xaxis, ya = fl.yaxis, imgs = ov.querySelectorAll("img");
+    imgs.forEach((img, i) => {
+      const x = tr.x[i], y = tr.y[i];
+      if (x == null || y == null) { img.style.display = "none"; return; }
+      img.style.left = (xa._offset + xa.l2p(x)) + "px"; img.style.top = (ya._offset + ya.l2p(y)) + "px";
+    });
+  }
+  window.addEventListener("load", () => document.querySelectorAll(".js-plotly-plot").forEach(gd => {
+    logoOverlay(gd);
+    if (gd.on) gd.on("plotly_afterplot", () => logoOverlay(gd));
+  }));
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(entries => entries.forEach(e => window.Plotly && Plotly.Plots.resize(e.target)));
+    window.addEventListener("load", () => document.querySelectorAll(".js-plotly-plot").forEach(el => ro.observe(el.parentElement)));
+  }
+
   const NBA = window.NBA = {};
-  const plotLayout = (extra) => Object.assign({paper_bgcolor: "#171a21", plot_bgcolor: "#171a21",
-    font: {color: "#e6e8ee", family: "Inter, Segoe UI, sans-serif"}, margin: {l: 56, r: 20, t: 40, b: 48},
-    xaxis: {gridcolor: "#262b36", zerolinecolor: "#262b36"}, yaxis: {gridcolor: "#262b36", zerolinecolor: "#262b36"},
-    legend: {bgcolor: "rgba(0,0,0,0)"}}, extra);
+  const axis = extra => Object.assign({gridcolor: C.grid, zerolinecolor: C.axis, linecolor: C.axis,
+    tickfont: {color: C.muted}, title: {font: {color: C.text2}}}, extra);
+  const plotLayout = (extra) => Object.assign({paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: {color: C.text2, family: "Inter, Segoe UI, sans-serif"}, margin: {l: 60, r: 20, t: 44, b: 52},
+    hoverlabel: {bgcolor: "#050913", bordercolor: C.axis, font: {color: C.text}},
+    legend: {bgcolor: "rgba(0,0,0,0)", font: {color: C.text2}}}, extra);
+  const title = t => ({text: t.toUpperCase(), x: 0.01, xanchor: "left", font: {family: "Oswald, Arial Narrow, sans-serif", size: 17, color: C.text}});
 
   // ---- Player Rankings
   NBA.playersPage = function () {
@@ -57,12 +108,20 @@
       rows.sort((a, b) => { const x = a[sortKey], y = b[sortKey];
         if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
       $("count").textContent = rows.length + " players";
+      $("ptable").tHead.querySelectorAll("th").forEach(th => { th.classList.remove("asc", "desc");
+        if (th.dataset.k === sortKey) th.classList.add(asc ? "asc" : "desc"); });
       $("ptable").tBodies[0].innerHTML = rows.map(p => "<tr>" + cols.map(([k]) => {
         let v = p[k];
-        if (k === "name") return `<td><a href="players/${p.player_key}.html">${esc(v)}</a></td>`;
+        if (k === "name") return `<td class="l"><span class="pl">${avatar(p)}<a href="players/${p.player_key}.html">${esc(v)}</a></span></td>`;
+        if (k === "team") return `<td class="l">${teamCell(v)}</td>`;
         if (k === "tier") return `<td>${v ? `<span class="tier ${TIER[v] || ""}">${esc(v)}</span>` : ""}</td>`;
         if (k === "status") return `<td class="muted">${v === "OK" ? "" : esc(v)}</td>`;
-        if (typeof v === "number") return `<td style="${heatCols.has(k) ? heat(v) : ""}">${["rank", "pos_rank", "gp"].includes(k) ? v : (k === "rapm" ? (v >= 0 ? "+" : "") + v.toFixed(2) : f1(v))}</td>`;
+        if (k === "rank") return `<td class="rkc">${v ?? ""}</td>`;
+        if (typeof v === "number") {
+          if (heatCols.has(k)) return `<td>${chip(v, f1(v))}</td>`;
+          if (k === "rapm") return `<td class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${(v >= 0 ? "+" : "") + v.toFixed(2)}</td>`;
+          return `<td>${["pos_rank", "gp"].includes(k) ? v : f1(v)}</td>`;
+        }
         return `<td>${esc(v ?? "")}</td>`;
       }).join("") + "</tr>").join("");
     }
@@ -80,17 +139,20 @@
     function draw() {
       const x = $("x").value, y = $("y").value, sz = $("size").value, col = $("color").value;
       const rows = P.filter(p => (!$("qual").checked || p.qualified) && p[x] != null && p[y] != null);
-      const groups = [...new Set(rows.map(p => p[col] ?? "—"))].sort();
+      let groups = [...new Set(rows.map(p => p[col] ?? "—"))].sort();
+      if (col === "tier") groups = Object.keys(TIER_COLOR).filter(g => groups.includes(g));
       const sv = rows.map(p => sz ? (p[sz] ?? 0) : 1), lo = Math.min(...sv), hi = Math.max(...sv);
-      const traces = groups.map(g => { const R = rows.filter(p => (p[col] ?? "—") === g);
+      const traces = groups.map((g, i) => { const R = rows.filter(p => (p[col] ?? "—") === g);
         return {type: "scatter", mode: "markers", name: String(g), x: R.map(p => p[x]), y: R.map(p => p[y]),
           text: R.map(p => `<b>${esc(p.name)}</b> ${p.team}<br>${F[x]}: ${f1(p[x])}<br>${F[y]}: ${f1(p[y])}` + (sz ? `<br>${F[sz]}: ${f1(p[sz])}` : "")),
           hovertemplate: "%{text}<extra></extra>",
-          marker: {size: R.map(p => sz ? 7 + 18 * ((p[sz] ?? lo) - lo) / ((hi - lo) || 1) : 10), opacity: .85}}; });
+          marker: {size: R.map(p => sz ? 7 + 18 * ((p[sz] ?? lo) - lo) / ((hi - lo) || 1) : 10), opacity: .9,
+                   color: col === "tier" ? TIER_COLOR[g] : C.cat[i % C.cat.length], line: {width: 1.5, color: C.panel}}}; });
       const mx = median(rows.map(p => p[x])), my = median(rows.map(p => p[y]));
-      Plotly.react("plot", traces, plotLayout({xaxis: {title: F[x], gridcolor: "#262b36"}, yaxis: {title: F[y], gridcolor: "#262b36"},
-        shapes: [{type: "line", xref: "x", yref: "paper", x0: mx, x1: mx, y0: 0, y1: 1, line: {dash: "dash", color: "#8b93a7", width: 1}},
-                 {type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: my, y1: my, line: {dash: "dash", color: "#8b93a7", width: 1}}]}),
+      Plotly.react("plot", traces, plotLayout({xaxis: axis({title: {text: F[x], font: {color: C.text2}}}),
+        yaxis: axis({title: {text: F[y], font: {color: C.text2}}}),
+        shapes: [{type: "line", xref: "x", yref: "paper", x0: mx, x1: mx, y0: 0, y1: 1, line: {color: C.axis, width: 1.2}},
+                 {type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: my, y1: my, line: {color: C.axis, width: 1.2}}]}),
         {displaylogo: false, responsive: true});
     }
     ["x", "y", "size", "color", "qual"].forEach(id => $(id).addEventListener("change", draw));
@@ -101,38 +163,48 @@
   NBA.h2hPage = function () {
     const P = window.PLAYERS, H = window.META.h2h, $ = id => document.getElementById(id);
     const byName = Object.fromEntries(P.map(p => [p.name.toLowerCase(), p]));
-    P.filter(p => p.qualified).sort((a, b) => (b.best_player ?? 0) - (a.best_player ?? 0))
-      .forEach(p => $("names").appendChild(new Option(p.name)));
     const top = P.filter(p => p.qualified).sort((a, b) => (b.best_player ?? 0) - (a.best_player ?? 0));
+    top.forEach(p => $("names").appendChild(new Option(p.name)));
     const params = new URLSearchParams(location.search);
     $("a").value = params.get("a") || top[0].name; $("b").value = params.get("b") || top[1].name;
     const fmt = (v, f) => { if (v == null) return "—";
       if (f.includes("%}")) return (100 * v).toFixed(1) + "%"; if (f.includes("+")) return (v >= 0 ? "+" : "") + v.toFixed(f.includes(".2f") ? 2 : 1);
       if (f.includes(".3f")) return v.toFixed(3); return v.toFixed(1); };
+    const side = (p, cls, win) => `<div class="mside ${cls}${win ? " win" : ""}" style="--tc:${tcolor(p.team)}">` +
+      `<span class="av lg" style="--tc:${tcolor(p.team)}"><span class="ini">${esc(ini(p.name))}</span>` +
+      (p.player_id ? `<img src="${shotUrl(p.player_id)}" alt="" onerror="this.remove()">` : "") + `</span>` +
+      `<div><div class="nm">${esc(p.name)}</div><div class="sub">${teamCell(p.team)} · ${esc(p.tier || "")}</div></div>` +
+      `<div class="scr">${f1(p.best_player)}</div></div>`;
     function render() {
       const A = byName[$("a").value.toLowerCase()], B = byName[$("b").value.toLowerCase()];
       if (!A || !B) return;
       let wa = 0, wb = 0;
       const rows = H.map(h => { const a = A[h.col], b = B[h.col]; let ea = "", eb = "";
-        if (a != null && b != null && a !== b) { if ((a - b) * h.dir > 0) { ea = "win"; wa++; } else { eb = "win"; wb++; } }
+        if (a != null && b != null && a !== b) { if ((a - b) * h.dir > 0) { ea = "win a"; wa++; } else { eb = "win b"; wb++; } }
         const pa = A.pct[h.col], pb = B.pct[h.col];
-        return `<tr><td class="${ea}">${fmt(a, h.fmt)}</td><td class="muted">${pa == null ? "" : pa.toFixed(0)}</td><td>${ea ? "◀" : ""}</td>` +
-               `<td class="cat">${h.label}</td><td>${eb ? "▶" : ""}</td><td class="muted">${pb == null ? "" : pb.toFixed(0)}</td><td class="${eb}">${fmt(b, h.fmt)}</td></tr>`; });
-      $("htable").tBodies[0].innerHTML = `<tr><th>${esc(A.name)}</th><th>pct</th><th></th><th></th><th></th><th>pct</th><th>${esc(B.name)}</th></tr>` + rows.join("");
+        return `<tr><td class="${ea}">${fmt(a, h.fmt)}</td><td class="muted">${pa == null ? "" : pa.toFixed(0)}</td>` +
+               `<td class="cat">${h.label}</td><td class="muted">${pb == null ? "" : pb.toFixed(0)}</td><td class="${eb}">${fmt(b, h.fmt)}</td></tr>`; });
       const ba = A.best_player ?? 0, bb = B.best_player ?? 0;
-      $("verdict").textContent = ba >= bb ? `${A.name} is the better player (+${(ba - bb).toFixed(1)}), wins ${wa} of ${wa + wb} categories`
-                                          : `${B.name} is the better player (+${(bb - ba).toFixed(1)}), wins ${wb} of ${wa + wb} categories`;
+      $("matchup").innerHTML = side(A, "a", ba >= bb) + `<div class="vs">VS</div>` + side(B, "b", bb > ba);
+      $("htable").tBodies[0].innerHTML = `<tr><th>${esc(A.name)}</th><th>pct</th><th></th><th>pct</th><th>${esc(B.name)}</th></tr>` + rows.join("");
+      $("verdict").textContent = ba >= bb ? `${A.name} is the better player (+${(ba - bb).toFixed(1)}) and wins ${wa} of ${wa + wb} categories`
+                                          : `${B.name} is the better player (+${(bb - ba).toFixed(1)}) and wins ${wb} of ${wa + wb} categories`;
       const sw = p => { const e = H.map(h => [h.label, p.pct[h.col]]).filter(e => e[1] != null).sort((x, y) => y[1] - x[1]);
-        return `<div><b>${esc(p.name)}</b><br>Strengths: ${e.slice(0, 3).map(x => `${x[0]} (${x[1].toFixed(0)})`).join(", ")}` +
-               `<br>Weaknesses: ${e.slice(-3).reverse().map(x => `${x[0]} (${x[1].toFixed(0)})`).join(", ")}</div>`; };
+        return `<div><b>${esc(p.name)}</b><br><span class="muted">Strengths</span> ${e.slice(0, 3).map(x => `${x[0]} (${x[1].toFixed(0)})`).join(", ")}` +
+               `<br><span class="muted">Weaknesses</span> ${e.slice(-3).reverse().map(x => `${x[0]} (${x[1].toFixed(0)})`).join(", ")}</div>`; };
       $("sw").innerHTML = sw(A) + sw(B);
       $("warn").textContent = [A, B].filter(p => p.status && p.status !== "OK").map(p => `⚠ ${p.name}: ${p.status}`).join("  ");
       const labels = H.map(h => h.label);
       Plotly.react("pctplot", [
-        {type: "bar", orientation: "h", name: A.name, y: labels, x: H.map(h => A.pct[h.col]), marker: {color: "#4f8cff"}},
-        {type: "bar", orientation: "h", name: B.name, y: labels, x: H.map(h => B.pct[h.col]), marker: {color: "#f5a524"}}],
-        plotLayout({barmode: "group", title: "League percentiles", xaxis: {range: [0, 100], gridcolor: "#262b36"},
-                    yaxis: {autorange: "reversed"}, height: 620}), {displaylogo: false, responsive: true});
+        {type: "bar", orientation: "h", name: A.name, y: labels, x: H.map(h => A.pct[h.col]), marker: {color: C.cat[0], cornerradius: 3},
+         hovertemplate: `${esc(A.name)} · %{y}: %{x:.0f}th pct<extra></extra>`},
+        {type: "bar", orientation: "h", name: B.name, y: labels, x: H.map(h => B.pct[h.col]), marker: {color: C.cat[1], cornerradius: 3},
+         hovertemplate: `${esc(B.name)} · %{y}: %{x:.0f}th pct<extra></extra>`}],
+        plotLayout({barmode: "group", bargap: 0.3, bargroupgap: 0.12, title: title("League percentiles"),
+                    xaxis: axis({range: [0, 100]}), yaxis: axis({autorange: "reversed", gridcolor: "rgba(0,0,0,0)"}),
+                    legend: {orientation: "h", y: 1.06, x: 1, xanchor: "right", font: {color: C.text2}}, height: 640,
+                    shapes: [{type: "line", x0: 50, x1: 50, yref: "paper", y0: 0, y1: 1, line: {color: C.axis, width: 1.2}}]}),
+        {displaylogo: false, responsive: true});
     }
     ["a", "b"].forEach(id => $(id).addEventListener("change", render));
     render();

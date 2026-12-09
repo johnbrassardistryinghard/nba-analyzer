@@ -4,8 +4,9 @@
   <input list="names" id="a" placeholder="Player A"><span class="muted">vs</span><input list="names" id="b" placeholder="Player B">
   <datalist id="names"></datalist>
 </div>
+<div class="matchup" id="matchup"></div>
 <section class="wide"><h2 id="verdict"></h2><div class="tablewrap"><table class="data h2h" id="htable"><tbody></tbody></table></div>
 <div id="sw" class="two"></div><div id="warn" class="warn"></div>
-<div id="pctplot" style="height:520px"></div></section>
+<div id="pctplot" style="height:640px"></div></section>
 {% endblock %}
 {% block scripts %}<script src="data/players.js"></script><script>NBA.h2hPage();</script>{% endblock %}

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import plotly.graph_objects as go
 import polars as pl
 
+from nba.site.brand import logo_url
 from nba.site.charts.quadrant import quadrant
 
 
@@ -36,7 +37,7 @@ def team_charts(teams: pl.DataFrame, team_history: pl.DataFrame | None = None) -
         ("efficiency", "Efficiency map", "ortg", "drtg", dict(reverse_y=True, x_title="Offensive rating",
          y_title="Defensive rating (reversed: up = better)", quadrant_labels=("Contenders", "Offense-only",
                                                                                "Defense-only", "Lottery")),
-         "Top-right teams score efficiently and defend; the dashed lines are league medians."),
+         "Top-right teams score efficiently and defend; the crossing lines are league medians."),
         ("luck", "Luck check", "net_rtg", "win_pct", dict(x_title="Net rating", y_title="Win %",
          quadrant_labels=("Good & winning", "Unlucky (good, losing)", "Lucky (winning, weak)", "Bad & losing")),
          "Teams far off the diagonal have records ahead of or behind their point differential: regression candidates."),
@@ -53,10 +54,11 @@ def team_charts(teams: pl.DataFrame, team_history: pl.DataFrame | None = None) -
          quadrant_labels=("Good vs hard schedule", "Weak vs hard", "Good vs easy schedule", "Weak vs easy")),
          "SRS already adjusts for schedule; teams on the left have had it easy so far."),
     ]
+    logos = {tm: logo_url(tm) for tm in t["team"].to_list() if logo_url(tm)}
     for key, title, x, y, kw, cap in specs:
         if _need(t, x, y):
             out.append(Chart(key, title, cap, quadrant(t, x, y, label="team", annotate_top=30, hover=hover,
-                                                     title=title, **kw)))
+                                                     title=title, logos=logos, height=600, **kw)))
     if team_history is not None and _need(team_history, "ortg", "drtg"):
         out.append(Chart("efficiency_season", "Efficiency map — season replay", "Press play to watch each team "
                          "move through the season, one frame per daily snapshot.",
@@ -75,7 +77,7 @@ def player_charts(p: pl.DataFrame) -> list[Chart]:
         q = q.with_columns((pl.col("ts_pct") - lg).alias("ts_vs_lg"))
     if _need(q, "fg3a_pg", "fga_pg"):
         q = q.with_columns((pl.col("fg3a_pg") / pl.col("fga_pg")).alias("fg3a_rate"))
-    hover = ["team", "tier", "best_player", "mpg"]
+    hover = ["team", "tier", "archetype", "best_player", "mpg"]
     specs: list[tuple[str, str, str, str, dict, str, Callable | None]] = [
         ("two_way", "Two-way", "offense_score", "defense_score",
          dict(size="mpg", color="pos_group", x_title="Offense score", y_title="Defense score",
@@ -94,7 +96,7 @@ def player_charts(p: pl.DataFrame) -> list[Chart]:
               quadrant_labels=("Franchise player", "Star on a deep team", "Carrying a team", "Role player")),
          "Best Player = how good; Most Valuable = how much his team leans on him.", None),
         ("trust", "Trust vs impact", "mpg", "rapm",
-         dict(color="archetype", x_title="Minutes per game", y_title="RAPM",
+         dict(color="pos_group", x_title="Minutes per game", y_title="RAPM",
               quadrant_labels=("Trusted & impactful", "Trusted, low impact", "Undervalued bench", "Fringe")),
          "Top-left: lineups are better with him, but the coach plays him less: candidates for more minutes.", None),
         ("rim", "Rim protection", "blk_pct", "dfg_diff",

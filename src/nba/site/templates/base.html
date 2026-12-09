@@ -3,20 +3,25 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }} · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
 <link rel="stylesheet" href="{{ root }}site.css">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="{{ root }}index.html">NBA Season Analyzer <span>2026-27</span></a>
+  <a class="brand" href="{{ root }}index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
   <nav>{% for href, label in nav %}<a href="{{ root }}{{ href }}" class="{{ 'on' if active == href else '' }}">{{ label }}</a>{% endfor %}</nav>
+  {% if updated %}<span class="live"><i></i>{{ updated }}</span>{% endif %}
 </header>
 {% if banner %}<div class="banner">{{ banner }}</div>{% endif %}
 <main>
-<h1>{{ title }}</h1>
+{% block head %}<div class="pagehead">{% if kicker %}<div class="kicker">{{ kicker }}</div>{% endif %}<h1>{{ title }}</h1></div>{% endblock %}
 {% block content %}{% endblock %}
 </main>
-<footer>{{ footer }} · <a href="{{ root }}methodology.html">methodology</a></footer>
+<footer>{{ footer }} · <a href="{{ root }}methodology.html">Methodology</a>
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
 <script src="{{ root }}site.js"></script>
 {% block scripts %}{% endblock %}
 </body>

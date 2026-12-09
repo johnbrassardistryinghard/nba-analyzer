@@ -22,7 +22,7 @@ from nba import paths
 from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates
 from nba.config import load_rapm, load_shrinkage, load_weights
 from nba.model.comps import H2H, PROFILE, cosine, profile_matrix
-from nba.site import theme
+from nba.site import brand, theme
 from nba.site.charts.catalog import player_charts, team_charts
 
 HERE = Path(__file__).parent
@@ -44,12 +44,65 @@ EXPLORE_FIELDS = {
 
 
 # ---------------------------------------------------------------- helpers
-def heat(v: float | None) -> str:
+def chip(v: float | None, text: str) -> str:
+    """0-100 score as a one-hue (blue) tinted chip; 90+ is marked elite (gold)."""
     if v is None or v != v:
+        return text
+    v = float(v)
+    if v >= 90:
+        return f'<span class="sc top">{text}</span>'
+    a = max(0.0, min(1.0, (v - 35) / 55)) * 0.55
+    return f'<span class="sc" style="--a:{a:.2f}">{text}</span>'
+
+
+def initials(name: str | None) -> str:
+    parts = [w for w in str(name or "").replace(".", "").split() if w[:1].isalpha()]
+    return "".join(w[0] for w in parts[:2]).upper()
+
+
+def avatar(pid, team: str | None, name: str | None = None, cls: str = "sm", size: str = "260x190") -> str:
+    url = brand.headshot_url(pid, size)
+    img = f'<img src="{url}" alt="" loading="lazy" onerror="this.remove()">' if url else ""
+    return (f'<span class="av {cls}" style="--tc:{brand.team_color(team)}"><span class="ini">'
+            f'{html.escape(initials(name))}</span>{img}</span>')
+
+
+def team_cell(team: str | None) -> str:
+    if not team:
         return ""
-    v = max(0.0, min(100.0, float(v)))
-    hue = 0 + 1.3 * v  # red → green
-    return f"background:hsla({hue:.0f},65%,42%,{0.25 + 0.5 * abs(v - 50) / 50:.2f})"
+    url = brand.logo_url(team)
+    img = f'<img src="{url}" alt="" loading="lazy" onerror="this.remove()">' if url else \
+        f'<i class="tdot" style="--tc:{brand.team_color(team)}"></i>'
+    return f'<span class="tm">{img}{html.escape(team)}</span>'
+
+
+def leaderboard(df: pl.DataFrame, value: str, *, kind: str = "player", n: int = 10, vfmt: str = "1",
+                vmax: float | None = 100.0, sub=None) -> str:
+    """Top-n list: rank, avatar/logo, name + team line, score bar, value."""
+    rows = df.filter(pl.col(value).is_not_null()).sort(value, descending=True).head(n)
+    if rows.height == 0:
+        return '<p class="muted">No data.</p>'
+    top = vmax or float(rows[value].max() or 1)
+    lo = 0.0 if vmax else min(0.0, float(rows[value].min()))
+    items = []
+    for i, r in enumerate(rows.iter_rows(named=True), 1):
+        v = r[value]
+        w = max(2.0, min(100.0, 100 * (v - lo) / ((top - lo) or 1)))
+        if kind == "team":
+            lg = brand.logo_url(r["team"])
+            pic = (f'<span class="lgw"><img src="{lg}" alt="" loading="lazy" onerror="this.remove()"></span>' if lg
+                   else '<span class="lgw"></span>')
+            who = f'<span class="nm">{html.escape(r.get("name") or r["team"])}</span>'
+            line = sub(r) if sub else ""
+        else:
+            pic = avatar(r.get("player_id"), r.get("team"), r.get("name"), cls="")
+            who = (f'<a href="players/{r["player_key"]}.html">{html.escape(r["name"])}</a>' if r.get("player_key")
+                   else f'<span class="nm">{html.escape(r["name"])}</span>')
+            line = (f'<i class="tdot" style="--tc:{brand.team_color(r.get("team"))}"></i>{html.escape(r.get("team") or "")}'
+                    + (f" · {sub(r)}" if sub else ""))
+        items.append(f'<li><span class="rk">{i}</span>{pic}<span class="who">{who}<small>{line}</small></span>'
+                     f'<span class="bar"><i style="width:{w:.1f}%"></i></span><span class="val">{fmt(v, vfmt)}</span></li>')
+    return f'<ul class="lb">{"".join(items)}</ul>'
 
 
 def fmt(v, kind: str = "1") -> str:
@@ -78,24 +131,38 @@ def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[
         for c, _, f in cols:
             v = r.get(c)
             text = fmt(v, f)
-            if c == "name" and link and r.get("player_key"):
-                text = f'<a href="players/{r["player_key"]}.html">{html.escape(str(v))}</a>'
-            if c == "tier" and v:
+            cls = ""
+            if c == "name":
+                nm = (f'<a href="players/{r["player_key"]}.html">{html.escape(str(v))}</a>'
+                      if link and r.get("player_key") else html.escape(str(v)))
+                text = f'<span class="pl">{avatar(r.get("player_id"), r.get("team"), v)}{nm}</span>'
+                cls = ' class="l"'
+            elif c == "team" and v:
+                text, cls = team_cell(v), ' class="l"'
+            elif c == "tier" and v:
                 text = f'<span class="tier {TIER_CLASS.get(v, "")}">{html.escape(v)}</span>'
-            style = f' style="{heat(v)}"' if c in heat_cols and isinstance(v, int | float) else ""
+            elif c in heat_cols and isinstance(v, int | float):
+                text = chip(v, text)
+            elif f == "signed" and isinstance(v, int | float) and v == v:
+                text = f'<span class="{"pos" if v > 0 else "neg" if v < 0 else ""}">{text}</span>'
+            if (f == "int" and c.endswith("rank")) or c == "rank":
+                cls = ' class="rkc"'
             sort = f' data-v="{v}"' if isinstance(v, int | float) else ""
-            tds.append(f"<td{style}{sort}>{text}</td>")
+            tds.append(f"<td{cls}{sort}>{text}</td>")
         attr = f' data-filter="{html.escape(str(r.get(row_attr) or ""))}"' if row_attr else ""
         body.append(f"<tr{attr}>{''.join(tds)}</tr>")
     return f'<div class="tablewrap"><table class="data sortable"><thead><tr>{th}</tr></thead>' \
            f'<tbody>{"".join(body)}</tbody></table></div>'
 
 
-def section(title: str, body: str, caption: str = "", wide: bool = False) -> dict:
-    return {"title": title, "body": body, "caption": caption, "wide": wide}
+def section(title: str, body: str, caption: str = "", wide: bool = False, bare: bool = False) -> dict:
+    return {"title": title, "body": body, "caption": caption, "wide": wide, "bare": bare}
 
 
-def chart(fig: go.Figure) -> str:
+def chart(fig: go.Figure, keep_title: bool = False) -> str:
+    """Panels carry the chart title in their header, so the in-chart title is dropped (no duplicate)."""
+    if not keep_title and fig.layout.title.text:
+        fig.update_layout(title_text="", margin=dict(t=24))
     return theme.to_div(fig)
 
 
@@ -141,41 +208,80 @@ def load(date: dt.date | None = None) -> dict:
 def page_dashboard(D) -> list[dict]:
     p, t = D["players"], D["teams"]
     q = p.filter(pl.col("qualified"))
-    top = q.sort("best_player", descending=True).row(0, named=True)
+    ranked = q.sort("best_player", descending=True)
+    top, second = ranked.row(0, named=True), ranked.row(1, named=True)
     tp = t.sort("power_score", descending=True).row(0, named=True)
     to = t.sort("offense_score", descending=True).row(0, named=True)
     td = t.sort("defense_score", descending=True).row(0, named=True)
-    cards = "".join(f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div><div class="s">{s}</div></div>'
-                    for k, v, s in [
-                        ("#1 player", top["name"], f'{top["team"]} · Best Player {top["best_player"]:.1f}'),
-                        ("#1 team (power)", tp["team"], f'{tp["w"]}-{tp["l"]} · NRtg {tp["net_rtg"]:+.1f}'),
-                        ("Best offense", to["team"], f'ORtg {to["ortg"]:.1f}'),
-                        ("Best defense", td["team"], f'DRtg {td["drtg"]:.1f}')])
-    pc = [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("best_player", "Best", "1"),
-          ("tier", "Tier", "")]
-    secs = [section("", f'<div class="cards">{cards}</div>', wide=True)]
-    secs.append(section("Top 10 players", table(q.sort("best_player", descending=True).head(10), pc,
-                                                heat_cols={"best_player"}, link=True)))
-    secs.append(section("Top 10 offensive players", table(q.sort("offense_score", descending=True).head(10).with_columns(
-        pl.int_range(1, 11).alias("rank")), [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""),
-                                             ("offense_score", "Off", "1")], heat_cols={"offense_score"}, link=True)))
-    secs.append(section("Top 10 defensive players", table(q.sort("defense_score", descending=True).head(10).with_columns(
-        pl.int_range(1, 11).alias("rank")), [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""),
-                                             ("defense_score", "Def", "1")], heat_cols={"defense_score"}, link=True)))
-    secs.append(section("Most Valuable to team — top 10", table(q.sort("mv_rank").head(10), [
-        ("mv_rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("most_valuable", "Score", "1"),
-        ("team_load", "Team load", "pct")], heat_cols={"most_valuable"}, link=True)))
-    tc = [("power_rank", "#", "int"), ("team", "Team", ""), ("w", "W", "int"), ("l", "L", "int"),
-          ("net_rtg", "NRtg", "signed"), ("power_score", "Power", "1")]
-    secs.append(section("Top 10 teams (power)", table(t.sort("power_rank").head(10), tc, heat_cols={"power_score"})))
+
+    tc = brand.team_color(top["team"])
+    lead = top["best_player"] - second["best_player"]
+    tier = f'<span class="tier t1">{html.escape(top["tier"])}</span>' if top.get("tier") else ""
+    hero = (
+        f'<div class="hero" style="--tc:{tc}">'
+        f'<img class="watermark" src="{brand.logo_url(top["team"])}" alt="" onerror="this.remove()">'
+        f'<div class="info"><div class="eyebrow"><img src="{brand.logo_url(top["team"])}" alt="" '
+        f'onerror="this.remove()">#1 Player · {html.escape(top["team"])}</div>'
+        f'<div class="name">{html.escape(top["name"])}<small>{lead:+.1f} clear of {html.escape(second["name"])}'
+        f'</small></div><div class="stats">'
+        f'<div class="big"><small>Best Player</small>{top["best_player"]:.1f}</div>'
+        f'<div class="mini"><small>PTS</small>{fmt(top.get("pts_pg"))}</div>'
+        f'<div class="mini"><small>REB</small>{fmt(top.get("reb_pg"))}</div>'
+        f'<div class="mini"><small>AST</small>{fmt(top.get("ast_pg"))}</div>'
+        f'<div class="mini"><small>RAPM</small>{fmt(top.get("rapm"), "signed")}</div>'
+        f'{tier}'
+        f'</div></div><div class="shot"><img src="{brand.headshot_url(top.get("player_id"), "1040x760")}" alt="" '
+        f'onerror="this.remove()"></div></div>')
+
+    def card(k, team, v, s):
+        lg = brand.logo_url(team)
+        img = f'<img src="{lg}" alt="" onerror="this.remove()">' if lg else ""
+        return (f'<div class="card" style="--tc:{brand.team_color(team)}"><div class="k">{k}</div>'
+                f'<div class="v">{img}{html.escape(v)}</div><div class="s">{s}</div></div>')
+    cards = [card("#1 team · power", tp["team"], tp["team"], f'{tp["w"]}-{tp["l"]} · net rating {tp["net_rtg"]:+.1f}')]
+    sim = D["sim"]
+    if sim.height and "title_pct" in sim.columns:
+        fav = sim.sort("title_pct", descending=True).row(0, named=True)
+        cards.append(card("Title favorite", fav["team"], fav["team"],
+                          f'{fav["title_pct"]:.0f}% to win it all · {fav["proj_w"]:.0f} projected wins'))
+    cards.append(card("Best offense", to["team"], to["team"], f'{to["ortg"]:.1f} points per 100'))
+    cards.append(card("Best defense", td["team"], td["team"], f'{td["drtg"]:.1f} allowed per 100'))
+    secs = [section("", f'<div class="dash-top">{hero}<div class="cards">{"".join(cards)}</div></div>',
+                    wide=True, bare=True)]
+
+    secs.append(section("Top 10 players", leaderboard(q, "best_player", sub=lambda r: r.get("tier") or "")))
+    secs.append(section("Top 10 offense", leaderboard(q, "offense_score")))
+    secs.append(section("Top 10 defense", leaderboard(q, "defense_score")))
+    secs.append(section("Most valuable to his team", leaderboard(
+        q, "most_valuable", sub=lambda r: f'{fmt(r.get("team_load"), "pct")} of team load')))
+    names = {r["team"]: r.get("name") for r in t.iter_rows(named=True)}
+    secs.append(section("Power rankings", leaderboard(
+        t.with_columns(pl.col("team").replace_strict(names, default=None).alias("name")) if "name" not in t.columns
+        else t, "power_score", kind="team",
+        sub=lambda r: f'{r["w"]}-{r["l"]} · net {r["net_rtg"]:+.1f}')))
+
+    a = D["awards"]
+    if a.height:
+        items = []
+        for award in ("MVP", "DPOY", "ROY", "6MOY", "MIP", "Clutch"):
+            x = a.filter((pl.col("award") == award) & (pl.col("rank") == 1))
+            if x.height:
+                r = x.row(0, named=True)
+                pid = p.filter(pl.col("name") == r["name"])["player_id"]
+                key = p.filter(pl.col("name") == r["name"])["player_key"]
+                nm = (f'<a href="players/{key[0]}.html">{html.escape(r["name"])}</a>' if key.len()
+                      else f'<span class="nm">{html.escape(r["name"])}</span>')
+                items.append(f'<li><span class="rk" style="font-size:13px">{award}</span>'
+                             f'{avatar(pid[0] if pid.len() else None, r["team"], r["name"], cls="")}'
+                             f'<span class="who">{nm}<small><i class="tdot" style="--tc:{brand.team_color(r["team"])}">'
+                             f'</i>{html.escape(r["team"])} · {html.escape(str(r.get("record") or ""))}</small></span>'
+                             f'<span class="bar"><i style="width:{max(2, min(100, r["score"])):.0f}%"></i></span>'
+                             f'<span class="val">{r["score"]:.1f}</span></li>')
+        secs.append(section("Award race leaders", '<ul class="lb aw">' + "".join(items) + "</ul>"
+                            '<p class="cap"><a href="awards.html">All award races →</a></p>'))
     eff = next((c for c in team_charts(t) if c.key == "efficiency"), None)
     if eff:
-        secs.append(section("ORtg vs DRtg", chart(eff.fig), eff.caption, wide=True))
-    bars = t.sort("power_score", descending=True).head(10)
-    fig = go.Figure(go.Bar(x=bars["power_score"], y=bars["team"], orientation="h", marker_color=theme.ACCENT,
-                           text=[f"{v:.1f}" for v in bars["power_score"]], textposition="outside"))
-    fig.update_yaxes(autorange="reversed")
-    secs.append(section("Power score — top 10", chart(theme.apply(fig, 420)), wide=False))
+        secs.append(section("Efficiency map", chart(eff.fig), eff.caption, wide=True))
     return secs
 
 
@@ -211,10 +317,10 @@ def page_awards(D) -> list[dict]:
     a = D["awards"]
     secs = []
     for award in a["award"].unique(maintain_order=True).to_list() if a.height else []:
-        x = a.filter(pl.col("award") == award)
-        secs.append(section(award, table(x, [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""),
-                                             ("record", "Team", ""), ("score", "Score", "1"), ("reason", "Eligibility", "")],
-                                         heat_cols={"score"})))
+        x = a.filter(pl.col("award") == award).join(
+            D["players"].select("name", "player_id", "player_key").unique("name"), on="name", how="left")
+        secs.append(section(award, leaderboard(
+            x, "score", sub=lambda r: f'{html.escape(str(r.get("record") or ""))} · {html.escape(str(r.get("reason") or ""))}')))
     h = D["aw_hist"]
     for award in ("MVP", "DPOY", "ROY"):
         if h.height == 0:
@@ -226,8 +332,13 @@ def page_awards(D) -> list[dict]:
             for k, n in enumerate(cur):
                 s = x.filter(pl.col("name") == n)
                 fig.add_trace(go.Scatter(x=s["snapshot_date"], y=s["score"], mode="lines", name=n,
-                                         line=dict(width=2.5 if k == 0 else 1.5)))
-            fig.update_layout(title=f"{award} race over the season", yaxis_title="Award score")
+                                         line=dict(width=3 if k == 0 else 1.8, color=theme.CATEGORICAL[k]),
+                                         hovertemplate=f"{n}: %{{y:.1f}}<extra></extra>"))
+                if s.height:
+                    fig.add_annotation(x=s["snapshot_date"][-1], y=s["score"][-1], text=n.split()[-1], showarrow=False,
+                                       xanchor="left", xshift=6, font=dict(size=11, color=theme.TEXT2))
+            fig.update_layout(title=f"{award} race over the season", yaxis_title="Award score", hovermode="x unified",
+                              margin=dict(r=110))
             secs.append(section(f"{award} race over time", chart(theme.apply(fig, 380)),
                                 "Each line is a current top-6 candidate's award score in every daily snapshot "
                                 "(a candidate disappears on days he was not top 10 or not yet eligible).", wide=True))
@@ -248,14 +359,22 @@ def page_teams(D) -> list[dict]:
             secs.append(section(c.title, chart(c.fig), c.caption, wide=True))
     if th.height:
         fig = go.Figure()
-        for team in th["team"].unique().sort().to_list():
+        top5 = t.head(5)["team"].to_list()
+        order = [tm for tm in th["team"].unique().sort().to_list() if tm not in top5] + top5
+        for team in order:
             s = th.filter(pl.col("team") == team).sort("snapshot_date")
+            hi = team in top5
             fig.add_trace(go.Scatter(x=s["snapshot_date"], y=s["power_rank"], mode="lines", name=team,
-                                     line=dict(width=1.6), hovertemplate=f"{team}: #%{{y}}<extra></extra>"))
+                                     line=dict(width=3 if hi else 1.2,
+                                               color=theme.CATEGORICAL[top5.index(team)] if hi else "#2b3858"),
+                                     hovertemplate=f"{team}: #%{{y}}<extra></extra>"))
+            if hi and s.height:
+                fig.add_annotation(x=s["snapshot_date"][-1], y=s["power_rank"][-1], text=team, showarrow=False,
+                                   xanchor="left", xshift=6, font=dict(size=11, color=theme.TEXT))
         fig.update_yaxes(autorange="reversed", title="Power rank", dtick=5)
-        fig.update_layout(title="Power-ranking bump chart")
+        fig.update_layout(title="Power-ranking bump chart", margin=dict(r=70))
         secs.append(section("Power rank over the season", chart(theme.apply(fig, 560)),
-                            "Click team names in the legend to isolate them.", wide=True))
+                            "Today's top five are highlighted; click any team in the legend to isolate it.", wide=True))
     return secs
 
 
@@ -271,9 +390,11 @@ def page_outlook(D) -> list[dict]:
         "15% recent form. Each simulation also draws every team's true strength from its uncertainty.", wide=True)]
     fig = go.Figure()
     s2 = s.sort("proj_w")
-    fig.add_trace(go.Scatter(x=s2["proj_w"], y=s2["team"], mode="markers", marker=dict(size=10, color=theme.ACCENT),
+    fig.add_trace(go.Scatter(x=s2["proj_w"], y=s2["team"], mode="markers", marker=dict(size=11, color=theme.BLUE,
+                                                                               line=dict(width=1.5, color=theme.PANEL)),
                              error_x=dict(type="data", symmetric=False, array=(s2["w_p90"] - s2["proj_w"]).to_list(),
-                                          arrayminus=(s2["proj_w"] - s2["w_p10"]).to_list(), color=theme.MUTED),
+                                          arrayminus=(s2["proj_w"] - s2["w_p10"]).to_list(), color=theme.AXIS,
+                                          thickness=3, width=0),
                              hovertemplate="%{y}: %{x:.1f} wins<extra></extra>"))
     fig.update_layout(title="Projected wins with 10th–90th percentile range", xaxis_title="Wins")
     secs.append(section("Win totals", chart(theme.apply(fig, 760))))
@@ -283,10 +404,11 @@ def page_outlook(D) -> list[dict]:
             teams_c = s.filter(pl.col("conference") == conf).sort("avg_seed")["team"].to_list()
             z = [[sd.filter((pl.col("team") == tm) & (pl.col("seed") == k))["pct"].sum() for k in range(1, 16)]
                  for tm in teams_c]
-            fig = go.Figure(go.Heatmap(z=z, x=[str(k) for k in range(1, 16)], y=teams_c, colorscale="Blues",
+            fig = go.Figure(go.Heatmap(z=z, x=[str(k) for k in range(1, 16)], y=teams_c, colorscale=theme.SEQ_BLUE,
+                                       xgap=2, ygap=2, colorbar=dict(outlinewidth=0, thickness=10),
                                        hovertemplate="%{y} seed %{x}: %{z:.1f}%<extra></extra>",
                                        text=[[f"{v:.0f}" if v >= 1 else "" for v in row] for row in z],
-                                       texttemplate="%{text}"))
+                                       texttemplate="%{text}", textfont=dict(color=theme.TEXT, size=11)))
             fig.update_yaxes(autorange="reversed")
             fig.update_layout(title=f"{conf}: seed distribution (%)", xaxis_title="Seed")
             secs.append(section(f"{conf} seeds", chart(theme.apply(fig, 520))))
@@ -343,18 +465,19 @@ def players_js(D) -> str:
     P = profile_matrix(p, h2h_cols)
     recs = []
     for i, r in enumerate(p.iter_rows(named=True)):
-        rec = {k: r.get(k) for k in ("player_key", "name", "team", "conference", "pos_group", "tier", "status",
-                                     "qualified", "rank", "pos_rank", "gp", "archetype")}
+        rec = {k: r.get(k) for k in ("player_key", "player_id", "name", "team", "conference", "pos_group", "tier",
+                                     "status", "qualified", "rank", "pos_rank", "gp", "archetype")}
         rec.update({c: _num(r.get(c)) for c in cols})
         rec["pct"] = {c: _num(float(P[i, j])) for j, (c, _, _) in enumerate(h2h_cols)}
         recs.append(rec)
     meta = {"fields": {c: EXPLORE_FIELDS[c] for c in cols},
+            "teams": {tm: [brand.team_color(tm), brand.logo_url(tm)] for tm in brand.TEAM_ID},
             "h2h": [{"col": c, "label": lab, "dir": d, "fmt": f} for c, lab, d, f in H2H if c in p.columns]}
     return f"window.PLAYERS={json.dumps(recs, separators=(',', ':'))};window.META={json.dumps(meta)};"
 
 
 # ---------------------------------------------------------------- player pages
-def player_pages(D, env, out: Path, footer: str) -> int:
+def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
     p = D["players"]
     tmpl = env.get_template("player.html")
     P = profile_matrix(p, PROFILE)
@@ -369,19 +492,28 @@ def player_pages(D, env, out: Path, footer: str) -> int:
         v = P[i]
         ok = np.isfinite(v)
         bars = go.Figure(go.Bar(x=v[ok], y=[PROFILE[j][1] for j in np.where(ok)[0]], orientation="h",
-                                marker_color=[heat_color(x) for x in v[ok]], text=[f"{x:.0f}" for x in v[ok]],
-                                textposition="outside"))
-        bars.update_xaxes(range=[0, 108], title="League percentile (qualified players)")
+                                marker=dict(color=theme.BLUE, cornerradius=4), text=[f"{x:.0f}" for x in v[ok]],
+                                textposition="outside", textfont=dict(color=theme.TEXT2),
+                                hovertemplate="%{y}: %{x:.0f}th percentile<extra></extra>"))
+        bars.add_vline(x=50, line=dict(color=theme.AXIS, width=1.2))
+        bars.update_xaxes(range=[0, 116], title="League percentile (qualified players) · line = average")
         bars.update_yaxes(autorange="reversed")
+        bars.update_layout(title="Skill profile", bargap=0.35, margin=dict(l=130))
+        bars.update_yaxes(automargin=True)
         tr = trend.filter(pl.col("player_key") == r["player_key"]).sort("snapshot_date")
         spark = go.Figure(go.Scatter(x=tr["snapshot_date"], y=tr["best_player"], mode="lines",
-                                     line=dict(color=theme.ACCENT, width=2)))
-        spark.update_layout(title="Best Player score by day", margin=dict(l=40, r=10, t=36, b=30))
+                                     line=dict(color=theme.BLUE, width=2.5), fill="tozeroy",
+                                     fillcolor="rgba(57,135,229,0.12)",
+                                     hovertemplate="%{x|%b %d}: %{y:.1f}<extra></extra>"))
+        if tr.height:
+            lo = float(tr["best_player"].min() or 0)
+            spark.update_yaxes(range=[max(0.0, lo - 8), 100])
+        spark.update_layout(title="Best Player score by day", margin=dict(l=40, r=10, t=44, b=30))
         sims = cosine(v, P)
         sims[i] = np.nan
         sims[~q] = np.nan
-        cur = [(p["name"][int(j)], p["team"][int(j)], p["player_key"][int(j)], sims[j]) for j in
-               np.argsort(-np.nan_to_num(sims, nan=-9))[:5] if np.isfinite(sims[j])]
+        cur = [(p["name"][int(j)], p["team"][int(j)], p["player_key"][int(j)], sims[j], p["player_id"][int(j)])
+               for j in np.argsort(-np.nan_to_num(sims, nan=-9))[:5] if np.isfinite(sims[j])]
         hc = []
         for h, H in hist_mats:
             s = cosine(v, H)
@@ -390,18 +522,17 @@ def player_pages(D, env, out: Path, footer: str) -> int:
                 s[(h["player_id"] == r["player_id"]).fill_null(False).to_numpy()] = np.nan
             for j in np.argsort(-np.nan_to_num(s, nan=-9))[:5]:
                 if np.isfinite(s[j]):
-                    hc.append((h["name"][int(j)], h["team"][int(j)], h["season"][int(j)], s[j]))
+                    hc.append((h["name"][int(j)], h["team"][int(j)], h["season"][int(j)], s[j],
+                               h["player_id"][int(j)] if "player_id" in h.columns else None))
         hc = sorted(hc, key=lambda x: -x[3])[:5]
         (pdir / f"{r['player_key']}.html").write_text(tmpl.render(
             root="../", nav=NAV, r=r, fmt=fmt, tier_class=TIER_CLASS.get(r.get("tier") or "", ""),
-            bars=chart(theme.apply(bars, 460)), spark=chart(theme.apply(spark, 220)), comps=cur, hcomps=hc,
-            footer=footer, title=r["name"]), encoding="utf-8")
+            bars=chart(theme.apply(bars, 480)), spark=chart(theme.apply(spark, 250)), comps=cur, hcomps=hc,
+            footer=footer, title=r["name"], updated=updated, avatar=avatar, team_cell=team_cell, chip=chip,
+            tc=brand.team_color(r.get("team")), logo=brand.logo_url(r.get("team")),
+            shot=brand.headshot_url(r.get("player_id"), "1040x760")), encoding="utf-8")
         n += 1
     return n
-
-
-def heat_color(v: float) -> str:
-    return f"hsl({1.3 * max(0, min(100, v)):.0f},60%,45%)"
 
 
 # ---------------------------------------------------------------- main
@@ -426,6 +557,18 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     coverage = D["meta"].get("coverage", "")
     footer = f"Updated {dt.datetime.now():%b %d, %Y %H:%M} · stats through {D['meta'].get('stats_through', '?')}" \
              f"{added} · coverage: {coverage}"
+    through = D["meta"].get("stats_through")
+    try:
+        through_s = f"{dt.date.fromisoformat(str(through)[:10]):%b} {dt.date.fromisoformat(str(through)[:10]).day}"
+    except ValueError:
+        through_s = str(through)
+    updated = f"Thru {through_s}"
+    kickers = {"index.html": f"Stats through {through_s} · 2026-27 season", "value.html": "Who carries his team",
+               "roles.html": "The glue guys, clustered", "awards.html": f"Races as of {through_s}",
+               "teams.html": "All 30 teams", "outlook.html": "10,000 simulated seasons",
+               "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
+               "players.html": "Every player, ranked", "explore.html": "Build your own chart",
+               "h2h.html": "Pick any two players"}
     banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
         if partial or coverage == "partial" else ""
 
@@ -435,11 +578,12 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
              "quadrants.html": ("Quadrants", page_quadrants), "methodology.html": ("Methodology", page_methodology)}
     for fname, (title, fn) in pages.items():
         (out / fname).write_text(env.get_template("page.html").render(
-            root="", nav=NAV, active=fname, title=title, sections=fn(D), footer=footer, banner=banner),
-            encoding="utf-8")
+            root="", nav=NAV, active=fname, title=title, sections=fn(D), footer=footer, banner=banner,
+            updated=updated, kicker=kickers.get(fname, "")), encoding="utf-8")
     for fname, title in (("players.html", "Player Rankings"), ("explore.html", "Explore"),
                          ("h2h.html", "Head-to-Head")):
         (out / fname).write_text(env.get_template(fname).render(
-            root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner), encoding="utf-8")
-    player_pages(D, env, out, footer)
+            root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
+            kicker=kickers.get(fname, "")), encoding="utf-8")
+    player_pages(D, env, out, footer, updated)
     return out
