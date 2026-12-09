@@ -28,20 +28,33 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 
 ## Commands
 - uv run nba doctor             # source health check
-- uv run nba update             # ingest + model + snapshot (+ freshness check)
+- uv run nba update             # ingest + RAPM + models + awards + sim + snapshot (+ freshness check)
 - uv run nba update --cloud-safe-only
 - uv run nba backfill --start YYYY-MM-DD --end YYYY-MM-DD
-- uv run nba build [--all]      # rescore snapshot(s) after a weight change (site later)
+- uv run nba build [--all] [--no-site]   # rescore snapshot(s) (awards, sim too), then build docs/
+- uv run nba site [--partial]   # build docs/ only
 - uv run nba check              # Model Check suite
-- uv run nba top -n 20
-- uv run nba shrink estimate [--dry-run] ; uv run nba shrink compare [--date]
+- uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
+- uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
 - uv run pytest ; uv run ruff check
+- Claude: /update /h2h /quadrant /rebuild /check ; agents data-validator, model-reviewer
+
+## Daily automation
+scripts/daily_update.ps1 (Task Scheduler "nba-update", 07:00): update → check → commit snapshot → nba site →
+(if remote) pull --rebase -X theirs, push, scripts/publish_pages.ps1 (docs/ → gh-pages, single force-pushed commit).
+GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = 13:30 UTC cloud-safe
+partial refresh if no snapshot today. docs/ is NOT tracked on main.
 
 ## Status (update at the end of every session)
-- [x] Phase 0 scaffold, Phase 1 ingestion (nba_stats, nba_live, bbref, pbpstats, csv_metrics), backfill, Phase 2a Excel-style models, Model Check, local daily task
-- [x] Phase 2b empirical-Bayes shrinkage — DEFAULT since 2026-12-08 (owner decision: Best Player = talent; missed games are penalized in awards/Most Valuable, not here). `config/shrinkage.yaml` holds k per metric (split-half from player game logs, else method of moments; on/off uses on×off effective exposure). Re-run `uv run nba shrink estimate` ~monthly (then `nba build --all`); `uv run nba shrink compare` contrasts excel_baseline / empirical_bayes / none. Known: on/off k is capped (no detectable signal at 24 games) until RAPM (Phase 3a). Better k from multi-season data comes with Phase 6.
-- [ ] Phase 3a own RAPM; 3b impact ensemble (needs DARKO + LEBRON CSVs in data/raw/darko, data/raw/lebron)
-- [ ] Phase 4 value/roles/awards (needs per-100, shooting zones, clutch endpoints)
-- [ ] Phase 5 sim; Phase 6 backtest/optimize; Phase 7 comps/H2H; Phase 8 site; Phase 9 cloud workflows
-- Weight blocks marked DRAFT in weights.yaml await owner review.
+- [x] Phases 0, 1, 2a (2026-12-08): scaffold, ingestion, backfill from opening night, Excel-style models, checks, daily task
+- [x] 2b empirical-Bayes shrinkage — DEFAULT (owner decision: Best Player = talent; missed games penalized in awards/MV)
+- [x] 3a own RAPM (stints from GameRotation+PBP, λ=2000 by CV, calibrated SEs; xRAPM = BPM prior, scale 0.5 DRAFT)
+- [x] 3b impact ensemble — built but OFF (`impact_block: player_impact`); DARKO/LEBRON/EPM CSVs not yet supplied
+- [x] 4 Most Valuable, role clustering (GMM/BIC), awards (MVP/DPOY/ROY/6MOY/MIP/Clutch); history.py scores 2017-18..2025-26
+- [x] 5 season sim (10k, play-in + bracket, 0.5 s) for every snapshot
+- [x] 6 backtest: team-level r ≈ 0.78; optimized blend gains nothing out-of-sample → hand-set weights kept (reports/)
+- [x] 7 comps + head-to-head ; [x] 8 static site (docs/) ; [x] 9 automation (workflows untested on GitHub until a remote exists)
+- [ ] Owner to-do: review DRAFT weights; decide impact_block; DPOY formula (position-adjusted defense under-rates
+      rim-protecting bigs vs voting); GitHub repo + Pages on gh-pages (private repo needs Pro); DARKO/LEBRON CSVs
+- [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post
