@@ -25,6 +25,7 @@ from nba import paths
 from nba.clean.ids import normalize_name
 from nba.config import load_season, load_weights
 from nba.history import awards_voting, score_season, season_str
+from nba.model.awards import dpoy_score
 from nba.model.value import add_value
 
 COMPONENTS = ["offense_score", "defense_score", "impact_score", "workload_score"]
@@ -86,7 +87,8 @@ def award_hits(sd: SeasonData, votes: pl.DataFrame) -> dict[str, dict]:
         "mvp": p.filter(mvp_ok).with_columns(
             (b.best_player_weight * pl.col("best_player") + b.most_valuable_weight * pl.col("most_valuable"))
             .alias("s")),
-        "dpoy": p.filter(pl.col("total_min") >= 400).with_columns(pl.col("defense_score").alias("s")),
+        "dpoy": p.with_columns(pl.Series("s", dpoy_score(p, load_weights())).fill_nan(None))
+                 .filter(pl.col("s").is_not_null()),
     }
     out = {}
     for award, m in models.items():

@@ -21,6 +21,16 @@ def _top(df: pl.DataFrame, award: str, score: np.ndarray, reason: pl.Expr, n: in
     return d.with_row_index("rank", 1).with_columns(pl.lit(award).alias("award")).select(COLS)
 
 
+def dpoy_score(p: pl.DataFrame, w: Weights, min_minutes: float = 400) -> np.ndarray:
+    """DPOY: weights.yaml `dpoy` block, percentiled league-wide among players with >= min_minutes.
+    Blends the position-adjusted defense score with raw DBPM, RAPM defense, DWS, block rate and
+    minutes, so rim-protecting bigs are not under-rated the way voters see them."""
+    ok = p["total_min"].cast(pl.Float64).fill_null(0).to_numpy() >= min_minutes
+    s = composite(p, w.block("dpoy"), ok, min_coverage=0.5, fallbacks=w.fallback_map())
+    s[~ok] = np.nan
+    return s
+
+
 def award_races(p: pl.DataFrame, teams: pl.DataFrame, w: Weights, season: Season,
                 prev: pl.DataFrame | None = None) -> pl.DataFrame:
     rules = season.awards
@@ -41,9 +51,8 @@ def award_races(p: pl.DataFrame, teams: pl.DataFrame, w: Weights, season: Season
                     pl.format("{} of {} team games; pace {} G", "gp", pl.col("_tg").cast(pl.Int64),
                               pl.col("_pace").round(0).cast(pl.Int64))))
 
-    # DPOY: ≥ min minutes; defense score (position-adjusted)
-    ok = p["total_min"].fill_null(0).to_numpy() >= rules.get("dpoy", {}).get("min_minutes", 400)
-    out.append(_top(p, "DPOY", np.where(ok, p["defense_score"].to_numpy(), np.nan),
+    # DPOY: ≥ min minutes; `dpoy` blend (see dpoy_score)
+    out.append(_top(p, "DPOY", dpoy_score(p, w, rules.get("dpoy", {}).get("min_minutes", 400)),
                     pl.format("{} min", pl.col("total_min").round(0).cast(pl.Int64))))
 
     # ROY: rookies; production composite (PTS/REB/AST percentile) blended per weights.yaml `roy`

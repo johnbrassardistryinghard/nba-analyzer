@@ -55,6 +55,8 @@ partial refresh if no snapshot today. docs/ is NOT tracked on main.
 - [x] 5 season sim (10k, play-in + bracket, 0.5 s) for every snapshot
 - [x] 6 backtest: team-level r ≈ 0.78; optimized blend gains nothing out-of-sample → hand-set weights kept (reports/)
 - [x] 7 comps + head-to-head ; [x] 8 static site (docs/) ; [x] 9 automation (workflows untested on GitHub until a remote exists)
-- [ ] Owner to-do: review DRAFT weights; decide impact_block; DPOY formula (position-adjusted defense under-rates
-      rim-protecting bigs vs voting); GitHub repo + Pages on gh-pages (private repo needs Pro); DARKO/LEBRON CSVs
+- [x] DPOY uses its own `dpoy` block (defense_score + raw DBPM + RAPM D + DWS + BLK% + minutes, league-wide
+      percentiles); backtest top-5 overlap 0.29 -> 0.60. Player rankings keep position-adjusted defense_score.
+- [ ] Owner to-do: review DRAFT weights; decide impact_block; GitHub repo + Pages on gh-pages (private repo
+      needs Pro); DARKO/LEBRON CSVs
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post

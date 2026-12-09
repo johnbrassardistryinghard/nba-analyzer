@@ -113,6 +113,19 @@ blocks:
     - {metric: bpm_delta,         weight: 0.25, direction: 1, note: "BPM change"}
     - {metric: mpg_delta,         weight: 0.15, direction: 1, note: "Minutes change"}
 
+  # DPOY (award only; player rankings keep the position-adjusted defense_score).
+  # Voters reward rim protection, raw defensive impact and volume, which position-adjusted
+  # percentiles under-rate for bigs. Percentiles are league-wide among players with >= 400 min.
+  # Backtest 2017-18..2025-26 (no RAPM in history, so rapm_d re-weights away): top-5 overlap with
+  # actual voting 0.29 -> 0.60; neighbouring weightings 0.53-0.60. rapm_d weight is untested.
+  dpoy:
+    - {metric: defense_score, weight: 0.30, direction: 1, note: "Position-adjusted defense score"}
+    - {metric: dbpm,          weight: 0.20, direction: 1, note: "Defensive BPM (league-wide, not by position)"}
+    - {metric: rapm_d,        weight: 0.15, direction: 1, note: "RAPM defense (current season only)"}
+    - {metric: dws,           weight: 0.17, direction: 1, note: "Defensive Win Shares (volume)"}
+    - {metric: blk_pct,       weight: 0.09, direction: 1, note: "Block % (rim protection)"}
+    - {metric: total_min,     weight: 0.09, direction: 1, note: "Total minutes (defensive volume)"}
+
   # DRAFT
   clutch:
     - {metric: clutch_pm_per36, weight: 0.40, direction: 1, note: "Clutch +/- per 36"}
