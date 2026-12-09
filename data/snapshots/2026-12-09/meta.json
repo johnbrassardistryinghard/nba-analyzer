@@ -1,0 +1,24 @@
+{
+  "snapshot_date": "2026-12-09",
+  "stats_through": "2026-12-08",
+  "coverage": "full",
+  "sources": {
+    "nba_stats": "ok (11 tables)",
+    "nba_live": "ok (1 tables)",
+    "bbref": "ok (1 tables)",
+    "pbpstats": "ok (2 tables)",
+    "csv_metrics": "ok (no data for this mode)",
+    "rapm": "ok (338 games, lambda=2000)"
+  },
+  "freshness": "1 games from 2026-12-08 present | warning: 1 of 2 games on 2026-12-08 not final (postponed?)",
+  "small_sample_method": "empirical_bayes",
+  "players": 492,
+  "qualified": 271,
+  "teams": 30,
+  "unmatched": 0,
+  "unmatched_pct_bbref": 0.0,
+  "network_calls": 14,
+  "cache_hits": 1,
+  "awards": "ok (6 awards)",
+  "sim": "ok (0.4s)"
+}
