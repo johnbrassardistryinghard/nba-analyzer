@@ -301,6 +301,33 @@ def comps_cmd(player: str, n: int = typer.Option(5, "-n"), date: str = typer.Opt
         console.print(t)
 
 
+@app.command()
+def quadrant(x: str, y: str, reverse_x: bool = typer.Option(False, "--reverse-x"),
+             reverse_y: bool = typer.Option(False, "--reverse-y"), size: str = typer.Option(None),
+             color: str = typer.Option("pos_group"), all_players: bool = typer.Option(False, "--all"),
+             date: str = typer.Option(None)) -> None:
+    """Render an ad-hoc player quadrant to a temporary HTML file (opens in any browser)."""
+    import tempfile
+
+    import plotly.io as pio
+
+    from nba.site.charts.quadrant import quadrant as qd
+    _setup_logging(False)
+    p = _current_full(date)
+    if not all_players:
+        p = p.filter(pl.col("qualified"))
+    for c in (x, y):
+        if c not in p.columns:
+            console.print(f"[red]unknown column {c!r}")
+            raise typer.Exit(1)
+    fig = qd(p, x, y, size=size, color=color, reverse_x=reverse_x, reverse_y=reverse_y,
+             hover=["team", "tier", "best_player"], title=f"{y} vs {x}",
+             quadrant_labels=("High / high", f"High {x}", f"High {y}", "Low / low"))
+    out = Path(tempfile.gettempdir()) / f"nba_quadrant_{x}_{y}.html"
+    pio.write_html(fig, out, include_plotlyjs="cdn")
+    console.print(f"quadrant → {out}")
+
+
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>NBA Season Analyzer daily update (nba update + check + commit)</Description></RegistrationInfo>

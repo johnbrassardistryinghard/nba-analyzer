@@ -1,0 +1,40 @@
+name: Check snapshot
+# Runs when the local daily job pushes a snapshot. The site itself is built locally (it needs the
+# local warehouse: play-by-play stints, past seasons) and published to the gh-pages branch by
+# scripts/publish_pages.ps1. This workflow is the cloud gate: lint, tests, Model Check.
+# stats.nba.com is never called from here.
+
+on:
+  push:
+    branches: [main]
+    paths: ["data/snapshots/**", "config/**", "src/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Lint + tests + Model Check
+        run: |
+          set -o pipefail
+          { uv run ruff check && uv run pytest -q && uv run nba check; } 2>&1 | tee check.log
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Snapshot check failed on \`${GITHUB_SHA::7}\` ([run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}))."
+            echo; echo '```'; tail -n 60 check.log 2>/dev/null || echo "no log"; echo '```'
+          } > body.md
+          gh issue create --title "Snapshot check failed $(date -u +%F)" --body-file body.md --label pipeline || \
+          gh issue create --title "Snapshot check failed $(date -u +%F)" --body-file body.md

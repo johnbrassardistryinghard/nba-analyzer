@@ -16,7 +16,7 @@ import numpy as np
 import plotly.graph_objects as go
 import polars as pl
 import yaml
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader, Undefined, select_autoescape
 
 from nba import paths
 from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates
@@ -53,8 +53,10 @@ def heat(v: float | None) -> str:
 
 
 def fmt(v, kind: str = "1") -> str:
-    if v is None or (isinstance(v, float) and v != v):
+    if v is None or isinstance(v, Undefined) or (isinstance(v, float) and v != v):
         return "—"
+    if kind != "1" and not isinstance(v, int | float):
+        return html.escape(str(v))
     if kind == "pct":
         return f"{100 * v:.1f}%"
     if kind == "signed":

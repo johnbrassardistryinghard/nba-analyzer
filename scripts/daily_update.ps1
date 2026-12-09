@@ -1,5 +1,5 @@
 # Daily local job (run by Task Scheduler at 7:00 AM ET via `nba schedule install`).
-# nba update -> nba check -> commit slim snapshot -> push (if a remote exists).
+# nba update -> nba check -> commit slim snapshot -> build site -> push + publish gh-pages (if a remote exists).
 # Exit code != 0 makes Task Scheduler retry (3x, 15 min apart).
 
 $ErrorActionPreference = "Continue"
@@ -34,11 +34,20 @@ if ($LASTEXITCODE -ne 0) {
     Write-Log "nothing new to commit"
 }
 
+$rc = Invoke-Step "uv run nba site"
+if ($rc -ne 0) { Write-Log "site build FAILED (exit $rc)" }
+
 if (git remote) {
+    # If the cloud fallback already pushed a partial snapshot today, replay our commit on top;
+    # on conflict our (full, local) snapshot wins: during a rebase "theirs" = the commit being replayed.
+    $rc = Invoke-Step "git pull --rebase -X theirs"
+    if ($rc -ne 0) { Write-Log "git pull --rebase FAILED (exit $rc)"; git rebase --abort 2>&1 | Out-Null; exit $rc }
     $rc = Invoke-Step "git push"
     if ($rc -ne 0) { Write-Log "git push FAILED (exit $rc)"; exit $rc }
+    $rc = Invoke-Step "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish_pages.ps1"
+    if ($rc -ne 0) { Write-Log "gh-pages publish FAILED (exit $rc)" }
 } else {
-    Write-Log "no git remote configured; skipping push"
+    Write-Log "no git remote configured; skipping push and site publish (site built locally in docs/)"
 }
 Write-Log "=== done"
 exit 0

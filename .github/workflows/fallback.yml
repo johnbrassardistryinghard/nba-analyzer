@@ -1,0 +1,63 @@
+name: Cloud-safe fallback
+# 13:30 UTC (8:30 AM EST): if the home machine did not publish today's snapshot, refresh from
+# cloud-safe sources only (cdn.nba.com, Basketball-Reference, pbpstats), commit a "partial"
+# snapshot and publish a site with a partial-refresh banner. NEVER calls stats.nba.com.
+
+on:
+  schedule:
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: { group: daily-data, cancel-in-progress: false }
+
+jobs:
+  fallback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Today's snapshot already there?
+        id: have
+        run: |
+          D=$(TZ=America/New_York date +%F)
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+          if [ -f "data/snapshots/$D/players.parquet" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: astral-sh/setup-uv@v5
+        if: steps.have.outputs.skip == 'false'
+        with:
+          python-version: "3.12"
+      - name: Cloud-safe update + check
+        if: steps.have.outputs.skip == 'false'
+        run: |
+          set -o pipefail
+          uv sync --locked
+          { uv run nba update --cloud-safe-only --date ${{ steps.have.outputs.date }} && uv run nba check; } 2>&1 | tee fallback.log
+      - name: Commit partial snapshot
+        if: steps.have.outputs.skip == 'false'
+        run: |
+          git config user.name "nba-analyzer-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/snapshots data/runs.parquet
+          git commit -m "partial snapshot ${{ steps.have.outputs.date }} (cloud-safe fallback)" || echo "nothing to commit"
+          git push
+      - name: Build partial site
+        if: steps.have.outputs.skip == 'false'
+        run: uv run nba site --partial
+      - name: Publish to gh-pages
+        if: steps.have.outputs.skip == 'false'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ github.token }}
+          publish_dir: ./docs
+          publish_branch: gh-pages
+          force_orphan: true
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "Cloud-safe fallback failed for ${{ steps.have.outputs.date }}."; echo; echo '```'; tail -n 60 fallback.log 2>/dev/null; echo '```'; } > body.md
+          gh issue create --title "Fallback refresh failed ${{ steps.have.outputs.date }}" --body-file body.md
