@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="controls">
+  <label>X <select id="x"></select></label><label>Y <select id="y"></select></label>
+  <label>Size <select id="size"><option value="">—</option></select></label>
+  <label>Color <select id="color"><option value="pos_group">Position</option><option value="conference">Conference</option><option value="tier">Tier</option></select></label>
+  <label><input type="checkbox" id="qual" checked> Qualified only</label>
+</div>
+<section class="wide"><div id="plot" style="height:640px"></div>
+<p class="cap">Build your own quadrant: dashed lines are medians. Hover for the stat line.</p></section>
+{% endblock %}
+{% block scripts %}<script src="data/players.js"></script><script>NBA.explorePage();</script>{% endblock %}

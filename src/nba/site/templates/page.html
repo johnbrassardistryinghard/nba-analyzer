@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid">
+{% for s in sections %}
+<section class="{{ 'wide' if s.wide else '' }}">
+  {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+  {{ s.body | safe }}
+  {% if s.caption %}<p class="cap">{{ s.caption }}</p>{% endif %}
+</section>
+{% endfor %}
+</div>
+{% endblock %}

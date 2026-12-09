@@ -1,0 +1,443 @@
+"""Static site → docs/ (GitHub Pages). Jinja2 + Plotly (CDN) + vanilla JS; no server.
+
+Data for interactive pages ships as docs/data/*.js (window globals), so docs/index.html also
+works when opened straight from disk.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import html
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+import plotly.graph_objects as go
+import polars as pl
+import yaml
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from nba import paths
+from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates
+from nba.config import load_rapm, load_shrinkage, load_weights
+from nba.model.comps import H2H, PROFILE, cosine, profile_matrix
+from nba.site import theme
+from nba.site.charts.catalog import player_charts, team_charts
+
+HERE = Path(__file__).parent
+NAV = [("index.html", "Dashboard"), ("players.html", "Players"), ("value.html", "Most Valuable"),
+       ("roles.html", "Role Players"), ("awards.html", "Awards"), ("teams.html", "Teams"),
+       ("outlook.html", "Outlook"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
+       ("h2h.html", "Head-to-Head"), ("methodology.html", "Methodology")]
+TIER_CLASS = {"MVP Tier": "t1", "All-NBA": "t2", "All-Star": "t3", "Starter": "t4", "Quality Starter": "t5",
+              "Rotation": "t6", "Bench/Developing": "t7"}
+EXPLORE_FIELDS = {
+    "best_player": "Best Player", "offense_score": "Offense", "defense_score": "Defense", "impact_score": "Impact",
+    "two_way_score": "Two-Way", "workload_score": "Workload", "most_valuable": "Most Valuable",
+    "pts_pg": "PTS/G", "reb_pg": "REB/G", "ast_pg": "AST/G", "stl_pg": "STL/G", "blk_pg": "BLK/G", "mpg": "MPG",
+    "ts_pct": "TS%", "usg_pct": "USG%", "tov_pct": "TOV%", "bpm": "BPM", "obpm": "OBPM", "dbpm": "DBPM",
+    "per": "PER", "ws_per_48": "WS/48", "vorp": "VORP", "rapm": "RAPM", "rapm_o": "O-RAPM", "rapm_d": "D-RAPM",
+    "xrapm": "xRAPM", "on_off": "On-off", "impact_ensemble": "Impact ensemble",
+    "impact_disagreement": "Model disagreement", "age": "Age", "total_min": "Minutes", "team_load": "Team load",
+}
+
+
+# ---------------------------------------------------------------- helpers
+def heat(v: float | None) -> str:
+    if v is None or v != v:
+        return ""
+    v = max(0.0, min(100.0, float(v)))
+    hue = 0 + 1.3 * v  # red → green
+    return f"background:hsla({hue:.0f},65%,42%,{0.25 + 0.5 * abs(v - 50) / 50:.2f})"
+
+
+def fmt(v, kind: str = "1") -> str:
+    if v is None or (isinstance(v, float) and v != v):
+        return "—"
+    if kind == "pct":
+        return f"{100 * v:.1f}%"
+    if kind == "signed":
+        return f"{v:+.1f}"
+    if kind == "int":
+        return f"{v:.0f}"
+    if kind == "3":
+        return f"{v:.3f}"
+    return f"{v:.1f}" if isinstance(v, float) else html.escape(str(v))
+
+
+def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[str] = frozenset(),
+          link: bool = False, row_attr: str | None = None) -> str:
+    """cols: (column, header, format). Server-rendered sortable table."""
+    th = "".join(f"<th>{h}</th>" for _, h, _ in cols)
+    body = []
+    for r in df.iter_rows(named=True):
+        tds = []
+        for c, _, f in cols:
+            v = r.get(c)
+            text = fmt(v, f)
+            if c == "name" and link and r.get("player_key"):
+                text = f'<a href="players/{r["player_key"]}.html">{html.escape(str(v))}</a>'
+            if c == "tier" and v:
+                text = f'<span class="tier {TIER_CLASS.get(v, "")}">{html.escape(v)}</span>'
+            style = f' style="{heat(v)}"' if c in heat_cols and isinstance(v, int | float) else ""
+            sort = f' data-v="{v}"' if isinstance(v, int | float) else ""
+            tds.append(f"<td{style}{sort}>{text}</td>")
+        attr = f' data-filter="{html.escape(str(r.get(row_attr) or ""))}"' if row_attr else ""
+        body.append(f"<tr{attr}>{''.join(tds)}</tr>")
+    return f'<div class="tablewrap"><table class="data sortable"><thead><tr>{th}</tr></thead>' \
+           f'<tbody>{"".join(body)}</tbody></table></div>'
+
+
+def section(title: str, body: str, caption: str = "", wide: bool = False) -> dict:
+    return {"title": title, "body": body, "caption": caption, "wide": wide}
+
+
+def chart(fig: go.Figure) -> str:
+    return theme.to_div(fig)
+
+
+def _num(v):
+    if v is None:
+        return None
+    if isinstance(v, float) and (v != v or np.isinf(v)):
+        return None
+    return round(v, 4) if isinstance(v, float) else v
+
+
+# ---------------------------------------------------------------- data
+def load(date: dt.date | None = None) -> dict:
+    from nba.pipeline import model
+    d = date or snapshot_dates()[-1]
+    pj, tj = read_joined(d)
+    players, teams = model(pj, tj)
+    _, _, meta = read_snapshot(d)
+    snap = paths.snapshots_dir() / d.isoformat()
+    hist_p = pl.concat([pl.read_parquet(p) for p in sorted(paths.snapshots_dir().glob("*/players.parquet"))],
+                       how="diagonal_relaxed")
+    hist_t = pl.concat([pl.read_parquet(p) for p in sorted(paths.snapshots_dir().glob("*/teams.parquet"))],
+                       how="diagonal_relaxed")
+    aw_files = sorted(paths.snapshots_dir().glob("*/awards.parquet"))
+    aw_hist = pl.concat([pl.read_parquet(f).with_columns(pl.lit(dt.date.fromisoformat(f.parent.name))
+                                                          .alias("snapshot_date")) for f in aw_files],
+                        how="diagonal_relaxed") if aw_files else pl.DataFrame()
+    hist_dir = paths.warehouse_dir() / "history"
+    history = pl.concat([pl.read_parquet(f) for f in sorted(hist_dir.glob("*/players.parquet"))],
+                        how="diagonal_relaxed") if hist_dir.exists() else pl.DataFrame()
+    runs = pl.read_parquet(paths.data_dir() / "runs.parquet") if (paths.data_dir() / "runs.parquet").exists() \
+        else pl.DataFrame()
+    return {
+        "date": d, "meta": meta, "players": players, "teams": teams, "hist_p": hist_p, "hist_t": hist_t,
+        "sim": pl.read_parquet(snap / "sim.parquet") if (snap / "sim.parquet").exists() else pl.DataFrame(),
+        "seeds": pl.read_parquet(snap / "seeds.parquet") if (snap / "seeds.parquet").exists() else pl.DataFrame(),
+        "awards": pl.read_parquet(snap / "awards.parquet") if (snap / "awards.parquet").exists() else pl.DataFrame(),
+        "aw_hist": aw_hist, "history": history, "runs": runs,
+    }
+
+
+# ---------------------------------------------------------------- pages
+def page_dashboard(D) -> list[dict]:
+    p, t = D["players"], D["teams"]
+    q = p.filter(pl.col("qualified"))
+    top = q.sort("best_player", descending=True).row(0, named=True)
+    tp = t.sort("power_score", descending=True).row(0, named=True)
+    to = t.sort("offense_score", descending=True).row(0, named=True)
+    td = t.sort("defense_score", descending=True).row(0, named=True)
+    cards = "".join(f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div><div class="s">{s}</div></div>'
+                    for k, v, s in [
+                        ("#1 player", top["name"], f'{top["team"]} · Best Player {top["best_player"]:.1f}'),
+                        ("#1 team (power)", tp["team"], f'{tp["w"]}-{tp["l"]} · NRtg {tp["net_rtg"]:+.1f}'),
+                        ("Best offense", to["team"], f'ORtg {to["ortg"]:.1f}'),
+                        ("Best defense", td["team"], f'DRtg {td["drtg"]:.1f}')])
+    pc = [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("best_player", "Best", "1"),
+          ("tier", "Tier", "")]
+    secs = [section("", f'<div class="cards">{cards}</div>', wide=True)]
+    secs.append(section("Top 10 players", table(q.sort("best_player", descending=True).head(10), pc,
+                                                heat_cols={"best_player"}, link=True)))
+    secs.append(section("Top 10 offensive players", table(q.sort("offense_score", descending=True).head(10).with_columns(
+        pl.int_range(1, 11).alias("rank")), [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""),
+                                             ("offense_score", "Off", "1")], heat_cols={"offense_score"}, link=True)))
+    secs.append(section("Top 10 defensive players", table(q.sort("defense_score", descending=True).head(10).with_columns(
+        pl.int_range(1, 11).alias("rank")), [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""),
+                                             ("defense_score", "Def", "1")], heat_cols={"defense_score"}, link=True)))
+    secs.append(section("Most Valuable to team — top 10", table(q.sort("mv_rank").head(10), [
+        ("mv_rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("most_valuable", "Score", "1"),
+        ("team_load", "Team load", "pct")], heat_cols={"most_valuable"}, link=True)))
+    tc = [("power_rank", "#", "int"), ("team", "Team", ""), ("w", "W", "int"), ("l", "L", "int"),
+          ("net_rtg", "NRtg", "signed"), ("power_score", "Power", "1")]
+    secs.append(section("Top 10 teams (power)", table(t.sort("power_rank").head(10), tc, heat_cols={"power_score"})))
+    eff = next((c for c in team_charts(t) if c.key == "efficiency"), None)
+    if eff:
+        secs.append(section("ORtg vs DRtg", chart(eff.fig), eff.caption, wide=True))
+    bars = t.sort("power_score", descending=True).head(10)
+    fig = go.Figure(go.Bar(x=bars["power_score"], y=bars["team"], orientation="h", marker_color=theme.ACCENT,
+                           text=[f"{v:.1f}" for v in bars["power_score"]], textposition="outside"))
+    fig.update_yaxes(autorange="reversed")
+    secs.append(section("Power score — top 10", chart(theme.apply(fig, 420)), wide=False))
+    return secs
+
+
+def page_value(D) -> list[dict]:
+    q = D["players"].filter(pl.col("qualified") & pl.col("mv_rank").is_not_null()).sort("mv_rank").head(30)
+    return [section("Most Valuable to his team", table(q, [
+        ("mv_rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("most_valuable", "Most Valuable", "1"),
+        ("best_player", "Best Player", "1"), ("vorp", "VORP", "1"), ("ws", "WS", "1"), ("on_off", "On-off", "signed"),
+        ("team_load", "Team load", "pct"), ("team_win_pct", "Team W%", "pct"), ("availability", "Avail.", "pct")],
+        heat_cols={"most_valuable", "best_player"}, link=True),
+        "VORP 25%, Win Shares 20%, on-off 15%, share of team minutes/points/assists 25%, team win % 5%, "
+        "availability 10% — percentiles among qualified players.", wide=True)]
+
+
+def page_roles(D) -> list[dict]:
+    r = D["players"].filter(pl.col("role_eligible").fill_null(False)).sort("role_rank")
+    if r.height == 0:
+        return [section("Role players", "<p>No role-player clustering for this snapshot.</p>")]
+    opts = "".join(f'<option value="{html.escape(a)}">{html.escape(a)} ({n})</option>' for a, n in
+                   r.group_by("archetype").len().sort("len", descending=True).iter_rows())
+    sel = f'<label>Archetype <select class="rowfilter"><option value="">All</option>{opts}</select></label>'
+    return [section("Role players", sel + table(r, [
+        ("role_rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("archetype", "Archetype", ""),
+        ("role_traits", "Defining traits", ""), ("role_score", "Role score", "1"), ("impact_score", "Impact", "1"),
+        ("defense_score", "Def", "1"), ("mpg", "MPG", "1"), ("usg_pct", "USG", "pct")],
+        heat_cols={"role_score", "impact_score", "defense_score"}, link=True, row_attr="archetype"),
+        f"Players with usage ≤ 20% outside the top 30, clustered (Gaussian mixture, k = "
+        f"{r['role_k'][0] if 'role_k' in r.columns else '?'} by BIC) on shot diet, playmaking, rebounding, defense, "
+        "hustle and size. Archetype names come from matching each cluster to templates.", wide=True)]
+
+
+def page_awards(D) -> list[dict]:
+    a = D["awards"]
+    secs = []
+    for award in a["award"].unique(maintain_order=True).to_list() if a.height else []:
+        x = a.filter(pl.col("award") == award)
+        secs.append(section(award, table(x, [("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""),
+                                             ("record", "Team", ""), ("score", "Score", "1"), ("reason", "Eligibility", "")],
+                                         heat_cols={"score"})))
+    h = D["aw_hist"]
+    for award in ("MVP", "DPOY", "ROY"):
+        if h.height == 0:
+            break
+        cur = a.filter(pl.col("award") == award).head(6)["name"].to_list()
+        x = h.filter((pl.col("award") == award) & pl.col("name").is_in(cur)).sort("snapshot_date")
+        if x.height:
+            fig = go.Figure()
+            for k, n in enumerate(cur):
+                s = x.filter(pl.col("name") == n)
+                fig.add_trace(go.Scatter(x=s["snapshot_date"], y=s["score"], mode="lines", name=n,
+                                         line=dict(width=2.5 if k == 0 else 1.5)))
+            fig.update_layout(title=f"{award} race over the season", yaxis_title="Award score")
+            secs.append(section(f"{award} race over time", chart(theme.apply(fig, 380)),
+                                "Each line is a current top-6 candidate's award score in every daily snapshot "
+                                "(a candidate disappears on days he was not top 10 or not yet eligible).", wide=True))
+    return secs
+
+
+def page_teams(D) -> list[dict]:
+    t = D["teams"].sort("power_rank")
+    secs = [section("Team rankings", table(t, [
+        ("power_rank", "#", "int"), ("team", "Team", ""), ("conference", "Conf", ""), ("w", "W", "int"), ("l", "L", "int"),
+        ("win_pct", "Win%", "pct"), ("mov", "MOV", "signed"), ("srs", "SRS", "signed"), ("ortg", "ORtg", "1"),
+        ("drtg", "DRtg", "1"), ("net_rtg", "NRtg", "signed"), ("pace", "Pace", "1"), ("power_score", "Power", "1"),
+        ("offense_score", "Off", "1"), ("defense_score", "Def", "1")],
+        heat_cols={"power_score", "offense_score", "defense_score"}), wide=True)]
+    th = D["hist_t"].filter(pl.col("power_rank").is_not_null())
+    for c in team_charts(D["teams"], th):
+        if c.key in ("efficiency", "efficiency_season"):
+            secs.append(section(c.title, chart(c.fig), c.caption, wide=True))
+    if th.height:
+        fig = go.Figure()
+        for team in th["team"].unique().sort().to_list():
+            s = th.filter(pl.col("team") == team).sort("snapshot_date")
+            fig.add_trace(go.Scatter(x=s["snapshot_date"], y=s["power_rank"], mode="lines", name=team,
+                                     line=dict(width=1.6), hovertemplate=f"{team}: #%{{y}}<extra></extra>"))
+        fig.update_yaxes(autorange="reversed", title="Power rank", dtick=5)
+        fig.update_layout(title="Power-ranking bump chart")
+        secs.append(section("Power rank over the season", chart(theme.apply(fig, 560)),
+                            "Click team names in the legend to isolate them.", wide=True))
+    return secs
+
+
+def page_outlook(D) -> list[dict]:
+    s = D["sim"]
+    if s.height == 0:
+        return [section("Season simulation", "<p>No simulation for this snapshot.</p>")]
+    secs = [section("Projected standings (10,000 simulated seasons)", table(s, [
+        ("team", "Team", ""), ("conference", "Conf", ""), ("sim_rating", "Rating", "signed"), ("proj_w", "Proj W", "1"),
+        ("proj_l", "Proj L", "1"), ("w_p10", "W 10%", "int"), ("w_p90", "W 90%", "int"), ("playoff_pct", "Playoffs %", "1"),
+        ("playin_pct", "Play-in %", "1"), ("finals_pct", "Finals %", "1"), ("title_pct", "Title %", "1")],
+        heat_cols={"playoff_pct"}), "Rating = season net rating regressed toward average by games played, plus "
+        "15% recent form. Each simulation also draws every team's true strength from its uncertainty.", wide=True)]
+    fig = go.Figure()
+    s2 = s.sort("proj_w")
+    fig.add_trace(go.Scatter(x=s2["proj_w"], y=s2["team"], mode="markers", marker=dict(size=10, color=theme.ACCENT),
+                             error_x=dict(type="data", symmetric=False, array=(s2["w_p90"] - s2["proj_w"]).to_list(),
+                                          arrayminus=(s2["proj_w"] - s2["w_p10"]).to_list(), color=theme.MUTED),
+                             hovertemplate="%{y}: %{x:.1f} wins<extra></extra>"))
+    fig.update_layout(title="Projected wins with 10th–90th percentile range", xaxis_title="Wins")
+    secs.append(section("Win totals", chart(theme.apply(fig, 760))))
+    sd = D["seeds"]
+    if sd.height:
+        for conf in ("East", "West"):
+            teams_c = s.filter(pl.col("conference") == conf).sort("avg_seed")["team"].to_list()
+            z = [[sd.filter((pl.col("team") == tm) & (pl.col("seed") == k))["pct"].sum() for k in range(1, 16)]
+                 for tm in teams_c]
+            fig = go.Figure(go.Heatmap(z=z, x=[str(k) for k in range(1, 16)], y=teams_c, colorscale="Blues",
+                                       hovertemplate="%{y} seed %{x}: %{z:.1f}%<extra></extra>",
+                                       text=[[f"{v:.0f}" if v >= 1 else "" for v in row] for row in z],
+                                       texttemplate="%{text}"))
+            fig.update_yaxes(autorange="reversed")
+            fig.update_layout(title=f"{conf}: seed distribution (%)", xaxis_title="Seed")
+            secs.append(section(f"{conf} seeds", chart(theme.apply(fig, 520))))
+    return secs
+
+
+def page_quadrants(D) -> list[dict]:
+    th = D["hist_t"].filter(pl.col("ortg").is_not_null())
+    charts = team_charts(D["teams"], th) + player_charts(D["players"])
+    return [section(c.title, chart(c.fig), c.caption, wide=True) for c in charts]
+
+
+def page_methodology(D) -> list[dict]:
+    w = load_weights()
+    secs = []
+    for name, metrics in w.blocks.items():
+        rows = "".join(f"<tr><td>{m.metric}</td><td>{m.weight:.1%}</td><td>{'+1' if m.direction > 0 else '−1'}</td>"
+                       f"<td>{html.escape(m.note)}</td></tr>" for m in metrics)
+        secs.append(section(name.replace("_", " ").title(), '<div class="tablewrap"><table class="data">'
+                            "<thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead>"
+                            f"<tbody>{rows}</tbody></table></div>"))
+    rel = w.reliability.model_dump()
+    secs.insert(0, section("How scores work", (
+        "<p>Every score is a 0–100 composite: each metric is converted to a percentile among <b>qualified</b> "
+        f"players (≥ {w.reliability.min_games} games and ≥ {w.reliability.min_mpg:g} MPG, pro-rated early in the "
+        "season), multiplied by its weight, and averaged. Direction −1 means lower is better. Defense is "
+        "percentiled within position (G/F/C).</p>"
+        f"<p>Small samples: <b>{rel['small_sample_method']}</b>. Each rate stat is shrunk toward its position "
+        "group's average by w = minutes / (minutes + k), with k estimated from split-half reliability "
+        "(or a method-of-moments fit). Values of k below.</p>"
+        "<p>RAPM is our own ridge regression on lineup stints from play-by-play; xRAPM uses a BPM prior and is "
+        "labelled separately. All weights live in config/weights.yaml — this page is generated from it.</p>"),
+        wide=True))
+    sk = load_shrinkage()
+    rows = "".join(f"<tr><td>{k}</td><td>{m.type}</td><td>{m.method}</td><td>{fmt(m.k, 'int')}</td>"
+                   f"<td>{fmt(m.reliability_half, '3')}</td></tr>" for k, m in sk.metrics.items())
+    secs.append(section("Shrinkage k (minutes)", '<div class="tablewrap"><table class="data"><thead><tr><th>metric'
+                        "</th><th>type</th><th>method</th><th>k</th><th>reliability</th></tr></thead>"
+                        f"<tbody>{rows}</tbody></table></div>"))
+    secs.append(section("RAPM settings", f"<pre>{html.escape(yaml.safe_dump(load_rapm().model_dump(by_alias=True)))}</pre>"))
+    reports = sorted((paths.root() / "reports").glob("backtest_*.md"))
+    if reports:
+        secs.append(section("Backtest (latest)", f"<pre>{html.escape(reports[-1].read_text(encoding='utf-8'))}</pre>",
+                            wide=True))
+    return secs
+
+
+# ---------------------------------------------------------------- data for JS
+def players_js(D) -> str:
+    p = D["players"].with_columns(pl.col("team").replace_strict(
+        dict(zip(D["teams"]["team"], D["teams"]["conference"], strict=True)), default=None).alias("conference"))
+    cols = [c for c in EXPLORE_FIELDS if c in p.columns]
+    h2h_cols = [(c, lab, d) for c, lab, d, _ in H2H if c in p.columns]
+    P = profile_matrix(p, h2h_cols)
+    recs = []
+    for i, r in enumerate(p.iter_rows(named=True)):
+        rec = {k: r.get(k) for k in ("player_key", "name", "team", "conference", "pos_group", "tier", "status",
+                                     "qualified", "rank", "pos_rank", "gp", "archetype")}
+        rec.update({c: _num(r.get(c)) for c in cols})
+        rec["pct"] = {c: _num(float(P[i, j])) for j, (c, _, _) in enumerate(h2h_cols)}
+        recs.append(rec)
+    meta = {"fields": {c: EXPLORE_FIELDS[c] for c in cols},
+            "h2h": [{"col": c, "label": lab, "dir": d, "fmt": f} for c, lab, d, f in H2H if c in p.columns]}
+    return f"window.PLAYERS={json.dumps(recs, separators=(',', ':'))};window.META={json.dumps(meta)};"
+
+
+# ---------------------------------------------------------------- player pages
+def player_pages(D, env, out: Path, footer: str) -> int:
+    p = D["players"]
+    tmpl = env.get_template("player.html")
+    P = profile_matrix(p, PROFILE)
+    q = p["qualified"].to_numpy()
+    hist = D["history"]
+    hist_mats = [(h, profile_matrix(h)) for _, h in hist.group_by("season")] if hist.height else []
+    trend = D["hist_p"].select("player_key", "snapshot_date", "best_player")
+    pdir = out / "players"
+    pdir.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for i, r in enumerate(p.iter_rows(named=True)):
+        v = P[i]
+        ok = np.isfinite(v)
+        bars = go.Figure(go.Bar(x=v[ok], y=[PROFILE[j][1] for j in np.where(ok)[0]], orientation="h",
+                                marker_color=[heat_color(x) for x in v[ok]], text=[f"{x:.0f}" for x in v[ok]],
+                                textposition="outside"))
+        bars.update_xaxes(range=[0, 108], title="League percentile (qualified players)")
+        bars.update_yaxes(autorange="reversed")
+        tr = trend.filter(pl.col("player_key") == r["player_key"]).sort("snapshot_date")
+        spark = go.Figure(go.Scatter(x=tr["snapshot_date"], y=tr["best_player"], mode="lines",
+                                     line=dict(color=theme.ACCENT, width=2)))
+        spark.update_layout(title="Best Player score by day", margin=dict(l=40, r=10, t=36, b=30))
+        sims = cosine(v, P)
+        sims[i] = np.nan
+        sims[~q] = np.nan
+        cur = [(p["name"][int(j)], p["team"][int(j)], p["player_key"][int(j)], sims[j]) for j in
+               np.argsort(-np.nan_to_num(sims, nan=-9))[:5] if np.isfinite(sims[j])]
+        hc = []
+        for h, H in hist_mats:
+            s = cosine(v, H)
+            s[~h["qualified"].to_numpy()] = np.nan
+            if r.get("player_id") is not None:
+                s[(h["player_id"] == r["player_id"]).fill_null(False).to_numpy()] = np.nan
+            for j in np.argsort(-np.nan_to_num(s, nan=-9))[:5]:
+                if np.isfinite(s[j]):
+                    hc.append((h["name"][int(j)], h["team"][int(j)], h["season"][int(j)], s[j]))
+        hc = sorted(hc, key=lambda x: -x[3])[:5]
+        (pdir / f"{r['player_key']}.html").write_text(tmpl.render(
+            root="../", nav=NAV, r=r, fmt=fmt, tier_class=TIER_CLASS.get(r.get("tier") or "", ""),
+            bars=chart(theme.apply(bars, 460)), spark=chart(theme.apply(spark, 220)), comps=cur, hcomps=hc,
+            footer=footer, title=r["name"]), encoding="utf-8")
+        n += 1
+    return n
+
+
+def heat_color(v: float) -> str:
+    return f"hsl({1.3 * max(0, min(100, v)):.0f},60%,45%)"
+
+
+# ---------------------------------------------------------------- main
+def build(out: Path | None = None, date: dt.date | None = None, partial: bool = False) -> Path:
+    out = out or paths.root() / "docs"
+    D = load(date)
+    env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]))
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "data").mkdir(parents=True)
+    for f in (HERE / "static").iterdir():
+        shutil.copy(f, out / f.name)
+    (out / ".nojekyll").write_text("", encoding="utf-8")
+    (out / "data" / "players.js").write_text(players_js(D), encoding="utf-8")
+
+    runs = D["runs"]
+    added = ""
+    if runs.height >= 2 and "games_total" in runs.columns:
+        g = runs.filter(pl.col("mode") != "backfill")["games_total"].drop_nulls()
+        if g.len() >= 2:
+            added = f" · {int(g[-1] - g[-2])} games added"
+    coverage = D["meta"].get("coverage", "")
+    footer = f"Updated {dt.datetime.now():%b %d, %Y %H:%M} · stats through {D['meta'].get('stats_through', '?')}" \
+             f"{added} · coverage: {coverage}"
+    banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
+        if partial or coverage == "partial" else ""
+
+    pages = {"index.html": ("Dashboard", page_dashboard), "value.html": ("Most Valuable", page_value),
+             "roles.html": ("Role Players", page_roles), "awards.html": ("Award Races", page_awards),
+             "teams.html": ("Teams", page_teams), "outlook.html": ("Team Outlook", page_outlook),
+             "quadrants.html": ("Quadrants", page_quadrants), "methodology.html": ("Methodology", page_methodology)}
+    for fname, (title, fn) in pages.items():
+        (out / fname).write_text(env.get_template("page.html").render(
+            root="", nav=NAV, active=fname, title=title, sections=fn(D), footer=footer, banner=banner),
+            encoding="utf-8")
+    for fname, title in (("players.html", "Player Rankings"), ("explore.html", "Explore"),
+                         ("h2h.html", "Head-to-Head")):
+        (out / fname).write_text(env.get_template(fname).render(
+            root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner), encoding="utf-8")
+    player_pages(D, env, out, footer)
+    return out

@@ -151,8 +151,10 @@ def backfill(start: str = typer.Option(None, help="First stats-through date (def
 
 @app.command()
 def build(date: str = typer.Option(None, help="Snapshot date to rescore (default latest)."),
-          all_dates: bool = typer.Option(False, "--all", help="Rescore every snapshot (after a weight change).")) -> None:
-    """Re-run the models from stored joined data (the static site is added in Phase 8)."""
+          all_dates: bool = typer.Option(False, "--all", help="Rescore every snapshot (after a weight change)."),
+          site: bool = typer.Option(True, "--site/--no-site", help="Also build the static site (docs/)."),
+          partial: bool = typer.Option(False, help="Show the 'partial refresh' banner on the site.")) -> None:
+    """Re-run the models from stored joined data, then build the static site."""
     _setup_logging(False)
     from nba.clean.snapshot import snapshot_dates
     from nba.config import load_weights
@@ -165,6 +167,25 @@ def build(date: str = typer.Option(None, help="Snapshot date to rescore (default
     console.print(f"rescored {len(dates)} snapshot(s)")
     if res is not None and not all_dates:
         _print_top(res.players, res.teams)
+    if site:
+        _build_site(partial)
+
+
+def _build_site(partial: bool = False) -> None:
+    import time
+
+    from nba.site.build import build as build_site
+    t = time.time()
+    out = build_site(partial=partial)
+    n = len(list((out / "players").glob("*.html")))
+    console.print(f"site → {out} ({n} player pages, {time.time() - t:.0f}s)")
+
+
+@app.command()
+def site(partial: bool = typer.Option(False, help="Show the 'partial refresh' banner.")) -> None:
+    """Build only the static site from the latest snapshot → docs/."""
+    _setup_logging(False)
+    _build_site(partial)
 
 
 @app.command()

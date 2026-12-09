@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · NBA Season Analyzer</title>
+<link rel="stylesheet" href="{{ root }}site.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ root }}index.html">NBA Season Analyzer <span>2026-27</span></a>
+  <nav>{% for href, label in nav %}<a href="{{ root }}{{ href }}" class="{{ 'on' if active == href else '' }}">{{ label }}</a>{% endfor %}</nav>
+</header>
+{% if banner %}<div class="banner">{{ banner }}</div>{% endif %}
+<main>
+<h1>{{ title }}</h1>
+{% block content %}{% endblock %}
+</main>
+<footer>{{ footer }} · <a href="{{ root }}methodology.html">methodology</a></footer>
+<script src="{{ root }}site.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
