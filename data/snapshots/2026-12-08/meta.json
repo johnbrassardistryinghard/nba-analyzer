@@ -15,7 +15,6 @@
   "teams": 30,
   "unmatched": 0,
   "unmatched_pct_bbref": 0.0,
-  "network_calls": 1,
-  "cache_hits": 13,
-  "rescored_at": "2026-12-08 23:22:25.100489"
+  "network_calls": 0,
+  "cache_hits": 14
 }
