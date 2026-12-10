@@ -181,7 +181,8 @@ def hero(t_row: dict, sim_row: dict | None, all_teams: list[tuple[str, str]]) ->
         f'<small>{t_row["w"]}-{t_row["l"]}{proj}</small></h1>'
         f'<div class="stats">{st}</div>'
         f'<div class="teamctl"><button class="myteam" data-team="{team}">☆ Make this my team</button>'
-        f'<label>Jump to <select class="teamjump">{opts}</select></label></div></div>'
+        f'<label>Jump to <select class="teamjump">{opts}</select></label>'
+        f'<a class="tradelink" href="{ROOT}trade.html?team={team}">⇄ Trade machine</a></div></div>'
         f'<div class="shot logo">{img}</div></div>')
 
 

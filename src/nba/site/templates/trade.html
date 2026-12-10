@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="controls tctl">
+  <select id="ta" aria-label="Team 1"></select>
+  <select id="tb" aria-label="Team 2"></select>
+  <select id="tc" aria-label="Team 3 (optional)"></select>
+  <button id="reset" class="wbtn">Clear trade</button><button id="share" class="wbtn">Copy share link</button>
+  <span class="muted" id="copied"></span>
+</div>
+<div class="tcols" id="tcols"></div>
+<div class="tsum" id="tsum"></div>
+<section class="wide"><h2>Rest-of-season outlook</h2><div id="tres"></div></section>
+<p class="cap">How it works: each player's number is what he adds to his team's rating (points per 100 over a
+  replacement-level player) at his minutes per game: our impact ensemble, scaled by how team net rating tracks the
+  minutes-weighted sum of its players' impact. A trade moves those numbers; the minutes a player brings or frees
+  come from / go to replacement-level players. The salary check is a simplified rule (incoming ≤ 125% of outgoing +
+  $250k); aprons, cap space and exceptions are not modeled. See Methodology and reports/trade.md.</p>
+{% endblock %}
+{% block scripts %}<script src="sim_core.js"></script><script src="data/trade.js"></script><script>NBA.tradePage();</script>{% endblock %}

@@ -46,6 +46,14 @@ weekly:
   pool_rank: 150      # risers / fallers: ranked in the top 150 now or a week ago (deep-bench swings are noise)
   list_n: 10          # rows per risers / fallers list
 
+trade:
+  impact_col: impact_ensemble
+  replacement_impact: -0.98  # `nba trade fit` 2026-12-09: minutes-weighted impact outside each top 9
+  net_per_impact: 1.36       # `nba trade fit` 2026-12-09: team net rating per unit of strength (r 0.93)
+  salary_match_pct: 1.25     # simplified CBA check: incoming <= 125% of outgoing + cushion (warning only)
+  salary_match_cushion: 250000
+  browser_sims: 5000         # seasons simulated in the browser per trade (before and after use the same draws)
+
 role_players:
   max_usg_pct: 0.20
   exclude_top_n: 30

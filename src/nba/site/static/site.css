@@ -255,6 +255,30 @@ a.tm{color:var(--text)}a.tm:hover{color:var(--blue-hi)}
 .z-atb3{background:#5b8def}
 @media (max-width:520px){.diet .dleg{margin-left:0}.diet .drow{grid-template-columns:52px 1fr}}
 
+/* ---------- Trade machine */
+.teamctl a.tradelink{font:600 12px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--text);
+  border:1px solid var(--line-2);border-radius:8px;padding:8px 12px;background:rgba(255,255,255,.06)}
+.teamctl a.tradelink:hover{color:#fff;border-color:var(--blue)}
+.tctl select{min-width:190px;max-width:100%}
+.tcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:14px}
+.tcol{border:1px solid var(--line);border-top:3px solid var(--tc,var(--accent));border-radius:var(--r);
+  background:linear-gradient(180deg,var(--panel-2),var(--panel));padding:12px 12px 6px}
+.tcol .th{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-weight:700}
+.tcol .th .muted{font-weight:500;font-size:12.5px}
+ul.roster{list-style:none;margin:0;padding:0}
+ul.roster li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.05)}
+ul.roster li.on{background:rgba(57,135,229,.12);border-radius:8px}
+ul.roster label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer}
+ul.roster .pl{display:flex;align-items:center;gap:8px;min-width:0}
+ul.roster .nm{display:flex;flex-direction:column;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:var(--text);font-weight:600;font-size:13.5px}
+ul.roster .nm small{color:var(--muted);font-weight:500;font-size:11.5px}
+ul.roster .tv{font:700 13px/1 var(--sans);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+ul.roster select.dest{font-size:12px;padding:3px 4px}
+.tsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:14px}
+.card.tcard .s{color:var(--text)}.card.tcard .tline{margin-top:10px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+.tcard .ok{color:var(--good)}.tcard .warn{color:#fbbf24}.tcard b.pos{color:var(--good)}.tcard b.neg{color:#ff6b6b}
+
 /* ---------- This Week: movers, headlines, Monday posts */
 .updown{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px 28px}
 .lb.movers .who small{white-space:normal}

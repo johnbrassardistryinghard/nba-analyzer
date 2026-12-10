@@ -88,5 +88,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       Monday snapshots write posts/<date>.md once (kept as published; `nba post [--all] [--force]`), daily job and
       fallback.yml `git add posts`. Exact week lines use the stats.nba.com player game log (never on GitHub
       Actions / --partial: falls back to snapshot differences marked ≈). `nba weekly` → reports/weekly.md.
+- [x] S9 Trade machine (2026-12-09): src/nba/model/trade.py (Δ rating = net_per_impact × Σ(impact − repl)·mpg/48
+      in − out; salary rule) + docs/trade.html, data/trade.js (remaining schedule from cdn.nba.com at build time).
+      src/nba/site/static/sim_core.js must mirror model/sim.py::simulate (tests/test_trade.py: node parity test).
+      Config season.yaml `trade` (repl −0.98, slope 1.36 from `nba trade fit` → reports/trade.md; OOS r 0.49).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
-- [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post
+- [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

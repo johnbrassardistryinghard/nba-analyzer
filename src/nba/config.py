@@ -142,6 +142,15 @@ class Weekly(BaseModel):
     list_n: int = Field(gt=0)          # rows per risers / fallers list
 
 
+class Trade(BaseModel):
+    impact_col: str = "impact_ensemble"   # per-100 player impact summed into team strength
+    replacement_impact: float             # impact of the minutes a trade frees / absorbs (from `nba trade fit`)
+    net_per_impact: float = Field(gt=0)   # team net rating per unit of minutes-weighted impact (from the fit)
+    salary_match_pct: float = Field(gt=0)
+    salary_match_cushion: float = Field(ge=0)
+    browser_sims: int = Field(gt=0)
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -155,6 +164,7 @@ class Season(BaseModel):
     lineups: Lineups | None = None
     shot_quality: ShotQuality | None = None
     weekly: Weekly | None = None
+    trade: Trade | None = None
 
     @field_validator("tiers")
     @classmethod

@@ -29,7 +29,7 @@ from nba.site.charts.quadrant import quadrant
 HERE = Path(__file__).parent
 NAV = [("index.html", "Dashboard"), ("thisweek.html", "This Week"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
        ("roles.html", "Roles"), ("awards.html", "Awards"), ("teams.html", "Teams"),
-       ("outlook.html", "Outlook"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
+       ("outlook.html", "Outlook"), ("trade.html", "Trade"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
        ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
 TIER_CLASS = {"MVP Tier": "t1", "All-NBA": "t2", "All-Star": "t3", "Starter": "t4", "Quality Starter": "t5",
               "Rotation": "t6", "Bench/Developing": "t7"}
@@ -574,6 +574,18 @@ def page_methodology(D) -> list[dict]:
             "five-man units and pairs (reports/lineups.md), so team pages rank by it. Closing = the last "
             f"{lc.clutch_seconds / 60:g} minutes of the 4th quarter and overtime with the score within "
             f"{lc.clutch_margin:g}.</p>"), wide=False))
+    tc = load_season().trade
+    if tc is not None:
+        secs.append(section("Trade machine", (
+            "<p>A team's minutes-weighted sum of player impact (our impact ensemble, points per 100) tracks its net "
+            f"rating closely, at about {tc.net_per_impact:.2f} points of net rating per point of summed impact. So a "
+            f"player is worth {tc.net_per_impact:.2f} × (impact − replacement level {tc.replacement_impact:+.2f}) × "
+            "minutes per game ÷ 48 to his team's rating; a trade moves those values, with replacement-level players "
+            "covering the minutes in between. The season is then re-simulated in your browser with the same random "
+            "draws before and after (the browser simulation matches the published one within about 0.2 wins). Tested "
+            "out of sample on real changes in who played (injuries, rotations): between the two halves of the season "
+            "so far it predicts the change in each team's margin with r ≈ 0.49 (reports/trade.md). Salaries: a "
+            "simplified 125% + $250k matching check, shown as a warning only.</p>"), wide=False))
     wk = load_season().weekly
     if wk is not None:
         secs.append(section("This Week", (
@@ -653,6 +665,51 @@ def players_js(D) -> str:
             "teams": {tm: [brand.team_color(tm), brand.logo_url(tm)] for tm in brand.TEAM_ID},
             "h2h": [{"col": c, "label": lab, "dir": d, "fmt": f} for c, lab, d, f in H2H if c in p.columns]}
     return f"window.PLAYERS={json.dumps(recs, separators=(',', ':'))};window.META={json.dumps(meta)};"
+
+
+def remaining_schedule(D) -> pl.DataFrame | None:
+    """Unplayed games as of this snapshot (cdn.nba.com schedule: cloud-safe, cached for the day)."""
+    from nba.ingest.http import Fetcher
+    from nba.ingest.nba_live import NbaLiveSource
+    try:
+        through = dt.date.fromisoformat(str(D["meta"].get("stats_through"))[:10])
+        sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=through)["schedule"]
+        return sched.filter(pl.col("status") != 3)
+    except Exception as exc:  # the trade page degrades to a notice; never block the site
+        print(f"trade machine: no schedule ({exc})")
+        return None
+
+
+def trade_payload(D) -> dict | None:
+    """Everything trade.html needs: sim inputs (ratings, records, remaining games) + tradeable players."""
+    season, tw = load_season(), load_weights().team_outlook
+    cfg = season.trade
+    sim = D["sim"]
+    if cfg is None or sim.height == 0 or "sim_rating" not in sim.columns:
+        return None
+    sched = remaining_schedule(D)
+    if sched is None:
+        return None
+    t = sim.select("team", "conference", "sim_rating", "sim_rating_sd").join(
+        D["teams"].select("team", "w", "l"), on="team").sort("team")
+    idx = {tm: i for i, tm in enumerate(t["team"].to_list())}
+    games = [[idx[h], idx[a]] for h, a in zip(sched["home"].to_list(), sched["away"].to_list(), strict=True)
+             if h in idx and a in idx]
+    p = D["players"].filter(pl.col("team").is_in(list(idx)) & (pl.col("mpg").fill_null(0) > 0))
+    players = [{"k": r["player_key"], "id": r.get("player_id"), "n": r["name"], "t": r["team"],
+                "pos": r.get("pos_group"), "mpg": _num(r.get("mpg")), "x": _num(r.get(cfg.impact_col)),
+                "salary": _num(r.get("salary")), "bp": _num(r.get("best_player"))}
+               for r in p.sort("mpg", descending=True).iter_rows(named=True)]
+    return {
+        "teams": [{"team": r["team"], "conf": r["conference"], "w": int(r["w"] or 0), "l": int(r["l"] or 0),
+                   "rating": float(r["sim_rating"]), "sd": float(r["sim_rating_sd"])} for r in t.iter_rows(named=True)],
+        "sched": games, "cfg": {"coef": tw.win_pct_per_srs_point, "hca": tw.home_court_points, "seed": tw.seed},
+        "players": players, "sims": cfg.browser_sims,
+        "C": {"repl": cfg.replacement_impact, "slope": cfg.net_per_impact, "pct": cfg.salary_match_pct,
+              "cushion": cfg.salary_match_cushion},
+        "logos": {tm: brand.logo_url(tm) for tm in idx}, "colors": {tm: brand.team_color(tm) for tm in idx},
+        "names": {r["team"]: r.get("name") for r in D["teams"].iter_rows(named=True)},
+    }
 
 
 def studio_js(D) -> str:
@@ -792,6 +849,9 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     (out / ".nojekyll").write_text("", encoding="utf-8")
     (out / "data" / "players.js").write_text(players_js(D), encoding="utf-8")
     (out / "data" / "studio.js").write_text(studio_js(D), encoding="utf-8")
+    trade = trade_payload(D)
+    (out / "data" / "trade.js").write_text(
+        f"window.TRADE={json.dumps(trade, separators=(',', ':')) if trade else 'null'};", encoding="utf-8")
 
     runs = D["runs"]
     added = ""
@@ -815,7 +875,8 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                "teams.html": "All 30 teams", "outlook.html": "10,000 simulated seasons",
                "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
                "players.html": "Every player, ranked", "explore.html": "Build your own chart",
-               "h2h.html": "Pick any two players", "weights.html": "Build your own ranking"}
+               "h2h.html": "Pick any two players", "weights.html": "Build your own ranking",
+               "trade.html": "Make a deal, re-simulate the season"}
     banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
         if partial or coverage == "partial" else ""
 
@@ -830,7 +891,8 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
             root="", nav=NAV, active=fname, title=title, sections=fn(D), footer=footer, banner=banner,
             updated=updated, kicker=kickers.get(fname, "")), encoding="utf-8")
     for fname, title in (("players.html", "Player Rankings"), ("explore.html", "Explore"),
-                         ("h2h.html", "Head-to-Head"), ("weights.html", "Weights Studio")):
+                         ("h2h.html", "Head-to-Head"), ("weights.html", "Weights Studio"),
+                         ("trade.html", "Trade Machine")):
         (out / fname).write_text(env.get_template(fname).render(
             root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
             kicker=kickers.get(fname, "")), encoding="utf-8")

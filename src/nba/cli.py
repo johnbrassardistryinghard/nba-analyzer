@@ -336,6 +336,39 @@ def weekly() -> None:
     console.print(f"→ {out}")
 
 
+trade_app = typer.Typer(help="Trade machine calibration.")
+app.add_typer(trade_app, name="trade")
+
+
+@trade_app.command("fit")
+def trade_fit() -> None:
+    """Replacement level + net-per-impact slope, and the midpoint minutes-shift check; writes reports/trade.md."""
+    from nba.clean.snapshot import snapshot_dates
+    from nba.config import load_season
+    from nba.model.trade import fit_slope, minutes_shift_backtest, replacement_level, trade_report
+    cfg = load_season()
+    if cfg.trade is None:
+        console.print("[red]no trade config[/red]")
+        raise typer.Exit(1)
+    dates = snapshot_dates()
+    end = dates[-1]
+    mid = min(dates, key=lambda d: abs((d - cfg.first_game_date) - (end - cfg.first_game_date) / 2))
+
+    def snap(d: dt.date, kind: str) -> pl.DataFrame:
+        return pl.read_parquet(paths.snapshots_dir() / d.isoformat() / f"{kind}.parquet")
+
+    col = cfg.trade.impact_col
+    p_end, t_end = snap(end, "players"), snap(end, "teams")
+    repl = replacement_level(p_end, col)
+    slope, r = fit_slope(p_end, t_end, col, repl)
+    res = minutes_shift_backtest(snap(mid, "players"), p_end, snap(mid, "teams"), t_end, col)
+    md = trade_report(res, (repl, slope, r), mid, end)
+    out = paths.root() / "reports" / "trade.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"→ {out}\nSet season.yaml trade.replacement_impact = {repl:.2f}, net_per_impact = {slope:.2f}")
+
+
 @app.command()
 def money(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
     """Moneyball: market price of a win, bargains and overpays; writes reports/moneyball.md."""

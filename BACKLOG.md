@@ -53,8 +53,12 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   teaser, posts/<Monday>.md written by the Monday update (6 seeded, Nov 2 → Dec 7) and rendered as posts/*.html.
   Week lines exact from the player game log. reports/weekly.md: a week's change predicts the next slightly in
   reverse (players r −0.17, teams −0.07), so the page calls it news, not a forecast.
-- [ ] **S9 · Trade machine** (Phase 10)
+- [x] **S9 · Trade machine** (Phase 10) — 2026-12-09
   Goal: swap players and re-run an in-browser simulation to see the change in wins and playoff and title odds.
+  Result: trade.html (2–3 teams, salary check with a soft warning, before/after W / playoff / title, share link,
+  link from team pages); sim_core.js ports sim.py (JS vs Python: proj W within 0.16, 5,000 sims ≈ 0.1–0.4 s).
+  Calibration (`nba trade fit`): net ≈ 1.36 × Σ(impact − repl)·min share, r 0.93, repl −0.98. Out of sample
+  (impacts frozen at midpoint, second-half minutes shift → margin change): r 0.49, RMSE 5.65 vs 6.20 for no change.
 
 ## Later
 
