@@ -104,7 +104,9 @@
   document.querySelectorAll("button.myteam").forEach(b => b.addEventListener("click", () => {
     setMy(getMy() === b.dataset.team ? null : b.dataset.team); syncMyTeam();
   }));
-  document.querySelectorAll("select.teamjump").forEach(s => s.addEventListener("change", () => { location.href = `${s.value}.html`; }));
+  document.querySelectorAll("select.teamjump").forEach(s => s.addEventListener("change", () => {
+    if (/^[A-Z]{2,4}$/.test(s.value)) location.href = `${s.value}.html`;   // team abbreviations only
+  }));
   syncMyTeam();
 
   const NBA = window.NBA = {};
@@ -144,13 +146,13 @@
       return f1(v);
     };
     const viewCols = () => {
-      if (cols.some(([k]) => k === sortKey) || !F[sortKey]) return cols;
+      if (cols.some(([k]) => k === sortKey) || !Object.hasOwn(F, sortKey)) return cols;
       const i = cols.findIndex(([k]) => k === "best_player") + 1;
       return [...cols.slice(0, i), [sortKey, F[sortKey], true], ...cols.slice(i)];
     };
     function header(view) {
       $("ptable").tHead.innerHTML = "<tr>" + view.map(([k, h, extra]) =>
-        `<th data-k="${k}" class="${k === sortKey ? (asc ? "asc" : "desc") + " sorted" : ""}${extra ? " added" : ""}">${esc(h)}</th>`).join("") + "</tr>";
+        `<th data-k="${esc(k)}" class="${k === sortKey ? (asc ? "asc" : "desc") + " sorted" : ""}${extra ? " added" : ""}">${esc(h)}</th>`).join("") + "</tr>";
       $("ptable").tHead.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
         if (th.dataset.k === "rank") return;
         asc = sortKey === th.dataset.k ? !asc : th.dataset.k === "name";
@@ -181,7 +183,7 @@
       }).join("") + "</tr>").join("");
     }
     const qs = new URLSearchParams(location.search);          // shareable: players.html?sort=ts_pct&team=BOS
-    if (qs.get("sort") && (F[qs.get("sort")] || cols.some(([k]) => k === qs.get("sort")))) {
+    if (qs.get("sort") && (Object.hasOwn(F, qs.get("sort")) || cols.some(([k]) => k === qs.get("sort")))) {
       sortKey = qs.get("sort"); asc = qs.get("asc") === "1";
       if ([...$("sort").options].some(o => o.value === sortKey)) $("sort").value = sortKey;
     }
