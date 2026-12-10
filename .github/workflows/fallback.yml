@@ -19,14 +19,14 @@ jobs:
       contents: write   # commit the partial snapshot to main + publish gh-pages
       issues: write     # open an issue on failure
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Today's snapshot already there?
         id: have
         run: |
           D=$(TZ=America/New_York date +%F)
           echo "date=$D" >> "$GITHUB_OUTPUT"
           if [ -f "data/snapshots/$D/players.parquet" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: steps.have.outputs.skip == 'false'
         with:
           python-version: "3.12"
