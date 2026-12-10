@@ -147,7 +147,7 @@
     // values are visible, not just the order. "#" is the position in the current sort.
     const SCORE = new Set([...heatCols, "workload_score"]);
     const PCT = new Set(["ts_pct", "usg_pct", "tov_pct", "team_load"]);
-    const SIGNED = new Set(["bpm", "obpm", "dbpm", "rapm", "rapm_o", "rapm_d", "xrapm", "on_off", "impact_ensemble", "darko_dpm"]);
+    const SIGNED = new Set(["bpm", "obpm", "dbpm", "rapm", "rapm_o", "rapm_d", "xrapm", "on_off", "impact_ensemble", "darko_dpm", "shot_selection", "shot_making"]);
     const fmtStat = (k, v) => {
       if (v == null) return "—";
       if (SCORE.has(k)) return chip(v, f1(v));

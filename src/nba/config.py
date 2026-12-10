@@ -131,6 +131,11 @@ class Lineups(BaseModel):
     paper_min_minutes: float = Field(ge=0)
 
 
+class ShotQuality(BaseModel):
+    making_k_fga: float = Field(ge=0)  # shot_making shrinkage: x FGA / (FGA + k)
+    min_fga: float = Field(ge=0)       # zone FGA to appear in shot-quality charts
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -142,6 +147,7 @@ class Season(BaseModel):
     role_players: dict[str, float]
     moneyball: Moneyball | None = None
     lineups: Lineups | None = None
+    shot_quality: ShotQuality | None = None
 
     @field_validator("tiers")
     @classmethod

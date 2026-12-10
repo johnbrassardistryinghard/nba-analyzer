@@ -41,7 +41,9 @@ EXPLORE_FIELDS = {
     "per": "PER", "ws_per_48": "WS/48", "vorp": "VORP", "rapm": "RAPM", "rapm_o": "O-RAPM", "rapm_d": "D-RAPM",
     "xrapm": "xRAPM", "on_off": "On-off", "impact_ensemble": "Impact ensemble", "darko_dpm": "DARKO DPM",
     "impact_disagreement": "Model disagreement", "age": "Age", "total_min": "Minutes", "team_load": "Team load",
+    "xefg": "Expected eFG%", "shot_selection": "Shot selection", "shot_making": "Shot making",
 }
+SHOT_FIELDS = ("xefg", "shot_selection", "shot_making")  # sent to JS in eFG percentage points
 
 
 # ---------------------------------------------------------------- helpers
@@ -118,6 +120,8 @@ def fmt(v, kind: str = "1") -> str:
         return f"{100 * v:.1f}%"
     if kind == "signed":
         return f"{v:+.1f}"
+    if kind == "pp":         # fraction -> signed percentage points, +2.1
+        return f"{100 * v:+.1f}"
     if kind == "int":
         return f"{v:.0f}"
     if kind == "3":
@@ -153,7 +157,7 @@ def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[
                 text = f'<span class="tier {TIER_CLASS.get(v, "")}">{html.escape(v)}</span>'
             elif c in heat_cols and isinstance(v, int | float):
                 text = chip(v, text)
-            elif f in ("signed", "usd_signed") and isinstance(v, int | float) and v == v:
+            elif f in ("signed", "usd_signed", "pp") and isinstance(v, int | float) and v == v:
                 text = f'<span class="{"pos" if v > 0 else "neg" if v < 0 else ""}">{text}</span>'
             if (f == "int" and c.endswith("rank")) or c == "rank":
                 cls = ' class="rkc"'
@@ -567,6 +571,17 @@ def page_methodology(D) -> list[dict]:
             "five-man units and pairs (reports/lineups.md), so team pages rank by it. Closing = the last "
             f"{lc.clutch_seconds / 60:g} minutes of the 4th quarter and overtime with the score within "
             f"{lc.clutch_margin:g}.</p>"), wide=False))
+    sq = load_season().shot_quality
+    if sq is not None:
+        secs.append(section("Shot quality", (
+            "<p>From stats.nba.com shot locations in five zones (rim, paint, mid-range, corner 3, above-the-break 3; "
+            "backcourt heaves left out). <b>Expected eFG</b> = the eFG% a league-average shooter would post on the "
+            "same shots (league FG% in each zone). <b>Shot selection</b> = expected eFG minus the league's; "
+            "<b>shot making</b> = actual eFG on those shots minus expected, multiplied by FGA ÷ (FGA + "
+            f"{sq.making_k_fga:g}). Split by date, selection is very stable (half-season r ≈ 0.85) while making "
+            "barely carries over (≈ 0.13), which sets that shrinkage; first-half expected eFG predicts second-half "
+            "eFG better than first-half eFG itself (reports/shot_quality.md). Teams get the same for their offense "
+            "and for the shots they allow. Both are in eFG% points.</p>"), wide=False))
     sc = load_season().moneyball
     if sc is not None:
         secs.append(section("Moneyball", (
@@ -606,6 +621,11 @@ def page_methodology(D) -> list[dict]:
 def players_js(D) -> str:
     p = D["players"].with_columns(pl.col("team").replace_strict(
         dict(zip(D["teams"]["team"], D["teams"]["conference"], strict=True)), default=None).alias("conference"))
+    sq = load_season().shot_quality
+    if sq is not None and "zone_fga" in p.columns:  # small samples left blank so they don't top a sort
+        few = pl.col("zone_fga").fill_null(0) < sq.min_fga
+        p = p.with_columns(pl.when(few).then(None).otherwise(pl.col(c) * 100).alias(c)
+                           for c in SHOT_FIELDS if c in p.columns)
     cols = [c for c in EXPLORE_FIELDS if c in p.columns]
     h2h_cols = [(c, lab, d) for c, lab, d, _ in H2H if c in p.columns]
     P = profile_matrix(p, h2h_cols)
@@ -628,9 +648,59 @@ def studio_js(D) -> str:
     return f"window.STUDIO={json.dumps(S, separators=(',', ':'))};"
 
 
+# ---------------------------------------------------------------- shot quality
+def league_diet(p: pl.DataFrame) -> dict[str, float] | None:
+    """League shot shares by zone (attempt-weighted over every player)."""
+    from nba.model.shots import ZONES
+    if not all(f"{z}_freq" in p.columns for z in ZONES):
+        return None
+    s = p.select([(pl.col(f"{z}_freq") * pl.col("zone_fga")).sum().alias(z) for z in ZONES]).row(0, named=True)
+    tot = sum(s.values()) or 1.0
+    return {z: s[z] / tot for z in ZONES}
+
+
+def diet_bar(shares: dict[str, float], label: str) -> str:
+    from nba.model.shots import ZONE_LABEL
+    segs = "".join(
+        f'<i class="z-{z}" style="width:{100 * v:.1f}%" title="{ZONE_LABEL[z]} {100 * v:.0f}%">'
+        f'{f"{100 * v:.0f}%" if v >= 0.09 else ""}</i>' for z, v in shares.items())
+    return f'<div class="drow"><span class="dl">{html.escape(label)}</span><span class="stack">{segs}</span></div>'
+
+
+def shot_band(r: dict, lg: dict[str, float] | None, min_fga: float, tc: str = "") -> str:
+    """Player page: expected vs actual eFG on zone shots, selection / making, and the shot diet vs league."""
+    from nba.model.shots import ZONE_LABEL, ZONES
+    if lg is None or not r.get("zone_fga"):
+        return ""
+
+    def pp(v) -> str:
+        if v is None:
+            return "—"
+        return f'<b class="{"pos" if v > 0 else "neg" if v < 0 else ""}">{100 * v:+.1f}</b>'
+
+    mine = {z: r.get(f"{z}_freq") or 0.0 for z in ZONES}
+    note = (f' <small>small sample ({r["zone_fga"]:.0f} shots): read with care</small>'
+            if r["zone_fga"] < min_fga else f' <small>{r["zone_fga"]:.0f} shots</small>')
+    legend = "".join(f'<span><i class="z-{z}"></i>{ZONE_LABEL[z]}</span>' for z in ZONES)
+    return (
+        f'<div class="shotq" style="--tc:{tc}"><div class="sqhead"><span class="ck">Shot quality</span>'
+        f'<span>Expected eFG <b>{fmt(r.get("xefg"), "pct")}</b></span>'
+        f'<span>Actual <b>{fmt(r.get("efg_zones"), "pct")}</b></span>'
+        f'<span>Selection {pp(r.get("shot_selection"))}</span>'
+        f'<span>Making {pp(r.get("shot_making"))}</span>{note}</div>'
+        f'<div class="diet">{diet_bar(mine, "Shots")}{diet_bar(lg, "League")}'
+        f'<div class="dleg">{legend}</div></div>'
+        '<p class="muted">Selection = how good the looks are (expected eFG from where the shots come, vs league). '
+        'Making = how much better than the league rate they go in, shrunk toward 0 for small samples. '
+        'Both in eFG% points.</p></div>')
+
+
 # ---------------------------------------------------------------- player pages
 def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
     p = D["players"]
+    lg = league_diet(p)
+    sq = load_season().shot_quality
+    min_fga = sq.min_fga if sq else 100.0
     tmpl = env.get_template("player.html")
     P = profile_matrix(p, PROFILE)
     q = p["qualified"].to_numpy()
@@ -682,7 +752,8 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
             bars=chart(theme.apply(bars, 480)), spark=chart(theme.apply(spark, 250)), comps=cur, hcomps=hc,
             footer=footer, title=r["name"], updated=updated, avatar=avatar, team_cell=team_cell, chip=chip,
             tc=brand.team_color(r.get("team")), logo=brand.logo_url(r.get("team")),
-            shot=brand.headshot_url(r.get("player_id"), "1040x760")), encoding="utf-8")
+            shot=brand.headshot_url(r.get("player_id"), "1040x760"),
+            shotq=shot_band(r, lg, min_fga, brand.team_color(r.get("team")))), encoding="utf-8")
         n += 1
     return n
 

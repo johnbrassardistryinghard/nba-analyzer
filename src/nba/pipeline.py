@@ -137,6 +137,9 @@ def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.
     if season.moneyball is not None:
         from nba.model.money import add_money
         players, teams, _ = add_money(players, teams, season.moneyball, season.regular_season_games)
+    if season.shot_quality is not None:
+        from nba.model.shots import add_shots
+        players, teams = add_shots(players, teams, season.shot_quality.making_k_fga)
     try:
         players = add_roles(players, w, season)
     except Exception as exc:  # clustering is additive; never block a snapshot

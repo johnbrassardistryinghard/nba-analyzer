@@ -276,6 +276,33 @@ def lineups(date: str = typer.Option(None, help="Use stints through this date (d
 
 
 @app.command()
+def shots(through: str = typer.Option(None, help="Last game date (default yesterday).")) -> None:
+    """Shot quality out-of-sample check (first half of the season vs second); writes reports/shot_quality.md."""
+    from nba.config import load_season
+    from nba.ingest.nba_stats import NbaStatsSource
+    from nba.model.shots import shots_report, split_half
+    season = load_season()
+    if season.shot_quality is None:
+        console.print("[red]no shot_quality config[/red]")
+        raise typer.Exit(1)
+    end = _date(through) if through else dt.date.today() - dt.timedelta(days=1)
+    start = season.first_game_date
+    split = start + (end - start) / 2
+    src, today = NbaStatsSource(), dt.date.today()
+    a = src.shot_locations(today, date_to=split)
+    b = src.shot_locations(today, date_to=end, date_from=split + dt.timedelta(days=1))
+    min_fga = season.shot_quality.min_fga / 2
+    res_p = split_half(a["player_shotloc"], b["player_shotloc"], min_fga) | {"min_fga": min_fga}
+    res_t ={"offense": split_half(a["team_shotloc"], b["team_shotloc"], 0, key="team_id"),
+             "defense (allowed)": split_half(a["team_shotloc_opp"], b["team_shotloc_opp"], 0, key="team_id")}
+    md = shots_report(res_p, res_t, split, start, end, season.shot_quality.making_k_fga)
+    out = paths.root() / "reports" / "shot_quality.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"→ {out}")
+
+
+@app.command()
 def money(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
     """Moneyball: market price of a win, bargains and overpays; writes reports/moneyball.md."""
     from nba.clean.snapshot import read_joined, snapshot_dates

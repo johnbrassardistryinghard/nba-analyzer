@@ -13,6 +13,7 @@ import polars as pl
 
 from nba import paths
 from nba.clean.ids import crosswalk, surrogate_id
+from nba.model.shots import ZONES
 from nba.model.srs import team_results
 
 
@@ -71,7 +72,15 @@ def _nba_players(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
             pl.col("close_def_person_id").cast(pl.Int64).alias("player_id"),
             pl.col("d_fga").alias("d_fga_pg"), pl.col("pct_plusminus").alias("dfg_diff"))
         b = b.join(d, on="player_id", how="left")
+    if "player_shotloc" in t:
+        b = b.join(t["player_shotloc"].select(pl.col("player_id").cast(pl.Int64), *_zone_cols()),
+                   on="player_id", how="left")
     return b
+
+
+def _zone_cols(prefix: str = "") -> list[pl.Expr]:
+    return [pl.col(f"{z}_{s}").cast(pl.Float64).alias(f"{prefix}{z}_{s}")
+            for z in ZONES for s in ("fgm", "fga")]
 
 
 BBREF_KEEP = {"games_started": "gs", "mp": "bbref_mp", "per": "per", "ows": "ows", "dws": "dws", "ws": "ws",
@@ -177,6 +186,10 @@ def build_teams(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
     if "team_opp" in t:
         o = t["team_opp"].select(pl.col("team_id").cast(pl.Int64), pl.col("opp_pts").alias("opp_ppg"))
         teams = teams.join(o, on="team_id", how="left")
+    for key, prefix in (("team_shotloc", ""), ("team_shotloc_opp", "opp_")):
+        if key in t:
+            teams = teams.join(t[key].select(pl.col("team_id").cast(pl.Int64), *_zone_cols(prefix)),
+                               on="team_id", how="left")
     if "pbp_team" in t:
         teams = teams.join(t["pbp_team"], on="team", how="left")
         for col, alt in [("ortg", "pbp_ortg"), ("drtg", "pbp_drtg"), ("efg_pct", "pbp_efg_pct"), ("pace", "pbp_pace")]:

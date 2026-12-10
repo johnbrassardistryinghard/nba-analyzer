@@ -40,6 +40,7 @@
  {% if r.contract_years %}<span><b>{{ r.contract_years }}</b> season{{ 's' if r.contract_years != 1 }} left{% if r.remain_gtd %}, <b>{{ fmt(r.remain_gtd,'usd') }}</b> guaranteed{% endif %}</span>{% endif %}
  <a href="../money.html">Bargains &amp; overpays →</a></div>
 {% endif %}
+{{ shotq | safe }}
 <div class="grid" style="margin-top:14px">
 <section><h2>Skill profile</h2>{{ bars | safe }}</section>
 <section><h2>Best Player score by day</h2>{{ spark | safe }}

@@ -31,6 +31,7 @@ def _need(df: pl.DataFrame, *cols: str) -> bool:
 def team_charts(teams: pl.DataFrame, team_history: pl.DataFrame | None = None) -> list[Chart]:
     t = teams.with_columns((pl.col("fg3a_pg") / pl.col("fga_pg")).alias("fg3a_rate")) \
         if _need(teams, "fg3a_pg", "fga_pg") else teams
+    t = _shot_pp(_shot_pp(t), "opp_")
     hover = ["w", "l", "net_rtg", "srs"]
     out: list[Chart] = []
     specs: list[tuple] = [
@@ -50,6 +51,19 @@ def team_charts(teams: pl.DataFrame, team_history: pl.DataFrame | None = None) -
         ("shots", "Shot profile", "fg3a_rate", "ftr", dict(x_title="3PA rate (3PA / FGA)", y_title="Free-throw rate",
          quadrant_labels=("Threes + free throws", "Moreyball-lite", "Rim/foul pressure", "Mid-range heavy")),
          "Shot diet: three-point volume vs getting to the line (rim proxy)."),
+        ("shot_quality_off", "Shot quality: offense", "sel_pp", "make_pp",
+         dict(x_title="Shot selection (expected eFG vs league, pts)", y_title="Shot making (eFG above expected, pts)",
+              quadrant_labels=("Good looks, finishes them", "Good looks, misses", "Tough shots, makes them",
+                               "Tough shots, misses")),
+         "Right = the offense creates better looks; up = it converts them above the league rate. Team shot making "
+         "barely carries over from one half of the season to the other; selection does."),
+        ("shot_quality_def", "Shot quality: defense", "opp_sel_pp", "opp_make_pp",
+         dict(reverse_x=True, reverse_y=True, x_title="Shot quality allowed (reversed: right = tougher shots)",
+              y_title="Opponent shot making (reversed: up = opponents miss more)",
+              quadrant_labels=("Forces bad shots, they miss", "Forces bad shots, they hit",
+                               "Allows good looks, they miss", "Allows good looks, they hit")),
+         "Defense by the same split: right = opponents are pushed to worse spots; up = they convert below expected "
+         "(part defense, part luck)."),
         ("schedule", "Schedule", "sos", "srs", dict(x_title="Strength of schedule", y_title="SRS",
          quadrant_labels=("Good vs hard schedule", "Weak vs hard", "Good vs easy schedule", "Weak vs easy")),
          "SRS already adjusts for schedule; teams on the left have had it easy so far."),
@@ -78,7 +92,13 @@ def player_frame(p: pl.DataFrame) -> pl.DataFrame:
         q = q.with_columns((pl.col("ts_pct") - lg).alias("ts_vs_lg"))
     if _need(q, "fg3a_pg", "fga_pg"):
         q = q.with_columns((pl.col("fg3a_pg") / pl.col("fga_pg")).alias("fg3a_rate"))
-    return q
+    return _shot_pp(q)
+
+
+def _shot_pp(df: pl.DataFrame, prefix: str = "") -> pl.DataFrame:
+    """Shot selection / making as eFG percentage points (x100) for the quadrant axes."""
+    pairs = [(f"{prefix}shot_selection", f"{prefix}sel_pp"), (f"{prefix}shot_making", f"{prefix}make_pp")]
+    return df.with_columns((pl.col(a) * 100).alias(b) for a, b in pairs if a in df.columns)
 
 
 def player_charts(p: pl.DataFrame) -> list[Chart]:
@@ -113,6 +133,13 @@ def player_charts(p: pl.DataFrame) -> list[Chart]:
          dict(color="ts_pct", x_title="Share of shots at the rim", y_title="3PA rate",
               quadrant_labels=("Rim + threes (modern)", "Rim attackers", "Shooters", "Mid-range")),
          "Where shots come from; colour is true shooting.", None),
+        ("shot_quality", "Shot selection vs shot making", "sel_pp", "make_pp",
+         dict(size="zone_fga", color="pos_group", x_title="Shot selection (expected eFG vs league, pts)",
+              y_title="Shot making (eFG above expected, pts, shrunk)",
+              quadrant_labels=("Good looks, finishes them", "Good looks, misses", "Tough shots, makes them",
+                               "Tough shots, misses")),
+         "Right = better looks (rim and corner threes); up = makes more than a league-average shooter would from "
+         "the same spots. Selection is stable; making is mostly noise this early, so it is shrunk toward 0.", None),
     ]
     out: list[Chart] = []
     for key, title, x, y, kw, cap, _ in specs:

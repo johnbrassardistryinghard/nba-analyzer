@@ -236,6 +236,25 @@ a.tm{color:var(--text)}a.tm:hover{color:var(--blue-hi)}
 .contract .ck{font:600 12px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .contract small{color:var(--muted)}.contract a{margin-left:auto;font-size:12.5px}
 
+/* ---------- Shot quality band (player pages) + zone colours */
+.shotq{margin:10px 0 4px;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--tc,var(--accent));
+  border-radius:var(--r);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--text-2)}
+.shotq .sqhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.shotq b{color:#fff;font-weight:700}.shotq b.pos{color:var(--pos,#4ade80)}.shotq b.neg{color:var(--neg,#f87171)}
+.shotq .ck{font:600 12px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.shotq small{color:var(--muted)}.shotq p.muted{margin:8px 0 0;font-size:12.5px}
+.diet{margin-top:12px;display:grid;gap:6px}
+.diet .drow{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px}
+.diet .dl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.diet .stack{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--panel-2)}
+.diet .stack i{display:flex;align-items:center;justify-content:center;font:600 11px/1 var(--body,inherit);
+  color:#0b1220;font-style:normal;white-space:nowrap;overflow:hidden}
+.diet .dleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-2);margin-left:74px}
+.diet .dleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.z-ra{background:#f0644b}.z-paint{background:#f5a524}.z-mid{background:#9aa4b2}.z-c3{background:#4cc3f0}
+.z-atb3{background:#5b8def}
+@media (max-width:520px){.diet .dleg{margin-left:0}.diet .drow{grid-template-columns:52px 1fr}}
+
 /* ---------- Lineups (team pages) */
 .cards.two-up{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .card.closer .s{margin-top:10px;line-height:1.5}

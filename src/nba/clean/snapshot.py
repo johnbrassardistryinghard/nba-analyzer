@@ -31,6 +31,8 @@ SLIM_PLAYERS = [
     "most_valuable", "mv_rank", "team_load", "role_eligible", "role_score", "role_rank", "archetype", "role_traits",
     "height", "draft_year", "clutch_min", "clutch_pts", "clutch_pm",
     "salary", "contract_years", "remain_gtd", "war", "war_pace", "value_usd", "surplus",
+    "zone_fga", "xefg", "efg_zones", "shot_selection", "shot_making",
+    "ra_freq", "paint_freq", "mid_freq", "c3_freq", "atb3_freq",
 ]
 SLIM_TEAMS = [
     "team", "team_id", "name", "conference", "division", "games", "w", "l", "win_pct", "mov", "last10_mov",
@@ -38,11 +40,18 @@ SLIM_TEAMS = [
     "opp_efg_pct", "opp_tov_pct", "drb_pct", "ppg", "stl_pg", "blk_pg",
     "offense_score", "defense_score", "power_score", "offense_rank", "defense_rank", "power_rank",
     "payroll", "team_value", "team_surplus", "payroll_per_win", "payroll_rank", "surplus_rank",
+    "xefg", "shot_selection", "shot_making", "opp_xefg", "opp_shot_selection", "opp_shot_making",
 ]
 
 
+# shot-quality fractions: 4 decimals (0.01 eFG point) is far below their noise and keeps snapshots small
+ROUND4 = {"xefg", "efg_zones", "shot_selection", "shot_making", "ra_freq", "paint_freq", "mid_freq", "c3_freq",
+          "atb3_freq", "opp_xefg", "opp_shot_selection", "opp_shot_making"}
+
+
 def _slim(df: pl.DataFrame, cols: list[str]) -> pl.DataFrame:
-    return df.select([c for c in cols if c in df.columns])
+    out = df.select([c for c in cols if c in df.columns])
+    return out.with_columns(pl.col(c).round(4).cast(pl.Float32) for c in ROUND4 if c in out.columns)
 
 
 def write_joined(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> Path:

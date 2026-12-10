@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import Any
 
 import polars as pl
 from nba_api.stats.endpoints import (
     leaguedashplayerclutch,
+    leaguedashplayershotlocations,
     leaguedashplayerstats,
     leaguedashptdefend,
+    leaguedashteamshotlocations,
     leaguedashteamstats,
     leaguegamelog,
     leaguehustlestatsplayer,
@@ -20,10 +23,35 @@ from nba.config import Season, load_season
 from nba.ingest.base import HealthResult, timed_health
 from nba.ingest.http import Fetcher
 
+log = logging.getLogger(__name__)
 
 def _pl(df) -> pl.DataFrame:
     out = pl.from_pandas(df)
     return out.rename({c: c.lower() for c in out.columns})
+
+
+# shot-location zones kept (Backcourt heaves dropped; Corner 3 is the left + right aggregate)
+ZONES = {"Restricted Area": "ra", "In The Paint (Non-RA)": "paint", "Mid-Range": "mid", "Corner 3": "c3",
+         "Above the Break 3": "atb3"}
+
+
+def flatten_zones(df) -> pl.DataFrame:
+    """LeagueDash*ShotLocations frames have (zone, stat) MultiIndex columns -> flat id columns plus
+    <zone>_fgm / <zone>_fga for the kept zones."""
+    cols, data = [], {}
+    for zone, raw in df.columns:
+        stat = raw.removeprefix("OPP_")  # the Opponent measure names them OPP_FGM / OPP_FGA
+        if zone == "":
+            name = stat.lower()
+        elif zone in ZONES and stat in ("FGM", "FGA"):
+            name = f"{ZONES[zone]}_{stat.lower()}"
+        else:
+            continue
+        cols.append(name)
+        data[name] = df[(zone, raw)].to_numpy()
+    out = pl.DataFrame(data).select(cols)
+    return out.with_columns(pl.col(c).cast(pl.Float64).fill_nan(0.0).fill_null(0.0)  # no attempts -> 0
+                            for c in cols if c.endswith(("_fgm", "_fga")))
 
 
 class NbaStatsSource:
@@ -48,11 +76,26 @@ class NbaStatsSource:
         return kw
 
     def _call(self, endpoint: str, cls, run_date: dt.date, date_to: dt.date | None,
-              cache_date: dt.date | None = None, **extra) -> pl.DataFrame:
+              cache_date: dt.date | None = None, frame=None, **extra) -> pl.DataFrame:
+        """frame: converts the first nba_api data frame (default: lower-cased polars)."""
         kw = self._common(date_to) | extra
         params = {k: v for k, v in kw.items() if k != "timeout"}
+        conv = frame or _pl
         return self.f.cached(endpoint, params, self.immutable_day or cache_date or run_date,
-                             lambda: _pl(cls(**kw).get_data_frames()[0]), immutable=self.immutable_day is not None)
+                             lambda: conv(cls(**kw).get_data_frames()[0]), immutable=self.immutable_day is not None)
+
+    def shot_locations(self, run_date: dt.date, date_to: dt.date | None = None,
+                       date_from: dt.date | None = None) -> dict[str, pl.DataFrame]:
+        """FGM/FGA by zone: players, team offense, team defense (shots allowed)."""
+        kw = {"distance_range": "By Zone", "per_mode_detailed": "Totals", "frame": flatten_zones}
+        if date_from is not None:
+            kw["date_from_nullable"] = date_from.strftime("%m/%d/%Y")
+        P = leaguedashplayershotlocations.LeagueDashPlayerShotLocations
+        T = leaguedashteamshotlocations.LeagueDashTeamShotLocations
+        return {"player_shotloc": self._call("player_shotloc", P, run_date, date_to, **kw),
+                "team_shotloc": self._call("team_shotloc", T, run_date, date_to, **kw),
+                "team_shotloc_opp": self._call("team_shotloc_opp", T, run_date, date_to,
+                                               measure_type_simple="Opponent", **kw)}
 
     def fetch(self, run_date: dt.date, date_to: dt.date | None = None) -> dict[str, pl.DataFrame]:
         today = dt.date.today()
@@ -74,6 +117,10 @@ class NbaStatsSource:
                                   measure_type_detailed_defense="Four Factors")
         t["team_opp"] = self._call("team_opp", T, run_date, date_to,
                                    measure_type_detailed_defense="Opponent", per_mode_detailed="PerGame")
+        try:  # additive: shot quality must never cost us the core tables
+            t |= self.shot_locations(run_date, date_to)
+        except Exception as exc:
+            log.warning("shot locations unavailable: %s", exc)
         # Not date-filterable / slow-changing: cache once per real day, shared by backfill dates.
         cache_day = self.immutable_day or (today if date_to is not None else run_date)
         imm = self.immutable_day is not None

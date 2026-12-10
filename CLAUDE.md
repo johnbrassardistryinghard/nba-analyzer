@@ -80,5 +80,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       force-pushed by design); Dependabot alerts + updates, CodeQL default setup, private vuln reporting,
       SHA-pinned actions, Actions allow-list. Never add "require PR" / required status checks: the daily job
       and fallback.yml push straight to main.
+- [x] S7 Shot quality (2026-12-09): stats.nba.com shot locations (5 zones; not cloud-safe, columns absent on
+      fallback snapshots) → src/nba/model/shots.py: xefg, shot_selection, shot_making (shrunk × FGA/(FGA+k)),
+      zone freqs; teams also opp_. Config season.yaml `shot_quality` (k = 780 from `nba shots` split-half,
+      reports/shot_quality.md). Site sends selection/making to JS in eFG points, blank under min_fga.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post

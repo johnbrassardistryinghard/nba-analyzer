@@ -3,7 +3,7 @@
   "stats_through": "2026-12-08",
   "coverage": "full",
   "sources": {
-    "nba_stats": "ok (11 tables)",
+    "nba_stats": "ok (14 tables)",
     "nba_live": "ok (1 tables)",
     "bbref": "ok (2 tables)",
     "pbpstats": "ok (2 tables)",
@@ -18,10 +18,10 @@
   "teams": 30,
   "unmatched": 118,
   "unmatched_pct_bbref": 0.0,
-  "network_calls": 13,
-  "cache_hits": 3,
+  "network_calls": 1,
+  "cache_hits": 18,
   "sim": "ok (0.4s)",
+  "lineups": "ok (1005 units)",
   "awards": "ok (7 awards)",
-  "rescored_at": "2026-12-09 21:20:58.723154",
-  "lineups": "ok (1005 units)"
+  "rescored_at": "2026-12-09 21:48:33.185186"
 }

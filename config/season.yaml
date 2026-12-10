@@ -37,6 +37,10 @@ lineups:
   clutch_margin: 5      # ... with the score within 5 points when the unit checks in
   paper_min_minutes: 20 # "best five on paper" must have played this much together
 
+shot_quality:
+  making_k_fga: 780   # shot making x FGA / (FGA + k); k from split-half reliability (reports/shot_quality.md)
+  min_fga: 100        # zone FGA needed to appear in shot-quality charts
+
 role_players:
   max_usg_pct: 0.20
   exclude_top_n: 30

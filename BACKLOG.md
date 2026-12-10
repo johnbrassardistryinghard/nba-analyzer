@@ -42,8 +42,11 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Out of sample (`nba lineups` → reports/lineups.md): RAPM-expected beats raw net, r 0.35 vs 0.29 (5-man), 0.36 vs 0.24 (pairs).
   Goal: 2-, 3- and 5-man net ratings from stints; closing lineups (last 5 minutes, within 5 points); shown on
   team pages.
-- [ ] **S7 · Shot quality (xFG)** (Phase 10)
+- [x] **S7 · Shot quality (xFG)** (Phase 10) — 2026-12-09
   Goal: separate shot selection from shot making, using zone frequency × league zone FG%.
+  Result: player band + zone diet, team identity rows (offense and allowed), 3 Quadrants charts, Players/Explore
+  sorting. Split-half r: selection 0.85, making 0.13 (→ k = 780 FGA), eFG 0.21; first-half xeFG predicts
+  second-half eFG better than eFG itself (r 0.32 vs 0.20; + shrunk making 0.35). reports/shot_quality.md.
 - [ ] **S8 · Weekly risers and fallers** (Phase 10)
   Goal: a daily "This Week" page plus a Monday post archive in `posts/`.
 - [ ] **S9 · Trade machine** (Phase 10)

@@ -27,10 +27,14 @@ IDENTITY = [
     ("drtg", "Defensive rating", -1, "1"),
     ("net_rtg", "Net rating", 1, "signed"),
     ("efg_pct", "Effective FG%", 1, "pct"),
+    ("xefg", "Shot quality (exp. eFG)", 1, "pct"),
+    ("shot_making", "Shot making", 1, "pp"),
     ("tov_pct", "Turnover rate", -1, "pct"),
     ("orb_pct", "Offensive rebound %", 1, "pct"),
     ("ftr", "Free-throw rate", 1, "3"),
     ("opp_efg_pct", "Opponent eFG%", -1, "pct"),
+    ("opp_xefg", "Shot quality allowed", -1, "pct"),
+    ("opp_shot_making", "Opponent shot making", -1, "pp"),
     ("opp_tov_pct", "Forced turnover rate", 1, "pct"),
     ("drb_pct", "Defensive rebound %", 1, "pct"),
     ("pace", "Pace (style)", 0, "1"),
@@ -77,7 +81,7 @@ def identity_chart(t: pl.DataFrame, team: str) -> go.Figure | None:
                      tickvals=[0, 25, 50, 75, 100])
     fig.update_yaxes(autorange="reversed", automargin=True)
     fig.update_layout(bargap=0.35, margin=dict(l=150, r=96))
-    return theme.apply(fig, 470)
+    return theme.apply(fig, max(470, 110 + 30 * len(labels)))
 
 
 def focus_quadrant(q: pl.DataFrame, team: str, x: str, y: str, *, hover_cols: list[str] | None = None,
@@ -334,7 +338,8 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
     if idf is not None:
         secs.append(section("Team identity vs the league", chart(idf),
                             "Each bar is a league percentile; the label is the value and its rank (1st = best). "
-                            "Four factors on both ends, plus pace and schedule as style rows."))
+                            "Four factors and shot quality (how good the looks are, how well they go in; "
+                            "eFG% points) on both ends, plus pace and schedule as style rows."))
     aw = award_list(D["awards"], team, p)
     if aw:
         more = f'<p class="cap"><a href="{ROOT}awards.html">All award races →</a></p>'
