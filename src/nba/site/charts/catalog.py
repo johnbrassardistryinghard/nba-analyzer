@@ -70,13 +70,19 @@ def team_charts(teams: pl.DataFrame, team_history: pl.DataFrame | None = None) -
 
 
 # ---------------------------------------------------------------- players
-def player_charts(p: pl.DataFrame) -> list[Chart]:
+def player_frame(p: pl.DataFrame) -> pl.DataFrame:
+    """Qualified players plus the derived columns the player quadrants plot (TS% vs league, 3PA rate)."""
     q = p.filter(pl.col("qualified"))
     if _need(q, "ts_pct", "total_min"):
         lg = (q["ts_pct"] * q["total_min"]).sum() / q["total_min"].sum()
         q = q.with_columns((pl.col("ts_pct") - lg).alias("ts_vs_lg"))
     if _need(q, "fg3a_pg", "fga_pg"):
         q = q.with_columns((pl.col("fg3a_pg") / pl.col("fga_pg")).alias("fg3a_rate"))
+    return q
+
+
+def player_charts(p: pl.DataFrame) -> list[Chart]:
+    q = player_frame(p)
     hover = ["team", "tier", "archetype", "best_player", "mpg"]
     specs: list[tuple[str, str, str, str, dict, str, Callable | None]] = [
         ("two_way", "Two-way", "offense_score", "defense_score",

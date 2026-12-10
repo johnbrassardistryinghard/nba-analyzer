@@ -20,7 +20,7 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Goal: predict the actual vote (team record, seed, scoring, games, impact) next to our "who deserves it" ranking.
   Done when: leave-one-season-out winner hits and top-5 overlap are reported; the Awards page has both tabs;
   `reports/mvp_diagnostics.md` explains each past miss.
-- [ ] **S3 · Team tab ("My Team")**
+- [x] **S3 · Team tab ("My Team")** (2026-12-09): `teams/<ABBR>.html` x30 (src/nba/site/team_pages.py) + `team.html` picker; choice kept in localStorage and the nav link follows it; team cells link everywhere.
   Goal: pick a team and get hero, identity bars, roster leaderboards, team-highlighted quadrants, trends and
   odds, with the choice remembered.
   Done when: 30 team pages plus a picker; the nav "My Team" link remembers the choice.

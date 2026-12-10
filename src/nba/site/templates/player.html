@@ -3,7 +3,7 @@
 <div class="hero" style="--tc:{{ tc }};margin-bottom:18px">
   {% if logo %}<img class="watermark" src="{{ logo }}" alt="" onerror="this.remove()">{% endif %}
   <div class="info">
-    <div class="eyebrow">{% if logo %}<img src="{{ logo }}" alt="" onerror="this.remove()">{% endif %}{{ r.team }} · {{ r.position or r.pos_group or '' }} · age {{ fmt(r.age, 'int') }}</div>
+    <div class="eyebrow">{% if logo %}<img src="{{ logo }}" alt="" onerror="this.remove()">{% endif %}{% if r.team %}<a href="../teams/{{ r.team }}.html" style="color:inherit">{{ r.team }}</a>{% endif %} · {{ r.position or r.pos_group or '' }} · age {{ fmt(r.age, 'int') }}</div>
     <h1 class="name" style="margin:10px 0 12px">{{ r.name }}{% if r.rank %}<small>#{{ r.rank }} overall · #{{ r.pos_rank }} at {{ r.pos_group }}</small>{% endif %}</h1>
     <div class="stats">
       <div class="big"><small>Best Player</small>{{ fmt(r.best_player) }}</div>

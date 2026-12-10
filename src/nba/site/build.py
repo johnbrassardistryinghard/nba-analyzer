@@ -26,10 +26,10 @@ from nba.site import brand, theme
 from nba.site.charts.catalog import player_charts, team_charts
 
 HERE = Path(__file__).parent
-NAV = [("index.html", "Dashboard"), ("players.html", "Players"), ("value.html", "Most Valuable"),
+NAV = [("index.html", "Dashboard"), ("team.html", "My Team"), ("players.html", "Players"), ("value.html", "Most Valuable"),
        ("roles.html", "Role Players"), ("awards.html", "Awards"), ("teams.html", "Teams"),
        ("outlook.html", "Outlook"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
-       ("h2h.html", "Head-to-Head"), ("methodology.html", "Methodology")]
+       ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
 TIER_CLASS = {"MVP Tier": "t1", "All-NBA": "t2", "All-Star": "t3", "Starter": "t4", "Quality Starter": "t5",
               "Rotation": "t6", "Bench/Developing": "t7"}
 EXPLORE_FIELDS = {
@@ -67,17 +67,20 @@ def avatar(pid, team: str | None, name: str | None = None, cls: str = "sm", size
             f'{html.escape(initials(name))}</span>{img}</span>')
 
 
-def team_cell(team: str | None) -> str:
+def team_cell(team: str | None, root: str | None = None) -> str:
+    """Logo + abbreviation; with `root` (relative path to the site root) it links to the team page."""
     if not team:
         return ""
     url = brand.logo_url(team)
     img = f'<img src="{url}" alt="" loading="lazy" onerror="this.remove()">' if url else \
         f'<i class="tdot" style="--tc:{brand.team_color(team)}"></i>'
+    if root is not None and team in brand.TEAM_ID:
+        return f'<a class="tm" href="{root}teams/{team}.html">{img}{html.escape(team)}</a>'
     return f'<span class="tm">{img}{html.escape(team)}</span>'
 
 
 def leaderboard(df: pl.DataFrame, value: str, *, kind: str = "player", n: int = 10, vfmt: str = "1",
-                vmax: float | None = 100.0, sub=None) -> str:
+                vmax: float | None = 100.0, sub=None, root: str = "") -> str:
     """Top-n list: rank, avatar/logo, name + team line, score bar, value."""
     rows = df.filter(pl.col(value).is_not_null()).sort(value, descending=True).head(n)
     if rows.height == 0:
@@ -92,11 +95,11 @@ def leaderboard(df: pl.DataFrame, value: str, *, kind: str = "player", n: int = 
             lg = brand.logo_url(r["team"])
             pic = (f'<span class="lgw"><img src="{lg}" alt="" loading="lazy" onerror="this.remove()"></span>' if lg
                    else '<span class="lgw"></span>')
-            who = f'<span class="nm">{html.escape(r.get("name") or r["team"])}</span>'
+            who = f'<a href="{root}teams/{r["team"]}.html">{html.escape(r.get("name") or r["team"])}</a>'
             line = sub(r) if sub else ""
         else:
             pic = avatar(r.get("player_id"), r.get("team"), r.get("name"), cls="")
-            who = (f'<a href="players/{r["player_key"]}.html">{html.escape(r["name"])}</a>' if r.get("player_key")
+            who = (f'<a href="{root}players/{r["player_key"]}.html">{html.escape(r["name"])}</a>' if r.get("player_key")
                    else f'<span class="nm">{html.escape(r["name"])}</span>')
             line = (f'<i class="tdot" style="--tc:{brand.team_color(r.get("team"))}"></i>{html.escape(r.get("team") or "")}'
                     + (f" · {sub(r)}" if sub else ""))
@@ -124,7 +127,7 @@ def fmt(v, kind: str = "1") -> str:
 
 
 def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[str] = frozenset(),
-          link: bool = False, row_attr: str | None = None) -> str:
+          link: bool = False, row_attr: str | None = None, root: str = "") -> str:
     """cols: (column, header, format). Server-rendered sortable table."""
     th = "".join(f"<th>{h}</th>" for _, h, _ in cols)
     body = []
@@ -135,12 +138,12 @@ def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[
             text = fmt(v, f)
             cls = ""
             if c == "name":
-                nm = (f'<a href="players/{r["player_key"]}.html">{html.escape(str(v))}</a>'
+                nm = (f'<a href="{root}players/{r["player_key"]}.html">{html.escape(str(v))}</a>'
                       if link and r.get("player_key") else html.escape(str(v)))
                 text = f'<span class="pl">{avatar(r.get("player_id"), r.get("team"), v)}{nm}</span>'
                 cls = ' class="l"'
             elif c == "team" and v:
-                text, cls = team_cell(v), ' class="l"'
+                text, cls = team_cell(v, root), ' class="l"'
             elif c == "tier" and v:
                 text = f'<span class="tier {TIER_CLASS.get(v, "")}">{html.escape(v)}</span>'
             elif c in heat_cols and isinstance(v, int | float):
@@ -374,7 +377,8 @@ def page_teams(D) -> list[dict]:
         ("win_pct", "Win%", "pct"), ("mov", "MOV", "signed"), ("srs", "SRS", "signed"), ("ortg", "ORtg", "1"),
         ("drtg", "DRtg", "1"), ("net_rtg", "NRtg", "signed"), ("pace", "Pace", "1"), ("power_score", "Power", "1"),
         ("offense_score", "Off", "1"), ("defense_score", "Def", "1")],
-        heat_cols={"power_score", "offense_score", "defense_score"}), wide=True)]
+        heat_cols={"power_score", "offense_score", "defense_score"}, root=""),
+        "Click a team for its own page: roster, identity, trends and odds.", wide=True)]
     th = D["hist_t"].filter(pl.col("power_rank").is_not_null())
     for c in team_charts(D["teams"], th):
         if c.key in ("efficiency", "efficiency_season"):
@@ -408,7 +412,7 @@ def page_outlook(D) -> list[dict]:
         ("team", "Team", ""), ("conference", "Conf", ""), ("sim_rating", "Rating", "signed"), ("proj_w", "Proj W", "1"),
         ("proj_l", "Proj L", "1"), ("w_p10", "W 10%", "int"), ("w_p90", "W 90%", "int"), ("playoff_pct", "Playoffs %", "1"),
         ("playin_pct", "Play-in %", "1"), ("finals_pct", "Finals %", "1"), ("title_pct", "Title %", "1")],
-        heat_cols={"playoff_pct"}), "Rating = season net rating regressed toward average by games played, plus "
+        heat_cols={"playoff_pct"}, root=""), "Rating = season net rating regressed toward average by games played, plus "
         "15% recent form. Each simulation also draws every team's true strength from its uncertainty.", wide=True)]
     fig = go.Figure()
     s2 = s.sort("proj_w")
@@ -629,4 +633,6 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
             root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
             kicker=kickers.get(fname, "")), encoding="utf-8")
     player_pages(D, env, out, footer, updated)
+    from nba.site.team_pages import build_team_pages
+    build_team_pages(D, env, out, footer, updated, banner)
     return out

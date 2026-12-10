@@ -80,6 +80,33 @@
     panes.forEach((p, i) => { p.hidden = String(i) !== b.dataset.tab; });
   })));
 
+  // ---- My Team: remember the picked team on this device; the nav "My Team" link goes straight to it
+  const MY = "nbaMyTeam";
+  const getMy = () => { try { const t = localStorage.getItem(MY); return /^[A-Z]{3}$/.test(t || "") ? t : null; } catch (e) { return null; } };
+  const setMy = t => { try { t ? localStorage.setItem(MY, t) : localStorage.removeItem(MY); } catch (e) { /* storage blocked */ } };
+  function syncMyTeam() {
+    const t = getMy();
+    document.querySelectorAll("nav a").forEach(a => {
+      const h = a.getAttribute("href") || "";
+      if (!a.dataset.base && /(^|\/)team\.html$/.test(h)) a.dataset.base = h;
+      if (a.dataset.base) a.setAttribute("href", t ? a.dataset.base.replace(/team\.html$/, `teams/${t}.html`) : a.dataset.base);
+    });
+    document.querySelectorAll(".tpick").forEach(a => a.classList.toggle("mine", a.dataset.team === t));
+    document.querySelectorAll("button.myteam").forEach(b => {
+      const on = b.dataset.team === t;
+      b.classList.toggle("on", on);
+      b.textContent = on ? "★ My team" : "☆ Make this my team";
+    });
+    const note = document.getElementById("mypick");
+    if (note && t) note.innerHTML = `Your team: <a href="teams/${t}.html"><b>${esc(t)}</b> →</a> Pick another to change it.`;
+  }
+  document.querySelectorAll(".tpick").forEach(a => a.addEventListener("click", () => setMy(a.dataset.team)));
+  document.querySelectorAll("button.myteam").forEach(b => b.addEventListener("click", () => {
+    setMy(getMy() === b.dataset.team ? null : b.dataset.team); syncMyTeam();
+  }));
+  document.querySelectorAll("select.teamjump").forEach(s => s.addEventListener("change", () => { location.href = `${s.value}.html`; }));
+  syncMyTeam();
+
   const NBA = window.NBA = {};
   const axis = extra => Object.assign({gridcolor: C.grid, zerolinecolor: C.axis, linecolor: C.axis,
     tickfont: {color: C.muted}, title: {font: {color: C.text2}}}, extra);

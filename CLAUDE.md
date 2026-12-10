@@ -66,5 +66,6 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] Site overhaul (2026-12-09): "broadcast" theme — Oswald/Inter, navy + red accent, headshots/logos hot-linked
       from cdn.nba.com (src/nba/site/brand.py; never stored), leaderboards, hero cards, logo markers on team
       quadrants via HTML overlay in site.js (cdn.nba.com has no CORS, so Plotly layout images can't load them).
+- [x] S3 My Team (2026-12-09): src/nba/site/team_pages.py builds teams/<ABBR>.html + team.html picker.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post
