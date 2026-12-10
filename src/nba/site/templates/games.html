@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="gnote muted" id="gnote"></p>
+<div class="slate" id="slate"></div>
+<section class="wide" id="matchup"><h2>Matchup tool</h2>
+  <div class="controls tctl mctl">
+    <select id="ma" aria-label="Away team"></select><span class="at">@</span><select id="mh" aria-label="Home team"></select>
+    <label><input type="checkbox" id="mn"> Neutral court</label>
+    <label><input type="checkbox" id="mba"> Away on 2nd night</label>
+    <label><input type="checkbox" id="mbh"> Home on 2nd night</label>
+    <button id="mreset" class="wbtn">Everyone plays</button><button id="mshare" class="wbtn">Copy share link</button>
+    <span class="muted" id="mcopied"></span>
+  </div>
+  <div id="mres"></div>
+  <div class="tcols" id="mcols"></div>
+  <p class="cap">Tick a player to sit him: his team loses what he adds over a replacement-level player at his minutes
+    (the trade machine's value), scaled by the share of games he has played, because the team's rating already
+    includes the games he missed. Today's injury report is ticked in for you.</p>
+</section>
+<section class="wide"><h2>Track record</h2><div id="grec"></div></section>
+<p class="cap">Analysis for fun, not betting advice. Win probability = Φ(margin ÷ <span id="gsd">the game SD</span>): the model's margin from
+  team ratings (net rating regressed to the mean, plus recent form), pace, home court and back-to-backs, minus
+  players ruled out on ESPN's injury report. The market line (when shown) is the sportsbook line ESPN publishes,
+  shown only for comparison. Player props come from each player's recent minutes and per-minute production, with
+  a negative-binomial spread fitted to this season's games. See Methodology and reports/games.md.</p>
+{% endblock %}
+{% block scripts %}<script src="games_core.js"></script><script src="data/games.js"></script><script>NBA.gamesPage();</script>{% endblock %}

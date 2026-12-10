@@ -59,6 +59,15 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   link from team pages); sim_core.js ports sim.py (JS vs Python: proj W within 0.16, 5,000 sims ≈ 0.1–0.4 s).
   Calibration (`nba trade fit`): net ≈ 1.36 × Σ(impact − repl)·min share, r 0.93, repl −0.98. Out of sample
   (impacts frozen at midpoint, second-half minutes shift → margin change): r 0.49, RMSE 5.65 vs 6.20 for no change.
+- [x] **S10 · Game-by-game simulator + odds/props** (owner idea 2026-12-09) — 2026-12-10
+  Goal: per-game win probability, spread and total from team ratings (+ injuries/rest, home court); player stat
+  lines (points/rebounds/assists distributions) for props; compare to closing lines if a free source exists; track
+  calibration (Brier/log loss) against results. Model numbers only: no sportsbook links or bet placement.
+  Result: games.html (nav "Games"): slate cards (win %, spread, total, projected score, DraftKings line via ESPN,
+  who's out with each player's cost), PTS/REB/AST/3PM/PRA props with a line checker, matchup tool, live track
+  record. Frozen daily in snapshots/<date>/{games,injuries,props}.parquet. Out of sample (reports/games.md, 154
+  games): Brier 0.228 vs 0.233 "better record" vs 0.251 "home team"; margin RMSE 12.7 vs 13.4; totals barely beat
+  the league average (15.2 vs 15.4). Props ≈ season average (MAE ratio 0.999): minutes and news are the edge.
 
 ## Later
 
@@ -67,10 +76,6 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
 
 - [ ] Moneyball v2: value over the full contract (future years, aging curve)
 - [ ] Multi-season RAPM prior (previous seasons' stints) to steady early-season RAPM
-- [ ] Game-by-game simulator + odds/props page (owner idea 2026-12-09): per-game win probability, spread and total
-  from team ratings (+ injuries/rest, home court); player stat lines (points/rebounds/assists distributions) for
-  props; compare to closing lines if a free source exists; track calibration (Brier/log loss) against results.
-  Model numbers only: no sportsbook links or bet placement.
 
 ## Inbox (owner ideas: add freely, Claude triages into Now/Later)
 

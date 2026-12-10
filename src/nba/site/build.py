@@ -27,7 +27,7 @@ from nba.site.charts.catalog import player_charts, team_charts
 from nba.site.charts.quadrant import quadrant
 
 HERE = Path(__file__).parent
-NAV = [("index.html", "Dashboard"), ("thisweek.html", "This Week"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
+NAV = [("index.html", "Dashboard"), ("thisweek.html", "This Week"), ("games.html", "Games"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
        ("roles.html", "Roles"), ("awards.html", "Awards"), ("teams.html", "Teams"),
        ("outlook.html", "Outlook"), ("trade.html", "Trade"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
        ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
@@ -586,6 +586,21 @@ def page_methodology(D) -> list[dict]:
             "out of sample on real changes in who played (injuries, rotations): between the two halves of the season "
             "so far it predicts the change in each team's margin with r ≈ 0.49 (reports/trade.md). Salaries: a "
             "simplified 125% + $250k matching check, shown as a warning only.</p>"), wide=False))
+    gc = load_season().games
+    if gc is not None:
+        secs.append(section("Games: odds and props", (
+            "<p>Each game's margin comes from the two teams' ratings (the season simulation's: net rating regressed "
+            "to the mean plus a little recent form), scaled by the expected pace, plus home court, minus "
+            f"{gc.b2b_points:g} points for a team on the second night of a back-to-back. Win probability = Φ(margin ÷ "
+            f"{gc.margin_sd:g}). The total uses each offense against the other defense, both regressed toward the "
+            "league average. Players ruled out on ESPN's injury report (Out, Doubtful) cost their team their "
+            "trade-machine value times the share of games they have played. The prediction is frozen each morning "
+            "with the sportsbook line ESPN shows, so the live record compares both against final scores. Player "
+            "props = recent minutes (recency-weighted) × season per-minute production × the game's pace, with a "
+            "negative-binomial spread fitted to this season's games. Tested walk-forward (reports/games.md): the "
+            "game model beats 'better record wins' and 'home team' on Brier score; the props are about as accurate as "
+            "a season average, because minutes and news, not box scores, are where the real edge is.</p>"),
+            wide=False))
     wk = load_season().weekly
     if wk is not None:
         secs.append(section("This Week", (
@@ -852,6 +867,10 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     trade = trade_payload(D)
     (out / "data" / "trade.js").write_text(
         f"window.TRADE={json.dumps(trade, separators=(',', ':')) if trade else 'null'};", encoding="utf-8")
+    from nba.site.games_page import games_payload
+    gp = games_payload(D)
+    (out / "data" / "games.js").write_text(
+        f"window.GAMES_DATA={json.dumps(gp, separators=(',', ':'), default=str) if gp else 'null'};", encoding="utf-8")
 
     runs = D["runs"]
     added = ""
@@ -876,7 +895,8 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
                "players.html": "Every player, ranked", "explore.html": "Build your own chart",
                "h2h.html": "Pick any two players", "weights.html": "Build your own ranking",
-               "trade.html": "Make a deal, re-simulate the season"}
+               "trade.html": "Make a deal, re-simulate the season",
+               "games.html": "Odds, spreads and player props"}
     banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
         if partial or coverage == "partial" else ""
 
@@ -892,7 +912,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
             updated=updated, kicker=kickers.get(fname, "")), encoding="utf-8")
     for fname, title in (("players.html", "Player Rankings"), ("explore.html", "Explore"),
                          ("h2h.html", "Head-to-Head"), ("weights.html", "Weights Studio"),
-                         ("trade.html", "Trade Machine")):
+                         ("trade.html", "Trade Machine"), ("games.html", "Games")):
         (out / fname).write_text(env.get_template(fname).render(
             root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
             kicker=kickers.get(fname, "")), encoding="utf-8")

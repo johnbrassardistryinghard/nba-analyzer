@@ -18,6 +18,7 @@ from nba.ingest.base import Source
 from nba.ingest.bbref import BbrefSource
 from nba.ingest.csv_metrics import CsvMetricsSource
 from nba.ingest.darko import DarkoSource
+from nba.ingest.espn import EspnSource
 from nba.ingest.freshness import check_freshness
 from nba.ingest.http import Fetcher
 from nba.ingest.nba_live import NbaLiveSource
@@ -41,6 +42,7 @@ def make_sources(*, offline: bool = False) -> list[Source]:
         PbpStatsSource(Fetcher("pbpstats", offline=offline)),
         CsvMetricsSource(),
         DarkoSource(Fetcher("darko", offline=offline)),  # after csv_metrics: auto pull replaces a stale CSV
+        EspnSource(Fetcher("espn", offline=offline)),    # injuries + today's line for the Games page
     ]
 
 
@@ -213,6 +215,55 @@ def write_lineups(date: dt.date, players: pl.DataFrame, schedule: pl.DataFrame, 
         return f"FAILED: {exc}"[:200]
 
 
+def write_games(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, tables: dict[str, pl.DataFrame],
+                *, allow_network: bool) -> str:
+    """Today's slate frozen before tip-off → snapshots/<date>/{games,injuries,props}.parquet (Games page).
+    Props use the stats.nba.com game log when allowed (local runs), else season averages (marked approximate)."""
+    import os
+
+    from nba.model.games import slate, team_inputs
+    from nba.model.props import form_from_snapshot, player_form, tonight
+    season = load_season()
+    cfg, trade = season.games, season.trade
+    if cfg is None or trade is None or "schedule" not in tables:
+        return "skipped (no config or schedule)"
+    try:
+        d = paths.snapshots_dir() / date.isoformat()
+        outlook = load_weights().team_outlook
+        games, inj = slate(date, tables["schedule"], teams, players, tables.get("espn_injuries"),
+                           tables.get("espn_lines") if cfg.market else None, outlook, cfg, trade)
+        if games.height == 0:
+            return "ok (no games today)"
+        games.write_parquet(d / "games.parquet", compression="zstd")
+        inj.write_parquet(d / "injuries.parquet", compression="zstd")
+        exact = allow_network and not os.environ.get("GITHUB_ACTIONS")
+        form = None
+        if exact:
+            try:
+                from nba.ingest.nba_stats import NbaStatsSource
+                form, _ = player_form(NbaStatsSource().player_gamelogs(dt.date.today()), date, cfg)
+            except Exception as exc:
+                log.warning("game log unavailable, props from season averages: %s", exc)
+                exact = False
+        if form is None:
+            form = form_from_snapshot(players)
+        T, lg = team_inputs(teams, outlook, cfg)
+        out_ids = set(players.filter(pl.col("player_key").is_in(
+            inj.filter(pl.col("is_out") & pl.col("player_key").is_not_null())["player_key"].to_list()))
+            ["player_id"].drop_nulls().to_list())
+        names = {r["player_id"]: r for r in players.select("player_id", "player_key", "name").iter_rows(named=True)
+                 if r["player_id"] is not None}
+        g = [{"home": r["home"], "away": r["away"], "pace": r["pace"], "game_id": r["game_id"]}
+             for r in games.iter_rows(named=True)]
+        props = tonight(form, g, T, lg, cfg, out_ids, names)
+        if props.height:
+            props.with_columns(pl.lit(exact).alias("exact")).write_parquet(d / "props.parquet", compression="zstd")
+        return f"ok ({games.height} games, {props.height} props{'' if exact else ' ≈'})"
+    except Exception as exc:  # additive: never block a snapshot
+        log.error("games failed: %s", exc)
+        return f"FAILED: {exc}"[:200]
+
+
 def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_only: bool = False,
                offline: bool = False, skip_freshness: bool = False) -> RunSummary:
     t0 = time.time()
@@ -244,7 +295,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     players, teams = model(players_j, teams_j)
 
     failed = [k for k, v in ing.status.items()
-              if k not in ("rapm", "darko") and (v.startswith("FAILED") or v.startswith("skipped"))]
+              if k not in ("rapm", "darko", "espn") and (v.startswith("FAILED") or v.startswith("skipped"))]
     coverage = "backfill" if backfill else ("partial" if cloud_safe_only or failed else "full")
     bb_rows = ing.tables["bbref_advanced"].height if "bbref_advanced" in ing.tables else 0
     bb_unmatched = unmatched.filter(pl.col("source") == "bbref").height if unmatched.height else 0
@@ -265,6 +316,8 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     meta["awards"] = write_awards(run_date, players, teams)
     snapshot.write_snapshot(run_date, players, teams, meta)
     if not backfill:
+        meta["games"] = write_games(run_date, players, teams, ing.tables, allow_network=not cloud_safe_only)
+        snapshot.write_snapshot(run_date, players, teams, meta)
         from nba.site.posts import monday_post
         # Monday: write this week's post once (kept as published afterwards)
         if (post := monday_post(run_date, allow_network=not cloud_safe_only)) is not None:

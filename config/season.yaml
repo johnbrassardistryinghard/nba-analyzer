@@ -54,6 +54,20 @@ trade:
   salary_match_cushion: 250000
   browser_sims: 5000         # seasons simulated in the browser per trade (before and after use the same draws)
 
+games:                       # Games page: per-game odds + player props (src/nba/model/games.py, props.py)
+  margin_sd: 12.5            # standard game SD (as the season sim); reports/games.md shows the test log loss is flat 12-13
+  b2b_points: 1.5            # this season's estimate +1.9 ± 1.7 (`nba games fit` 2026-12-10); kept at 1.5
+  def_regress_games: 20      # ortg / drtg / pace shrunk toward league average: g / (g + 20)
+  out_statuses: [Out, Doubtful]   # ESPN injury statuses treated as not playing (Questionable / Day-To-Day shown only)
+  minutes_halflife: 5        # games; `nba games fit` grid (train half): 5 best
+  rate_halflife: 1000        # games (1000 = no recency on per-minute rates: the grid preferred it)
+  rate_k_min: 0              # minutes of league-average rate mixed in (150 was clearly worse: MAE +3%)
+  opp_defense: false         # opponent defense factor on PTS / 3PM (no gain on the train half)
+  min_games: 3
+  dispersion: {pts: 3.56, reb: 1.53, ast: 1.42, fg3m: 1.36, pra: 3.58}   # variance / mean, `nba games fit` 2026-12-10
+  interval: 0.8
+  market: true               # show the DraftKings line from ESPN's public scoreboard as a reference (no links)
+
 role_players:
   max_usg_pct: 0.20
   exclude_top_n: 30

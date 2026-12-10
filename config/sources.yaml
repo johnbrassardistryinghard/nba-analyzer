@@ -47,6 +47,15 @@ sources:
     ttl_hours: 20
     max_retries: 2
     required: false
+  espn:                        # site.api.espn.com public JSON: injury statuses + today's line (Games page)
+    enabled: true
+    cloud_safe: true
+    requests_per_minute: 6
+    burst: 1
+    timeout_s: 30
+    ttl_hours: 3
+    max_retries: 2
+    required: false
   csv_metrics:
     enabled: true
     cloud_safe: true

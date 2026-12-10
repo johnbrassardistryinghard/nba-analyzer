@@ -369,6 +369,85 @@ def trade_fit() -> None:
     console.print(f"→ {out}\nSet season.yaml trade.replacement_impact = {repl:.2f}, net_per_impact = {slope:.2f}")
 
 
+games_app = typer.Typer(help="Games page: game odds and player props.")
+app.add_typer(games_app, name="games")
+
+
+def _team_snaps() -> dict[dt.date, pl.DataFrame]:
+    from nba.clean.snapshot import snapshot_dates
+    return {d: pl.read_parquet(paths.snapshots_dir() / d.isoformat() / "teams.parquet") for d in snapshot_dates()}
+
+
+@games_app.command("fit")
+def games_fit(grid: bool = typer.Option(True, help="Also run the props settings grid (~1 min).")) -> None:
+    """Walk-forward check of game odds and player props (+ dispersion fit); writes reports/games.md.
+    Needs the stats.nba.com player game log: run locally, never on GitHub Actions."""
+    from nba.config import load_season, load_weights
+    from nba.ingest.http import Fetcher
+    from nba.ingest.nba_live import NbaLiveSource
+    from nba.ingest.nba_stats import NbaStatsSource
+    from nba.model.games import backtest_games, evaluate_games, games_report
+    from nba.model.props import backtest_props, evaluate_props, grid_search
+    season, outlook = load_season(), load_weights().team_outlook
+    cfg = season.games
+    if cfg is None:
+        console.print("[red]no games config[/red]")
+        raise typer.Exit(1)
+    sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today())["schedule"]
+    snaps = _team_snaps()
+    bt = backtest_games(snaps, sched, outlook, cfg)
+    days = sorted(bt["game_date"].unique().to_list())
+    split = days[len(days) // 2]
+    g = evaluate_games(bt, split, cfg)
+    pr, gr = None, None
+    try:
+        logs = NbaStatsSource().player_gamelogs(dt.date.today())
+        start = season.first_game_date + dt.timedelta(days=10)
+        pbt = backtest_props(logs, snaps, outlook, cfg, start)
+        pdays = sorted(pbt["game_date"].unique().to_list())
+        psplit = pdays[len(pdays) // 2]
+        pr = evaluate_props(pbt, psplit, cfg)
+        gr = grid_search(logs, snaps, outlook, cfg, start, psplit) if grid else None
+    except Exception as exc:  # game log is stats.nba.com: unavailable on cloud IPs
+        console.print(f"[yellow]props skipped: {exc}[/yellow]")
+    md = games_report(g, pr, gr)
+    out = paths.root() / "reports" / "games.md"
+    out.write_text(md, encoding="utf-8")
+    import json
+    keys = ("n_test", "brier", "brier_rec", "brier_home", "accuracy", "margin_rmse", "margin_rmse_zero",
+            "total_mae", "total_mae_lg")
+    summary = {"games": {k: g[k] for k in keys} | {"split": str(g["split"]), "last": str(g["last"])},
+               "props": None if pr is None else {
+                   "n_test": pr["n_test"], "split": str(pr["split"]),
+                   "stats": {s: {k: v[k] for k in ("mae", "mae_avg", "coverage")} for s, v in pr["stats"].items()}}}
+    (paths.root() / "reports" / "games.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    console.print(md)
+    if pr:
+        d = ", ".join(f"{k}: {v:.2f}" for k, v in pr["dispersion"].items())
+        console.print(f"→ {out}\nSet season.yaml games.dispersion = {{{d}}}")
+
+
+@games_app.command("today")
+def games_today(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
+    """Print the stored slate (snapshots/<date>/games.parquet)."""
+    from nba.clean.snapshot import snapshot_dates
+    d = _date(date) if date else snapshot_dates()[-1]
+    f = paths.snapshots_dir() / d.isoformat() / "games.parquet"
+    if not f.exists():
+        console.print(f"[yellow]no games.parquet for {d}[/yellow]")
+        raise typer.Exit(1)
+    g = pl.read_parquet(f)
+    t = Table(title=f"Games {d}")
+    for c in ["away @ home", "home win", "spread", "total", "market", "out (rating)"]:
+        t.add_column(c)
+    for r in g.iter_rows(named=True):
+        mk = (f"{r['mkt_spread']:+.1f} / {r['mkt_total']:.1f}" if r.get("mkt_spread") is not None
+              and r.get("mkt_total") is not None else "—")
+        t.add_row(f"{r['away']} @ {r['home']}", f"{100 * r['p_home']:.0f}%", f"{r['spread']:+.1f}",
+                  f"{r['total']:.1f}", mk, f"{r['adj_home']:+.1f} / {r['adj_away']:+.1f}")
+    console.print(t)
+
+
 @app.command()
 def money(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
     """Moneyball: market price of a win, bargains and overpays; writes reports/moneyball.md."""

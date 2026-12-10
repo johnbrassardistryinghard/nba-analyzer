@@ -92,5 +92,11 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       in − out; salary rule) + docs/trade.html, data/trade.js (remaining schedule from cdn.nba.com at build time).
       src/nba/site/static/sim_core.js must mirror model/sim.py::simulate (tests/test_trade.py: node parity test).
       Config season.yaml `trade` (repl −0.98, slope 1.36 from `nba trade fit` → reports/trade.md; OOS r 0.49).
+- [x] S10 Games (2026-12-10): ingest/espn.py (cloud-safe: injury statuses only, never news text; today's line),
+      model/games.py (game line, absences = trade value × gp share, b2b, backtest, track record), model/props.py
+      (recency minutes × per-minute rates, negative binomial), site/games_page.py + games.html. The daily update
+      freezes snapshots/<date>/{games,injuries,props}.parquet before tip-off (never rewritten by `nba build`).
+      static/games_core.js must mirror games.py/props.py (tests/test_games.py node parity). Config season.yaml
+      `games` (`nba games fit` → reports/games.md + games.json; margin SD kept at 12.5, not fitted: too noisy).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

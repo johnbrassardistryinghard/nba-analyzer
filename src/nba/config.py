@@ -151,6 +151,22 @@ class Trade(BaseModel):
     browser_sims: int = Field(gt=0)
 
 
+class Games(BaseModel):
+    """Game-by-game odds and player props (model/games.py, model/props.py; fitted by `nba games fit`)."""
+    margin_sd: float = Field(gt=0)            # SD of the final margin around the model margin (points)
+    b2b_points: float                         # points lost on the second night of a back-to-back
+    def_regress_games: float = Field(gt=0)    # ortg/drtg/pace shrunk toward league: g / (g + this)
+    out_statuses: list[str]                   # ESPN statuses treated as not playing
+    minutes_halflife: float = Field(gt=0)     # games; recency weight of minutes
+    rate_halflife: float = Field(gt=0)        # games; recency weight of per-minute rates
+    rate_k_min: float = Field(ge=0)           # minutes of league-average rate added to each player's rate
+    opp_defense: bool = False                 # scale PTS / 3PM by the opponent's (regressed) defensive rating
+    min_games: int = Field(ge=1)              # games played before a player gets props
+    dispersion: dict[str, float]              # variance / mean per stat (negative binomial), pts reb ast fg3m pra
+    interval: float = Field(gt=0, lt=1)       # central range shown (0.8 = 10th to 90th percentile)
+    market: bool = True                       # show the sportsbook line (ESPN feed) as a reference
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -165,6 +181,7 @@ class Season(BaseModel):
     shot_quality: ShotQuality | None = None
     weekly: Weekly | None = None
     trade: Trade | None = None
+    games: Games | None = None
 
     @field_validator("tiers")
     @classmethod
