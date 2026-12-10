@@ -73,6 +73,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] S5 Moneyball (2026-12-09): BBRef /contracts/players.html (cloud-safe, 1 req/day; failure is non-fatal)
       → salary via bbref_id; team payroll = full contracts list. WAR = ensemble VORP × 2.7 (owner choice);
       config season.yaml `moneyball`. Σ worth = Σ salary by construction. docs/money.html (nav "Money").
+- [x] S6 Lineups (2026-12-09): stints + CDN schedule → 2/3/5-man units per team; lineups.parquet per snapshot
+      (local only: cloud fallback has no stints, site uses the latest file). exp_net = Σ RAPM of the five on
+      court; closing = last 5 min of Q4/OT within 5. Config season.yaml `lineups`. Team pages rank by exp_net.
 - [x] Repo security (2026-12-09): rulesets block force-push/deletion of main (gh-pages: deletion only, it is
       force-pushed by design); Dependabot alerts + updates, CodeQL default setup, private vuln reporting,
       SHA-pinned actions, Actions allow-list. Never add "require PR" / required status checks: the daily job

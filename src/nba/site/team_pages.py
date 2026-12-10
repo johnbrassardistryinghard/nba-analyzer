@@ -14,7 +14,7 @@ import plotly.graph_objects as go
 import polars as pl
 
 from nba.site import brand, theme
-from nba.site.build import NAV, chart, fmt, leaderboard, section, table
+from nba.site.build import NAV, avatar, chart, fmt, leaderboard, section, table
 from nba.site.charts.catalog import player_frame
 from nba.site.charts.quadrant import _positions, quadrant
 
@@ -202,6 +202,93 @@ def award_list(a: pl.DataFrame, team: str, players: pl.DataFrame) -> str:
     return '<ul class="lb aw">' + "".join(items) + "</ul>"
 
 
+SUFFIXES = {"jr.", "jr", "sr.", "sr", "ii", "iii", "iv"}
+
+
+def last_name(name: str) -> str:
+    parts = [w for w in str(name).split() if w.lower() not in SUFFIXES]
+    return parts[-1] if parts else str(name)
+
+
+def lineup_sections(lu: pl.DataFrame, players: pl.DataFrame, team: str) -> list[dict]:
+    """Closing lineups (used + on paper), most-used five-man units, best pairs and trios."""
+    if not lu.height or "team" not in lu.columns:
+        return []
+    t = lu.filter(pl.col("team") == team)
+    if not t.height:
+        return []
+    who = {r["player_id"]: r for r in players.select("player_id", "player_key", "name").iter_rows(named=True)}
+
+    def names(unit, sep=" · ") -> str:
+        return sep.join(html.escape(last_name(who[i]["name"])) if i in who else "?" for i in unit)
+
+    def roster(unit) -> str:
+        items = []
+        for i in unit:
+            r = who.get(i, {"name": "?", "player_key": None})
+            nm = html.escape(r["name"])
+            link = f'<a href="{ROOT}players/{r["player_key"]}.html">{nm}</a>' if r.get("player_key") else nm
+            items.append(f'<li><span class="pl">{avatar(i, team, r["name"])}{link}</span></li>')
+        return f'<ul class="five">{"".join(items)}</ul>'
+
+    def signed(v, digits=1) -> str:
+        if v is None:
+            return "—"
+        cls = "pos" if v > 0 else "neg" if v < 0 else ""
+        return f'<span class="{cls}">{v:+.{digits}f}</span>'
+
+    secs: list[dict] = []
+    five = t.filter(pl.col("size") == 5)
+    tc = brand.team_color(team)
+    cards = []
+    used = five.filter(pl.col("closing_used"))
+    if used.height:
+        u = used.row(0, named=True)
+        cards.append(f'<div class="card closer" style="--tc:{tc}"><div class="k">Closing five they use</div>'
+                     f'{roster(u["unit"])}<div class="s">{u["clutch_minutes"]:.0f} closing minutes together · '
+                     f'{signed(u["clutch_net"])} per 100 when it counts · {u["minutes"]:.0f} min overall</div></div>')
+    paper = five.filter(pl.col("closing_paper"))
+    if paper.height:
+        p = paper.row(0, named=True)
+        same = used.height and used.row(0, named=True)["unit"] == p["unit"]
+        cards.append(f'<div class="card closer" style="--tc:{tc}"><div class="k">Best five on paper</div>'
+                     f'{roster(p["unit"])}<div class="s">expected {signed(p["exp_net"])} per 100 from the players\' '
+                     f'RAPM · actual {signed(p["net"])} in {p["minutes"]:.0f} min together'
+                     + (" · <b>same five they close with</b>" if same else "") + "</div></div>")
+    if cards:
+        secs.append(section("Closing lineups", f'<div class="cards two-up">{"".join(cards)}</div>',
+                            "Closing = the last 5 minutes of the 4th quarter and overtime with the score within 5. "
+                            "On paper = the best expected net among fives that have played at least 20 minutes "
+                            "together. Expected net = the sum of the five players' RAPM.", wide=True))
+
+    def unit_table(df: pl.DataFrame, head: str) -> str:
+        rows = "".join(
+            f'<tr><td class="l" title="{names(r["unit"], ", ")}">{names(r["unit"])}</td>'
+            f'<td data-v="{r["minutes"]:.1f}">{r["minutes"]:.0f}</td>'
+            f'<td data-v="{r["exp_net"] or 0:.2f}">{signed(r["exp_net"])}</td>'
+            f'<td data-v="{r["net"] or 0:.2f}">{signed(r["net"])}</td>'
+            f'<td data-v="{r["ortg"] or 0:.2f}">{fmt(r["ortg"])}</td>'
+            f'<td data-v="{r["drtg"] or 0:.2f}">{fmt(r["drtg"])}</td></tr>'
+            for r in df.iter_rows(named=True))
+        return (f'<div class="tablewrap"><table class="data sortable"><thead><tr><th>{head}</th><th>MIN</th>'
+                f'<th>Expected</th><th>Net</th><th>ORtg</th><th>DRtg</th></tr></thead><tbody>{rows}</tbody></table></div>')
+
+    if five.height:
+        secs.append(section("Most-used five-man units", unit_table(five.sort("minutes", descending=True).head(8),
+                                                                   "Lineup"),
+                            "Per 100 possessions. Expected = the five players' RAPM added up; in our out-of-sample "
+                            "check it predicts a lineup's later results better than its own net rating so far "
+                            "(reports/lineups.md).", wide=True))
+    for size, title in ((2, "Best pairs"), (3, "Best trios")):
+        g = t.filter((pl.col("size") == size) & pl.col("rated") & pl.col("exp_net").is_not_null())
+        if g.height:
+            secs.append(section(title, unit_table(g.sort("exp_net", descending=True).head(5),
+                                                  "Pair" if size == 2 else "Trio"),
+                                "Ranked by expected net (the RAPM of the five on court with them), among "
+                                f"{'pairs' if size == 2 else 'trios'} with enough minutes together."))
+    return secs
+
+
 def team_sections(D, team: str) -> tuple[str, list[dict]]:
     t, p = D["teams"], D["players"]
     t_row = t.filter(pl.col("team") == team).row(0, named=True)
@@ -237,11 +324,12 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
         paid = roster.filter(pl.col("salary").is_not_null() & pl.col("surplus").is_not_null()) \
             .sort("surplus", descending=True)
         secs.append(section("Payroll", cards + table(paid, [
-            ("name", "Player", ""), ("salary", "Salary", "usd"), ("value_usd", "Worth", "usd"),
-            ("surplus", "Surplus", "usd_signed"), ("contract_years", "Yrs left", "int")], link=True, root=ROOT)
+            ("name", "Player", ""), ("surplus", "Surplus", "usd_signed"), ("value_usd", "Worth", "usd"),
+            ("salary", "Salary", "usd"), ("contract_years", "Yrs left", "int")], link=True, root=ROOT)
             + f'<p class="cap"><a href="{ROOT}money.html">League bargains and overpays →</a></p>',
             "Worth = what his season is worth at the market price of a win (full-season pace). Payroll includes "
             "players who have not played."))
+    secs += lineup_sections(D.get("lineups", pl.DataFrame()), p, team)
     idf = identity_chart(t, team)
     if idf is not None:
         secs.append(section("Team identity vs the league", chart(idf),

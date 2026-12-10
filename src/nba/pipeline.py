@@ -189,6 +189,27 @@ class RunSummary:
     meta: dict
 
 
+def write_lineups(date: dt.date, players: pl.DataFrame, schedule: pl.DataFrame, through: dt.date) -> str:
+    """2/3/5-man units + closing lineups → data/snapshots/<date>/lineups.parquet (needs local stints)."""
+    from nba.ingest.stints import stints_path
+    from nba.model.lineups import lineup_table
+    cfg = load_season().lineups
+    if cfg is None or not stints_path().exists():
+        return "skipped (no config or no stints)"
+    try:
+        stints = pl.read_parquet(stints_path()).filter(pl.col("game_date") <= through)
+        rapm = {} if "rapm" not in players.columns else dict(
+            players.filter(pl.col("player_id").is_not_null() & pl.col("rapm").is_not_null())
+            .select("player_id", "rapm").iter_rows())
+        t = lineup_table(stints, schedule, rapm, cfg)
+        t.drop("key").write_parquet(paths.snapshots_dir() / date.isoformat() / "lineups.parquet",
+                                    compression="zstd", compression_level=19)
+        return f"ok ({t.height} units)"
+    except Exception as exc:  # additive: never block a snapshot
+        log.error("lineups failed: %s", exc)
+        return f"FAILED: {exc}"[:200]
+
+
 def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_only: bool = False,
                offline: bool = False, skip_freshness: bool = False) -> RunSummary:
     t0 = time.time()
@@ -237,6 +258,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     snapshot.write_snapshot(run_date, players, teams, meta)
     if "schedule" in ing.tables:          # sim first: the MVP voter model uses projected records
         meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"])
+        meta["lineups"] = write_lineups(run_date, players, ing.tables["schedule"], through)
     meta["awards"] = write_awards(run_date, players, teams)
     snapshot.write_snapshot(run_date, players, teams, meta)
     if not backfill:
@@ -269,6 +291,7 @@ def rescore(date: dt.date) -> RunSummary:
         through = dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1))))
         sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=through)["schedule"]
         meta["sim"] = run_sim(date, teams, sched)
+        meta["lineups"] = write_lineups(date, players, sched, through)
     except Exception as exc:
         meta["sim"] = f"skipped: {exc}"[:120]
     meta["awards"] = write_awards(date, players, teams)

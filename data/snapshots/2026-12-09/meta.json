@@ -20,6 +20,8 @@
   "unmatched_pct_bbref": 0.0,
   "network_calls": 13,
   "cache_hits": 3,
-  "sim": "ok (0.5s)",
-  "awards": "ok (7 awards)"
+  "sim": "ok (0.4s)",
+  "awards": "ok (7 awards)",
+  "rescored_at": "2026-12-09 21:20:58.723154",
+  "lineups": "ok (1005 units)"
 }

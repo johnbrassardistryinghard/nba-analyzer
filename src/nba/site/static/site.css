@@ -236,6 +236,13 @@ a.tm{color:var(--text)}a.tm:hover{color:var(--blue-hi)}
 .contract .ck{font:600 12px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .contract small{color:var(--muted)}.contract a{margin-left:auto;font-size:12.5px}
 
+/* ---------- Lineups (team pages) */
+.cards.two-up{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card.closer .s{margin-top:10px;line-height:1.5}
+ul.five{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+ul.five .pl{display:inline-flex;align-items:center;gap:9px}ul.five .av{display:inline-block}
+ul.five li{font-weight:600;font-size:14px}ul.five a{color:var(--text)}ul.five a:hover{color:var(--blue-hi)}
+
 /* ---------- Weights Studio */
 .studio{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;align-items:start}
 .wpanel{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;background:linear-gradient(180deg,var(--panel-2),var(--panel));

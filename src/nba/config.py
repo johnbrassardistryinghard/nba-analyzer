@@ -123,6 +123,14 @@ class Moneyball(BaseModel):
     war_per_vorp: float = Field(gt=0)
 
 
+class Lineups(BaseModel):
+    min_minutes: dict[int, float]
+    keep_per_team: dict[int, int]
+    clutch_seconds: float = Field(gt=0)
+    clutch_margin: float = Field(ge=0)
+    paper_min_minutes: float = Field(ge=0)
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -133,6 +141,7 @@ class Season(BaseModel):
     awards: dict[str, dict]
     role_players: dict[str, float]
     moneyball: Moneyball | None = None
+    lineups: Lineups | None = None
 
     @field_validator("tiers")
     @classmethod

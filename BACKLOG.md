@@ -37,7 +37,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Goal: value in dollars (WAR × market $/WAR) vs 2026-27 salary (BBRef contracts); bargains, overpays and team
   payroll efficiency.
   Done when: the money page, a player contract card and a team payroll panel are live.
-- [ ] **S6 · Lineups + best closing lineup** (Phase 10)
+- [x] **S6 · Lineups + best closing lineup** (2026-12-09): team pages show closing five used + best five on
+  paper, most-used units, best pairs/trios (src/nba/model/lineups.py → snapshots/<date>/lineups.parquet).
+  Out of sample (`nba lineups` → reports/lineups.md): RAPM-expected beats raw net, r 0.35 vs 0.29 (5-man), 0.36 vs 0.24 (pairs).
   Goal: 2-, 3- and 5-man net ratings from stints; closing lineups (last 5 minutes, within 5 points); shown on
   team pages.
 - [ ] **S7 · Shot quality (xFG)** (Phase 10)

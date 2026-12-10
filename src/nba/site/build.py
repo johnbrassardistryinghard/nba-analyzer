@@ -205,7 +205,10 @@ def load(date: dt.date | None = None) -> dict:
                         how="diagonal_relaxed") if hist_dir.exists() else pl.DataFrame()
     runs = pl.read_parquet(paths.data_dir() / "runs.parquet") if (paths.data_dir() / "runs.parquet").exists() \
         else pl.DataFrame()
+    # lineups need local stints: a cloud-fallback snapshot has none, so use the latest one on/before d that does
+    lu_files = [f for f in sorted(paths.snapshots_dir().glob("*/lineups.parquet")) if f.parent.name <= d.isoformat()]
     return {
+        "lineups": pl.read_parquet(lu_files[-1]) if lu_files else pl.DataFrame(),
         "date": d, "meta": meta, "players": players, "teams": teams, "hist_p": hist_p, "hist_t": hist_t,
         "sim": pl.read_parquet(snap / "sim.parquet") if (snap / "sim.parquet").exists() else pl.DataFrame(),
         "seeds": pl.read_parquet(snap / "seeds.parquet") if (snap / "seeds.parquet").exists() else pl.DataFrame(),
@@ -554,6 +557,16 @@ def page_methodology(D) -> list[dict]:
               f"next season. Tested on seasons the fit never saw, it scores r = {fo['cv']['r_front_office']:.3f} vs "
               f"{fo['cv']['r_default']:.3f} for our default, a near tie, so the default stays (reports/front_office.md)."
               if fo and fo.get("cv") else "")
+    lc = load_season().lineups
+    if lc is not None:
+        secs.append(section("Lineups", (
+            "<p>Built from our play-by-play stints (the same ones RAPM uses). Net rating = points scored minus allowed "
+            "per 100 possessions with that unit on the floor. <b>Expected</b> = the sum of the five players' RAPM "
+            "(for pairs and trios: the five who were actually out there with them). Fitting RAPM on the first half "
+            "of the season and predicting the second, Expected beats a unit's own earlier net rating for both "
+            "five-man units and pairs (reports/lineups.md), so team pages rank by it. Closing = the last "
+            f"{lc.clutch_seconds / 60:g} minutes of the 4th quarter and overtime with the score within "
+            f"{lc.clutch_margin:g}.</p>"), wide=False))
     sc = load_season().moneyball
     if sc is not None:
         secs.append(section("Moneyball", (

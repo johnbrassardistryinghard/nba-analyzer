@@ -253,6 +253,29 @@ def top(n: int = typer.Option(10, "-n", "--n", help="How many rows."), date: str
 
 
 @app.command()
+def lineups(date: str = typer.Option(None, help="Use stints through this date (default: latest snapshot's).")) -> None:
+    """Lineups out-of-sample check (earlier games predict later ones); writes reports/lineups.md."""
+    from nba.clean.snapshot import snapshot_dates
+    from nba.config import load_rapm, load_season
+    from nba.ingest.http import Fetcher
+    from nba.ingest.nba_live import NbaLiveSource
+    from nba.ingest.stints import stints_path
+    from nba.model.lineups import lineup_report, split_backtest
+    d = _date(date) if date else snapshot_dates()[-1]
+    cfg = load_season().lineups
+    if cfg is None or not stints_path().exists():
+        console.print("[red]no lineups config or no stints stored[/red]")
+        raise typer.Exit(1)
+    stints = pl.read_parquet(stints_path()).filter(pl.col("game_date") < d)
+    sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=d - dt.timedelta(days=1))["schedule"]
+    md = lineup_report(split_backtest(stints, sched, load_rapm().lam, cfg), d.isoformat())
+    out = paths.root() / "reports" / "lineups.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"→ {out}")
+
+
+@app.command()
 def money(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
     """Moneyball: market price of a win, bargains and overpays; writes reports/moneyball.md."""
     from nba.clean.snapshot import read_joined, snapshot_dates
