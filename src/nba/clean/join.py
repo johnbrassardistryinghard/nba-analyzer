@@ -125,6 +125,10 @@ def build_players(t: dict[str, pl.DataFrame], *, prior_xw: pl.DataFrame | None =
                 pl.col("age"),
             ).select("player_id", "bbref_id", "name", "team", "gp", "mpg", "age", *sel)
 
+    if "bbref_contracts" in t and "bbref_id" in players.columns:
+        c = t["bbref_contracts"].select("bbref_id", "salary", "contract_years", "remain_gtd")
+        players = players.join(c, on="bbref_id", how="left")   # two-way / 10-day deals: no row -> null salary
+
     if "pbp_onoff" in t:
         players = players.join(t["pbp_onoff"], on="player_id", how="left")
 
@@ -149,6 +153,9 @@ def build_players(t: dict[str, pl.DataFrame], *, prior_xw: pl.DataFrame | None =
 
 def build_teams(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
     teams = teams_ref()
+    if "bbref_contracts" in t:  # full payroll, including players who have not played (injured, waived)
+        pay = t["bbref_contracts"].group_by("team_bbref").agg(pl.col("salary").sum().alias("payroll"))
+        teams = teams.join(pay, left_on="bbref", right_on="team_bbref", how="left")
     if "schedule" in t:
         teams = teams.join(team_results(t["schedule"]), on="team", how="left")
     if "team_adv" in t:

@@ -31,7 +31,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   players; shareable link.
   Done when: JS re-ranking matches Python within 0.05 at default weights (node test); the Front Office fit has
   an out-of-sample report.
-- [ ] **S5 · Moneyball (this season)**
+- [x] **S5 · Moneyball (this season)** (2026-12-09): `money.html` + player contract band + team Payroll panel;
+  BBRef contracts (src/nba/model/money.py, `nba money` → reports/moneyball.md). $6.2M per WAR after 23 games;
+  salary vs WAR r 0.57; descriptive only (no salary history, so no out-of-sample test).
   Goal: value in dollars (WAR × market $/WAR) vs 2026-27 salary (BBRef contracts); bargains, overpays and team
   payroll efficiency.
   Done when: the money page, a player contract card and a team payroll panel are live.

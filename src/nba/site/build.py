@@ -20,13 +20,14 @@ from jinja2 import Environment, FileSystemLoader, Undefined, select_autoescape
 
 from nba import paths
 from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates
-from nba.config import load_rapm, load_shrinkage, load_weights
+from nba.config import load_rapm, load_season, load_shrinkage, load_weights
 from nba.model.comps import H2H, PROFILE, cosine, profile_matrix
 from nba.site import brand, theme
 from nba.site.charts.catalog import player_charts, team_charts
+from nba.site.charts.quadrant import quadrant
 
 HERE = Path(__file__).parent
-NAV = [("index.html", "Dashboard"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"),
+NAV = [("index.html", "Dashboard"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
        ("roles.html", "Roles"), ("awards.html", "Awards"), ("teams.html", "Teams"),
        ("outlook.html", "Outlook"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
        ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
@@ -123,6 +124,10 @@ def fmt(v, kind: str = "1") -> str:
         return f"{v:.3f}"
     if kind == "odds":
         return f"{v:.0f}%" if v >= 1 else "<1%"
+    if kind == "usd":        # dollars -> $12.3M
+        return f"${v / 1e6:.1f}M"
+    if kind == "usd_signed":
+        return f"{'+' if v > 0 else '−' if v < 0 else ''}${abs(v) / 1e6:.1f}M"
     return f"{v:.1f}" if isinstance(v, float) else html.escape(str(v))
 
 
@@ -148,7 +153,7 @@ def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[
                 text = f'<span class="tier {TIER_CLASS.get(v, "")}">{html.escape(v)}</span>'
             elif c in heat_cols and isinstance(v, int | float):
                 text = chip(v, text)
-            elif f == "signed" and isinstance(v, int | float) and v == v:
+            elif f in ("signed", "usd_signed") and isinstance(v, int | float) and v == v:
                 text = f'<span class="{"pos" if v > 0 else "neg" if v < 0 else ""}">{text}</span>'
             if (f == "int" and c.endswith("rank")) or c == "rank":
                 cls = ' class="rkc"'
@@ -370,6 +375,67 @@ def page_awards(D) -> list[dict]:
     return secs
 
 
+MONEY_COLS = [("name", "Player", ""), ("team", "Tm", ""), ("surplus", "Surplus", "usd_signed"),
+              ("value_usd", "Worth", "usd"), ("salary", "Salary", "usd"), ("war_pace", "WAR pace", "1"),
+              ("best_player", "Best", "1"), ("age", "Age", "int"), ("contract_years", "Yrs left", "int")]
+
+
+def page_money(D) -> list[dict]:
+    from nba.model.money import market_rate, war_pace
+    p, t = D["players"], D["teams"]
+    cfg = load_season().moneyball
+    if cfg is None or "surplus" not in p.columns or p["salary"].drop_nulls().len() == 0:
+        return [section("Moneyball", "<p>No contract data in this snapshot yet.</p>", wide=True)]
+    _, pace = war_pace(p, cfg)
+    rate = market_rate(p["salary"].cast(pl.Float64).fill_null(float("nan")).to_numpy(), pace, cfg)
+    q = p.filter(pl.col("qualified") & pl.col("surplus").is_not_null())
+    games = int(t["games"].median()) if "games" in t.columns else 0
+    bb, op = q.sort("surplus", descending=True).row(0, named=True), q.sort("surplus").row(0, named=True)
+
+    def card(k, team, v, s):
+        lg = brand.logo_url(team) if team else None
+        img = f'<img src="{lg}" alt="" onerror="this.remove()">' if lg else ""
+        return (f'<div class="card" style="--tc:{brand.team_color(team) if team else "var(--accent)"}">'
+                f'<div class="k">{k}</div><div class="v">{img}{html.escape(v)}</div><div class="s">{s}</div></div>')
+    cards = [card("Market price of a win", None, f"{fmt(rate, 'usd')} per WAR",
+                  f"league money above the minimum ÷ wins above replacement ({games} games in)"),
+             card("Best bargain", bb["team"], bb["name"],
+                  f'worth {fmt(bb["value_usd"], "usd")}, paid {fmt(bb["salary"], "usd")}'),
+             card("Biggest overpay", op["team"], op["name"],
+                  f'worth {fmt(op["value_usd"], "usd")}, paid {fmt(op["salary"], "usd")}')]
+    if "team_surplus" in t.columns and t["team_surplus"].drop_nulls().len():
+        te = t.sort("team_surplus", descending=True, nulls_last=True).row(0, named=True)
+        cards.append(card("Most efficient payroll", te["team"], te["team"],
+                          f'{fmt(te["team_surplus"], "usd_signed")} of value over a {fmt(te["payroll"], "usd")} payroll'))
+    secs = [section("", f'<div class="cards">{"".join(cards)}</div>', wide=True, bare=True)]
+    cap = (f"Worth = the minimum salary plus wins above replacement at full-season pace × {fmt(rate, 'usd')} per win "
+           "(WAR = our impact-ensemble VORP × 2.7). Salaries: Basketball-Reference, 2026-27. Qualified players only; "
+           f"after {games} games the pace is still noisy.")
+    secs.append(section("Bargains", table(q.sort("surplus", descending=True).head(20), MONEY_COLS,
+                                          heat_cols={"best_player"}, link=True), cap, wide=True))
+    secs.append(section("Overpays", table(q.sort("surplus").head(20), MONEY_COLS, heat_cols={"best_player"},
+                                          link=True), "Same scale. Long injuries show up here: a max salary with "
+                                                      "few games played is worth little so far.", wide=True))
+    if "team_surplus" in t.columns:
+        tm = t.with_columns((pl.col("payroll") / 1e6).alias("payroll_m"))
+        logos = {x: brand.logo_url(x) for x in tm["team"].to_list() if brand.logo_url(x)}
+        fig = quadrant(tm, "payroll_m", "win_pct", label="team", annotate_top=30, hover=["w", "l"], logos=logos,
+                       height=600, x_title="Payroll ($M)", y_title="Win %",
+                       quadrant_labels=("Paying and winning", "Paying, losing", "Winning on a budget",
+                                        "Cheap and losing"))
+        secs.append(section("Payroll vs wins", chart(fig), "Lines are league medians. Top-left teams win "
+                            "without spending; bottom-right teams spend without winning.", wide=True))
+        secs.append(section("Team payroll efficiency", table(t.sort("team_surplus", descending=True, nulls_last=True), [
+            ("surplus_rank", "#", "int"), ("team", "Team", ""), ("w", "W", "int"), ("l", "L", "int"),
+            ("payroll", "Payroll", "usd"), ("team_value", "Value produced", "usd"),
+            ("team_surplus", "Surplus", "usd_signed"), ("payroll_per_win", "Payroll per win", "usd"),
+            ("payroll_rank", "Payroll rank", "int")]),
+            "Value produced = the worth of this season's contracted players at full-season pace. Payroll includes "
+            "players who have not played, so injured salary counts against the team. Payroll per win = payroll "
+            "spent so far ÷ wins. Traded players count for their current team.", wide=True))
+    return secs
+
+
 def page_teams(D) -> list[dict]:
     t = D["teams"].sort("power_rank")
     secs = [section("Team rankings", table(t, [
@@ -488,6 +554,15 @@ def page_methodology(D) -> list[dict]:
               f"next season. Tested on seasons the fit never saw, it scores r = {fo['cv']['r_front_office']:.3f} vs "
               f"{fo['cv']['r_default']:.3f} for our default, a near tie, so the default stays (reports/front_office.md)."
               if fo and fo.get("cv") else "")
+    sc = load_season().moneyball
+    if sc is not None:
+        secs.append(section("Moneyball", (
+            f"<p>WAR = our impact-ensemble VORP × {sc.war_per_vorp:g} (Basketball-Reference's VORP-to-wins "
+            "convention), at full-season pace. The market price of a win = league salary above the minimum ÷ "
+            "wins above replacement, over players who have played. Worth = the minimum "
+            f"(${sc.min_salary / 1e6:.2f}M) + WAR × that price, so total worth equals total salary. Salaries come "
+            "from Basketball-Reference's contracts page. This is a valuation, not a prediction: nothing here is "
+            "tested out of sample (reports/moneyball.md).</p>"), wide=False))
     secs.append(section("Weights Studio", (
         "<p>The <a href=\"weights.html\">Weights Studio</a> rebuilds every Best Player score in your browser from the "
         "same 0–100 metric inputs the published rankings use, with your own block and metric weights. At the "
@@ -535,7 +610,6 @@ def players_js(D) -> str:
 
 
 def studio_js(D) -> str:
-    from nba.config import load_season
     from nba.model.studio import studio_data
     S = studio_data(D["pj"], D["tj"], D["players"], load_weights(), load_season())
     return f"window.STUDIO={json.dumps(S, separators=(',', ':'))};"
@@ -629,7 +703,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     except ValueError:
         through_s = str(through)
     updated = f"Thru {through_s}"
-    kickers = {"index.html": f"Stats through {through_s} · 2026-27 season", "value.html": "Who carries his team",
+    kickers = {"index.html": f"Stats through {through_s} · 2026-27 season", "value.html": "Who carries his team", "money.html": "Worth vs what they are paid",
                "roles.html": "The glue guys, clustered", "awards.html": f"Races as of {through_s}",
                "teams.html": "All 30 teams", "outlook.html": "10,000 simulated seasons",
                "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
@@ -638,7 +712,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
         if partial or coverage == "partial" else ""
 
-    pages = {"index.html": ("Dashboard", page_dashboard), "value.html": ("Most Valuable", page_value),
+    pages = {"index.html": ("Dashboard", page_dashboard), "value.html": ("Most Valuable", page_value), "money.html": ("Moneyball", page_money),
              "roles.html": ("Role Players", page_roles), "awards.html": ("Award Races", page_awards),
              "teams.html": ("Teams", page_teams), "outlook.html": ("Team Outlook", page_outlook),
              "quadrants.html": ("Quadrants", page_quadrants), "methodology.html": ("Methodology", page_methodology)}

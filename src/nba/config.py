@@ -118,6 +118,11 @@ class Tier(BaseModel):
     max_rank: int
 
 
+class Moneyball(BaseModel):
+    min_salary: float = Field(gt=0)
+    war_per_vorp: float = Field(gt=0)
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -127,6 +132,7 @@ class Season(BaseModel):
     tiers: list[Tier]
     awards: dict[str, dict]
     role_players: dict[str, float]
+    moneyball: Moneyball | None = None
 
     @field_validator("tiers")
     @classmethod

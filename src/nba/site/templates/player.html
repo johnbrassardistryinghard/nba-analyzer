@@ -32,6 +32,14 @@
  {% if r.usg_pct is not none %}<span>USG <b>{{ fmt(r.usg_pct,'pct') }}</b></span>{% endif %}
  {% if r.archetype %}<span>Role: <b>{{ r.archetype }}</b></span>{% endif %}</div>
 {% if r.role_traits %}<p class="muted">Defining traits: {{ r.role_traits }}</p>{% endif %}
+{% if r.salary is defined and r.salary is not none %}
+<div class="contract" style="--tc:{{ tc }}"><span class="ck">Contract</span>
+ <span>Salary <b>{{ fmt(r.salary,'usd') }}</b></span>
+ {% if r.value_usd is not none %}<span>Worth <b>{{ fmt(r.value_usd,'usd') }}</b> <small>at this season's pace</small></span>
+ <span>Surplus <b class="{{ 'pos' if r.surplus > 0 else 'neg' }}">{{ fmt(r.surplus,'usd_signed') }}</b></span>{% endif %}
+ {% if r.contract_years %}<span><b>{{ r.contract_years }}</b> season{{ 's' if r.contract_years != 1 }} left{% if r.remain_gtd %}, <b>{{ fmt(r.remain_gtd,'usd') }}</b> guaranteed{% endif %}</span>{% endif %}
+ <a href="../money.html">Bargains &amp; overpays →</a></div>
+{% endif %}
 <div class="grid" style="margin-top:14px">
 <section><h2>Skill profile</h2>{{ bars | safe }}</section>
 <section><h2>Best Player score by day</h2>{{ spark | safe }}

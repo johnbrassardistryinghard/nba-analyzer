@@ -224,6 +224,24 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
             q, "most_valuable", root=ROOT, sub=lambda r: f'{fmt(r.get("team_load"), "pct")} of team load'),
             "Most Valuable: how much this team leans on him (VORP, Win Shares, on-off, share of minutes and "
             "possessions)."))
+    if t_row.get("payroll") and "surplus" in roster.columns:
+        tc = brand.team_color(team)
+        ranks = (("Payroll", fmt(t_row["payroll"], "usd"), f'{ordinal(t_row["payroll_rank"])} highest'),
+                 ("Value produced", fmt(t_row.get("team_value"), "usd"), "at full-season pace"),
+                 ("Surplus", fmt(t_row.get("team_surplus"), "usd_signed"),
+                  f'{ordinal(t_row["surplus_rank"])} of 30' if t_row.get("surplus_rank") else ""),
+                 ("Payroll per win", fmt(t_row.get("payroll_per_win"), "usd"), "spent so far ÷ wins"))
+        cards = ('<div class="cards" style="margin-bottom:12px">' + "".join(
+            f'<div class="card" style="--tc:{tc}"><div class="k">{k}</div><div class="n">{v}</div>'
+            f'<div class="s">{s}</div></div>' for k, v, s in ranks) + "</div>")
+        paid = roster.filter(pl.col("salary").is_not_null() & pl.col("surplus").is_not_null()) \
+            .sort("surplus", descending=True)
+        secs.append(section("Payroll", cards + table(paid, [
+            ("name", "Player", ""), ("salary", "Salary", "usd"), ("value_usd", "Worth", "usd"),
+            ("surplus", "Surplus", "usd_signed"), ("contract_years", "Yrs left", "int")], link=True, root=ROOT)
+            + f'<p class="cap"><a href="{ROOT}money.html">League bargains and overpays →</a></p>',
+            "Worth = what his season is worth at the market price of a win (full-season pace). Payroll includes "
+            "players who have not played."))
     idf = identity_chart(t, team)
     if idf is not None:
         secs.append(section("Team identity vs the league", chart(idf),

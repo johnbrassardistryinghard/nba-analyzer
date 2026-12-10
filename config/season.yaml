@@ -23,6 +23,12 @@ awards:
   mip:   {min_prev_games: 50}
   clutch: {min_clutch_minutes: 40}
 
+moneyball:
+  # 2026-27 league minimum: the lowest salary paid to >= 10 players on BBRef's contracts page
+  # (smaller amounts there are prorated or waived partial deals). Replacement level costs this.
+  min_salary: 1357763
+  war_per_vorp: 2.7   # BBRef convention: WAR = VORP x 2.7 (applied to our ensemble VORP)
+
 role_players:
   max_usg_pct: 0.20
   exclude_top_n: 30

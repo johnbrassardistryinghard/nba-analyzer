@@ -70,6 +70,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] S4 Weights Studio (2026-12-09): docs/weights.html, src/nba/model/studio.py, config/presets.yaml (site-only;
       never changes weights.yaml), `nba studio fit` (Front Office, reports/front_office.md). JS core
       src/nba/site/static/studio_core.js must mirror scale.composite (tests/test_studio.py runs it in node).
+- [x] S5 Moneyball (2026-12-09): BBRef /contracts/players.html (cloud-safe, 1 req/day; failure is non-fatal)
+      → salary via bbref_id; team payroll = full contracts list. WAR = ensemble VORP × 2.7 (owner choice);
+      config season.yaml `moneyball`. Σ worth = Σ salary by construction. docs/money.html (nav "Money").
 - [x] Repo security (2026-12-09): rulesets block force-push/deletion of main (gh-pages: deletion only, it is
       force-pushed by design); Dependabot alerts + updates, CodeQL default setup, private vuln reporting,
       SHA-pinned actions, Actions allow-list. Never add "require PR" / required status checks: the daily job

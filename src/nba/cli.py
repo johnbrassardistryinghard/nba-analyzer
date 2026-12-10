@@ -253,6 +253,27 @@ def top(n: int = typer.Option(10, "-n", "--n", help="How many rows."), date: str
 
 
 @app.command()
+def money(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
+    """Moneyball: market price of a win, bargains and overpays; writes reports/moneyball.md."""
+    from nba.clean.snapshot import read_joined, snapshot_dates
+    from nba.config import load_season
+    from nba.model.money import add_money, money_report
+    from nba.pipeline import model
+    d = _date(date) if date else snapshot_dates()[-1]
+    players, teams = model(*read_joined(d))
+    cfg = load_season()
+    if cfg.moneyball is None or "salary" not in players.columns:
+        console.print("[red]no contract data (moneyball config or BBRef contracts missing)[/red]")
+        raise typer.Exit(1)
+    players, teams, rate = add_money(players, teams, cfg.moneyball, cfg.regular_season_games)
+    md = money_report(players, teams, rate, d.isoformat())
+    out = paths.root() / "reports" / "moneyball.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"→ {out}")
+
+
+@app.command()
 def sim(date: str = typer.Option(None, help="Snapshot date (default latest)."),
         rerun: bool = typer.Option(False, help="Re-simulate from the snapshot instead of reading sim.parquet.")) -> None:
     """Season simulation: projected W-L, playoff / play-in / title odds."""

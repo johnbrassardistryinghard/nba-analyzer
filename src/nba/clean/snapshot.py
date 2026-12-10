@@ -30,12 +30,14 @@ SLIM_PLAYERS = [
     "rank", "pos_rank", "tier", "qualified", "limited_sample", "status",
     "most_valuable", "mv_rank", "team_load", "role_eligible", "role_score", "role_rank", "archetype", "role_traits",
     "height", "draft_year", "clutch_min", "clutch_pts", "clutch_pm",
+    "salary", "contract_years", "remain_gtd", "war", "war_pace", "value_usd", "surplus",
 ]
 SLIM_TEAMS = [
     "team", "team_id", "name", "conference", "division", "games", "w", "l", "win_pct", "mov", "last10_mov",
     "srs", "sos", "ortg", "drtg", "net_rtg", "pace", "efg_pct", "tov_pct", "orb_pct", "ftr",
     "opp_efg_pct", "opp_tov_pct", "drb_pct", "ppg", "stl_pg", "blk_pg",
     "offense_score", "defense_score", "power_score", "offense_rank", "defense_rank", "power_rank",
+    "payroll", "team_value", "team_surplus", "payroll_per_win", "payroll_rank", "surplus_rank",
 ]
 
 

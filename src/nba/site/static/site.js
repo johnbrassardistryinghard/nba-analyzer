@@ -24,6 +24,18 @@
   const teamCell = t => { if (!t) return ""; const lg = (teams()[t] || [])[1];
     return `<span class="tm">${lg ? `<img src="${lg}" alt="" loading="lazy" onerror="this.remove()">` : `<i class="tdot" style="--tc:${tcolor(t)}"></i>`}${esc(t)}</span>`; };
 
+  // ---- nav: when the links overflow, fade the right edge (more to scroll) and keep the current page in view
+  const nav = document.querySelector("header nav") || document.querySelector("nav");
+  if (nav) {
+    const on = nav.querySelector("a.on");
+    if (on) {  // positions relative to the nav's visible box (offsetLeft would count the logo too)
+      const nr = nav.getBoundingClientRect(), r = on.getBoundingClientRect();
+      if (r.right > nr.right) nav.scrollLeft += r.left - nr.left - 24;
+    }
+    const fade = () => nav.classList.toggle("more", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+    nav.addEventListener("scroll", fade, {passive: true}); window.addEventListener("resize", fade); fade();
+  }
+
   // ---- generic: sortable server-rendered tables + row filters
   function sortable(table) {
     table.querySelectorAll("th").forEach((th, idx) => th.addEventListener("click", () => {
