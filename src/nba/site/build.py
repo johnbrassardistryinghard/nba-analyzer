@@ -19,7 +19,7 @@ import yaml
 from jinja2 import Environment, FileSystemLoader, Undefined, select_autoescape
 
 from nba import paths
-from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates
+from nba.clean.snapshot import read_history, read_joined, read_snapshot, snapshot_dates
 from nba.config import load_rapm, load_season, load_shrinkage, load_weights
 from nba.model.comps import H2H, PROFILE, cosine, profile_matrix
 from nba.site import brand, theme
@@ -27,7 +27,7 @@ from nba.site.charts.catalog import player_charts, team_charts
 from nba.site.charts.quadrant import quadrant
 
 HERE = Path(__file__).parent
-NAV = [("index.html", "Dashboard"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
+NAV = [("index.html", "Dashboard"), ("thisweek.html", "This Week"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
        ("roles.html", "Roles"), ("awards.html", "Awards"), ("teams.html", "Teams"),
        ("outlook.html", "Outlook"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
        ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
@@ -119,7 +119,7 @@ def fmt(v, kind: str = "1") -> str:
     if kind == "pct":
         return f"{100 * v:.1f}%"
     if kind == "signed":
-        return f"{v:+.1f}"
+        return "0.0" if round(v, 1) == 0 else f"{v:+.1f}"
     if kind == "pp":         # fraction -> signed percentage points, +2.1
         return f"{100 * v:+.1f}"
     if kind == "int":
@@ -218,6 +218,7 @@ def load(date: dt.date | None = None) -> dict:
         "seeds": pl.read_parquet(snap / "seeds.parquet") if (snap / "seeds.parquet").exists() else pl.DataFrame(),
         "awards": pl.read_parquet(snap / "awards.parquet") if (snap / "awards.parquet").exists() else pl.DataFrame(),
         "aw_hist": aw_hist, "history": history, "runs": runs, "pj": pj, "tj": tj,
+        "sim_hist": read_history("sim", d),
     }
 
 
@@ -265,8 +266,10 @@ def page_dashboard(D) -> list[dict]:
     cards.append(card("Best defense", td["team"], td["team"], f'{td["drtg"]:.1f} allowed per 100'))
     secs = [section("", f'<div class="dash-top">{hero}<div class="cards">{"".join(cards)}</div></div>',
                     wide=True, bare=True)]
-
     secs.append(section("Top 10 players", leaderboard(q, "best_player", sub=lambda r: r.get("tier") or "")))
+    from nba.site.thisweek import dashboard_teaser
+    if (teaser := dashboard_teaser(D.get("week"))) is not None:
+        secs.append(teaser)
     secs.append(section("Top 10 offense", leaderboard(q, "offense_score")))
     secs.append(section("Top 10 defense", leaderboard(q, "defense_score")))
     secs.append(section("Most valuable to his team", leaderboard(
@@ -571,6 +574,16 @@ def page_methodology(D) -> list[dict]:
             "five-man units and pairs (reports/lineups.md), so team pages rank by it. Closing = the last "
             f"{lc.clutch_seconds / 60:g} minutes of the 4th quarter and overtime with the score within "
             f"{lc.clutch_margin:g}.</p>"), wide=False))
+    wk = load_season().weekly
+    if wk is not None:
+        secs.append(section("This Week", (
+            f"<p>Every snapshot is kept, so This Week compares today's with the latest one at least {wk.window_days} "
+            f"days older. Risers and fallers = change in Best Player score, among players ranked in the top "
+            f"{wk.pool_rank} at either date (deep-bench swings are mostly noise). A score can move without the player "
+            "playing: percentiles shift when others play, and RAPM is refit every day. Week lines (PTS / REB / AST) "
+            "come from the game log. A Monday post freezes each week in posts/ as published. Across the season so "
+            "far, one week's change predicts the next week's slightly in reverse (reports/weekly.md), so a rise is "
+            "news, not a forecast.</p>"), wide=False))
     sq = load_season().shot_quality
     if sq is not None:
         secs.append(section("Shot quality", (
@@ -762,6 +775,14 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
 def build(out: Path | None = None, date: dt.date | None = None, partial: bool = False) -> Path:
     out = out or paths.root() / "docs"
     D = load(date)
+    from nba.model.weekly import persistence
+    from nba.site.posts import season_logs
+    from nba.site.thisweek import build_posts, page_thisweek, week_report
+    D["logs"] = season_logs(allow_network=not partial)  # exact week lines; never fetched on a cloud build
+    D["week"] = week_report(D)
+    wcfg = load_season().weekly
+    persist_r = persistence(D["hist_p"], D["hist_t"], wcfg.window_days, wcfg.pool_rank)["r_players"] \
+        if wcfg and D["week"] else None
     env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]))
     if out.exists():
         shutil.rmtree(out)
@@ -787,7 +808,9 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     except ValueError:
         through_s = str(through)
     updated = f"Thru {through_s}"
-    kickers = {"index.html": f"Stats through {through_s} · 2026-27 season", "value.html": "Who carries his team", "money.html": "Worth vs what they are paid",
+    kickers = {"index.html": f"Stats through {through_s} · 2026-27 season",
+               "thisweek.html": f"Games {D['week']['span']}" if D["week"] else "Week over week",
+"value.html": "Who carries his team", "money.html": "Worth vs what they are paid",
                "roles.html": "The glue guys, clustered", "awards.html": f"Races as of {through_s}",
                "teams.html": "All 30 teams", "outlook.html": "10,000 simulated seasons",
                "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
@@ -796,7 +819,9 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
         if partial or coverage == "partial" else ""
 
-    pages = {"index.html": ("Dashboard", page_dashboard), "value.html": ("Most Valuable", page_value), "money.html": ("Moneyball", page_money),
+    pages = {"index.html": ("Dashboard", page_dashboard),
+             "thisweek.html": ("This Week", lambda D: page_thisweek(D, D["week"], persist_r)),
+"value.html": ("Most Valuable", page_value), "money.html": ("Moneyball", page_money),
              "roles.html": ("Role Players", page_roles), "awards.html": ("Award Races", page_awards),
              "teams.html": ("Teams", page_teams), "outlook.html": ("Team Outlook", page_outlook),
              "quadrants.html": ("Quadrants", page_quadrants), "methodology.html": ("Methodology", page_methodology)}
@@ -810,6 +835,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
             root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
             kicker=kickers.get(fname, "")), encoding="utf-8")
     player_pages(D, env, out, footer, updated)
+    build_posts(env, out, footer, updated, banner, NAV)
     from nba.site.team_pages import build_team_pages
     build_team_pages(D, env, out, footer, updated, banner)
     return out

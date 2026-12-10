@@ -255,6 +255,24 @@ a.tm{color:var(--text)}a.tm:hover{color:var(--blue-hi)}
 .z-atb3{background:#5b8def}
 @media (max-width:520px){.diet .dleg{margin-left:0}.diet .drow{grid-template-columns:52px 1fr}}
 
+/* ---------- This Week: movers, headlines, Monday posts */
+.updown{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px 28px}
+.lb.movers .who small{white-space:normal}
+.lb.movers .bar i,.lb.movers li:first-child .bar i{background:linear-gradient(90deg,#16804a,var(--good))}
+.lb.movers.down .bar i,.lb.movers.down li:first-child .bar i{background:linear-gradient(90deg,#9b2c2c,#ff6b6b)}
+.lb.movers .val.pos{color:var(--good)}.lb.movers .val.neg{color:#ff6b6b}
+ul.heads{margin:16px 0 0;padding:14px 18px 14px 34px;border:1px solid var(--line);border-radius:var(--r);
+  background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--text-2);line-height:1.6}
+ul.heads b{color:#fff}
+ul.archive{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.archive li{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+ul.archive a{font-weight:600}ul.archive small{margin-left:8px}
+article.post{max-width:980px;color:var(--text-2);line-height:1.6}
+article.post h2{font:600 15px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--text);
+  margin:26px 0 10px}
+article.post b{color:#fff}article.post ul{padding-left:20px}
+article.post td:first-child,article.post th:first-child{text-align:left}
+
 /* ---------- Lineups (team pages) */
 .cards.two-up{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .card.closer .s{margin-top:10px;line-height:1.5}

@@ -41,6 +41,11 @@ shot_quality:
   making_k_fga: 780   # shot making x FGA / (FGA + k); k from split-half reliability (reports/shot_quality.md)
   min_fga: 100        # zone FGA needed to appear in shot-quality charts
 
+weekly:
+  window_days: 7      # "this week" = latest snapshot vs the latest one at least 7 days earlier
+  pool_rank: 150      # risers / fallers: ranked in the top 150 now or a week ago (deep-bench swings are noise)
+  list_n: 10          # rows per risers / fallers list
+
 role_players:
   max_usg_pct: 0.20
   exclude_top_n: 30

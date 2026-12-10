@@ -47,8 +47,12 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Result: player band + zone diet, team identity rows (offense and allowed), 3 Quadrants charts, Players/Explore
   sorting. Split-half r: selection 0.85, making 0.13 (→ k = 780 FGA), eFG 0.21; first-half xeFG predicts
   second-half eFG better than eFG itself (r 0.32 vs 0.20; + shrunk making 0.35). reports/shot_quality.md.
-- [ ] **S8 · Weekly risers and fallers** (Phase 10)
+- [x] **S8 · Weekly risers and fallers** (Phase 10) — 2026-12-09
   Goal: a daily "This Week" page plus a Monday post archive in `posts/`.
+  Result: thisweek.html (risers/fallers in the top 150, team movers + odds, award races, headlines), Dashboard
+  teaser, posts/<Monday>.md written by the Monday update (6 seeded, Nov 2 → Dec 7) and rendered as posts/*.html.
+  Week lines exact from the player game log. reports/weekly.md: a week's change predicts the next slightly in
+  reverse (players r −0.17, teams −0.07), so the page calls it news, not a forecast.
 - [ ] **S9 · Trade machine** (Phase 10)
   Goal: swap players and re-run an in-browser simulation to see the change in wins and playoff and title odds.
 

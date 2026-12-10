@@ -265,6 +265,10 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     meta["awards"] = write_awards(run_date, players, teams)
     snapshot.write_snapshot(run_date, players, teams, meta)
     if not backfill:
+        from nba.site.posts import monday_post
+        # Monday: write this week's post once (kept as published afterwards)
+        if (post := monday_post(run_date, allow_network=not cloud_safe_only)) is not None:
+            log.info("weekly post: %s", post)
         _save_crosswalk(xw)
         um_path = paths.data_dir() / "unmatched.csv"
         if unmatched.height:

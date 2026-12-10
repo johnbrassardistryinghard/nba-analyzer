@@ -136,6 +136,12 @@ class ShotQuality(BaseModel):
     min_fga: float = Field(ge=0)       # zone FGA to appear in shot-quality charts
 
 
+class Weekly(BaseModel):
+    window_days: int = Field(gt=0)     # compare with the latest snapshot at least this many days earlier
+    pool_rank: int = Field(gt=0)       # risers/fallers: ranked this high now or a week ago
+    list_n: int = Field(gt=0)          # rows per risers / fallers list
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -148,6 +154,7 @@ class Season(BaseModel):
     moneyball: Moneyball | None = None
     lineups: Lineups | None = None
     shot_quality: ShotQuality | None = None
+    weekly: Weekly | None = None
 
     @field_validator("tiers")
     @classmethod

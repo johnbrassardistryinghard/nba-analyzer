@@ -54,6 +54,16 @@ def _slim(df: pl.DataFrame, cols: list[str]) -> pl.DataFrame:
     return out.with_columns(pl.col(c).round(4).cast(pl.Float32) for c in ROUND4 if c in out.columns)
 
 
+def read_history(kind: str, through: dt.date | None = None) -> pl.DataFrame:
+    """Every snapshot's <kind>.parquet (players, teams, sim, awards, ...) stacked, with snapshot_date."""
+    frames = []
+    for f in sorted(paths.snapshots_dir().glob(f"*/{kind}.parquet")):
+        d = dt.date.fromisoformat(f.parent.name)
+        if through is None or d <= through:
+            frames.append(pl.read_parquet(f).with_columns(pl.lit(d).alias("snapshot_date")))
+    return pl.concat(frames, how="diagonal_relaxed") if frames else pl.DataFrame()
+
+
 def write_joined(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> Path:
     d = paths.warehouse_dir() / date.isoformat()
     d.mkdir(parents=True, exist_ok=True)

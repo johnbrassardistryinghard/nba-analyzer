@@ -42,6 +42,7 @@ jobs:
           git config user.name "nba-analyzer-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/snapshots data/runs.parquet
+          if [ -d posts ]; then git add posts; fi
           git commit -m "partial snapshot ${{ steps.have.outputs.date }} (cloud-safe fallback)" || echo "nothing to commit"
           git push
       - name: Build partial site

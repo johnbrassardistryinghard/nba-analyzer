@@ -303,6 +303,40 @@ def shots(through: str = typer.Option(None, help="Last game date (default yester
 
 
 @app.command()
+def post(date: str = typer.Option(None, help="Monday snapshot date (default: latest Monday snapshot)."),
+         all_: bool = typer.Option(False, "--all", help="Write every Monday post that is missing."),
+         force: bool = typer.Option(False, help="Rewrite posts that already exist.")) -> None:
+    """Monday post: posts/<date>.md (week in review from the snapshots)."""
+    from nba.clean.snapshot import snapshot_dates
+    from nba.site.posts import MONDAY, write_post
+    mondays = [d for d in snapshot_dates() if d.weekday() == MONDAY]
+    todo = mondays if all_ else [_date(date)] if date else mondays[-1:]
+    if not todo:
+        console.print("[yellow]no Monday snapshot yet[/yellow]")
+        return
+    for d in todo:
+        console.print(f"{d}: {write_post(d, force=force)}")
+
+
+@app.command()
+def weekly() -> None:
+    """Do this week's risers keep rising? Writes reports/weekly.md."""
+    from nba.clean.snapshot import read_history
+    from nba.config import load_season
+    from nba.model.weekly import persistence, persistence_report
+    cfg = load_season().weekly
+    if cfg is None:
+        console.print("[red]no weekly config[/red]")
+        raise typer.Exit(1)
+    md = persistence_report(persistence(read_history("players"), read_history("teams"), cfg.window_days,
+                                        cfg.pool_rank))
+    out = paths.root() / "reports" / "weekly.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"→ {out}")
+
+
+@app.command()
 def money(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
     """Moneyball: market price of a win, bargains and overpays; writes reports/moneyball.md."""
     from nba.clean.snapshot import read_joined, snapshot_dates

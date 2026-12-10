@@ -84,5 +84,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       fallback snapshots) → src/nba/model/shots.py: xefg, shot_selection, shot_making (shrunk × FGA/(FGA+k)),
       zone freqs; teams also opp_. Config season.yaml `shot_quality` (k = 780 from `nba shots` split-half,
       reports/shot_quality.md). Site sends selection/making to JS in eFG points, blank under min_fga.
+- [x] S8 This Week (2026-12-09): src/nba/model/weekly.py (movers from committed snapshots) + site/thisweek.py;
+      Monday snapshots write posts/<date>.md once (kept as published; `nba post [--all] [--force]`), daily job and
+      fallback.yml `git add posts`. Exact week lines use the stats.nba.com player game log (never on GitHub
+      Actions / --partial: falls back to snapshot differences marked ≈). `nba weekly` → reports/weekly.md.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post
