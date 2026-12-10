@@ -42,6 +42,7 @@ class Reliability(BaseModel):
     per_minute_floor: float
     small_sample_method: Literal["excel_baseline", "none", "empirical_bayes"]
     min_metric_coverage: float = Field(ge=0, le=1)
+    best_player_min_coverage: float = Field(default=0.5, ge=0, le=1)
     apply_to: list[Literal["offense", "defense", "impact", "workload"]]
 
 

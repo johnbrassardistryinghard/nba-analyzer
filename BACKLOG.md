@@ -24,7 +24,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Goal: pick a team and get hero, identity bars, roster leaderboards, team-highlighted quadrants, trends and
   odds, with the choice remembered.
   Done when: 30 team pages plus a picker; the nav "My Team" link remembers the choice.
-- [ ] **S4 · Weights Studio**
+- [x] **S4 · Weights Studio** (2026-12-09): `weights.html` re-ranks in the browser (studio_core.js); presets in
+  config/presets.yaml; share links `#p=<preset>` / `#w=...`; node parity test ≤ 0.05 (tests/test_studio.py);
+  `nba studio fit` → Front Office preset + reports/front_office.md (out of sample r 0.782 vs 0.781: a tie, default kept).
   Goal: presets (Default, Front Office fit to winning, Analytics, Box Score) plus live sliders that re-rank
   players; shareable link.
   Done when: JS re-ranking matches Python within 0.05 at default weights (node test); the Front Office fit has

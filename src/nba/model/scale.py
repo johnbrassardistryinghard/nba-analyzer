@@ -59,9 +59,12 @@ def pd_isnull(a: np.ndarray) -> np.ndarray:
 
 def composite(df: pl.DataFrame, metrics: list[Metric], ref_mask: np.ndarray, *,
               group: np.ndarray | None = None, min_coverage: float = 0.0,
-              already_scaled: bool = False, fallbacks: dict[str, Fallback] | None = None) -> np.ndarray:
+              already_scaled: bool = False, fallbacks: dict[str, Fallback] | None = None,
+              parts: dict[str, np.ndarray] | None = None) -> np.ndarray:
     """Weighted composite. If `already_scaled`, metric columns are 0-100 scores
-    blended directly (used for Best Player etc.); otherwise each is percentiled first."""
+    blended directly (used for Best Player etc.); otherwise each is percentiled first.
+    `parts`, when given, receives each metric's 0-100 input (direction applied) — the Weights Studio
+    re-blends exactly these in the browser."""
     num = np.zeros(df.height)
     wsum = np.zeros(df.height)
     total = sum(abs(m.weight) for m in metrics)
@@ -76,6 +79,8 @@ def composite(df: pl.DataFrame, metrics: list[Metric], ref_mask: np.ndarray, *,
             if fb is not None and np.isnan(_col(df, m.metric)).all() and not np.isnan(_col(df, fb.use)).all():
                 name, direction = fb.use, fb.direction
             p = scale_metric(df, name, direction, ref_mask, group)
+        if parts is not None:
+            parts[m.metric] = p
         ok = ~np.isnan(p)
         num[ok] += abs(m.weight) * p[ok]
         wsum[ok] += abs(m.weight)

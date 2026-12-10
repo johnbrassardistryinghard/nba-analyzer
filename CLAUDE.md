@@ -67,5 +67,12 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       from cdn.nba.com (src/nba/site/brand.py; never stored), leaderboards, hero cards, logo markers on team
       quadrants via HTML overlay in site.js (cdn.nba.com has no CORS, so Plotly layout images can't load them).
 - [x] S3 My Team (2026-12-09): src/nba/site/team_pages.py builds teams/<ABBR>.html + team.html picker.
+- [x] S4 Weights Studio (2026-12-09): docs/weights.html, src/nba/model/studio.py, config/presets.yaml (site-only;
+      never changes weights.yaml), `nba studio fit` (Front Office, reports/front_office.md). JS core
+      src/nba/site/static/studio_core.js must mirror scale.composite (tests/test_studio.py runs it in node).
+- [x] Repo security (2026-12-09): rulesets block force-push/deletion of main (gh-pages: deletion only, it is
+      force-pushed by design); Dependabot alerts + updates, CodeQL default setup, private vuln reporting,
+      SHA-pinned actions, Actions allow-list. Never add "require PR" / required status checks: the daily job
+      and fallback.yml push straight to main.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [ ] Phase 10 backlog: lineups/closing lineups, shot-quality xFG, trade machine, weekly risers/fallers post

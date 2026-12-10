@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="studio">
+  <aside class="wpanel">
+    <h2>Presets</h2>
+    <div class="presets" id="presets"></div>
+    <p class="muted" id="pnote"></p>
+    <h2 style="margin-top:18px">Your weights</h2>
+    <div id="blocks"></div>
+    <div class="wbtns"><button id="reset" class="wbtn">Reset to default</button><button id="share" class="wbtn">Copy share link</button></div>
+    <p class="muted" id="copied"></p>
+  </aside>
+  <div class="wresults">
+    <div class="controls">
+      <input id="q" placeholder="Search player…">
+      <select id="team"><option value="">All teams</option></select>
+      <select id="pos"><option value="">All positions</option><option>G</option><option>F</option><option>C</option></select>
+      <label><input type="checkbox" id="qual" checked> Qualified only</label>
+      <span id="count" class="muted"></span>
+    </div>
+    <div class="movers" id="movers"></div>
+    <div class="tablewrap"><table class="data" id="wtable"><thead></thead><tbody></tbody></table></div>
+    <p class="cap">Every score is rebuilt in your browser from the same 0–100 metric inputs the published rankings use
+      (percentiles vs qualified players, after small-sample shrinkage; defense within position). At the default
+      weights it reproduces the published Best Player score. Δ = places gained or lost vs the default ranking.</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="data/players.js"></script><script src="studio_core.js"></script><script src="data/studio.js"></script><script>NBA.studioPage();</script>{% endblock %}

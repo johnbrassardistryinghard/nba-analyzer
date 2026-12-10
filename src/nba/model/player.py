@@ -99,22 +99,28 @@ def games_needed(p: pl.DataFrame, min_games: int) -> float:
     return float(min(min_games, np.ceil(0.5 * float(p["team_games"].max()))))
 
 
+def scoring_frame(p: pl.DataFrame, w: Weights, shrink_cfg: Shrinkage | None = None
+                  ) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
+    """(metric frame the composites read: shrunk + impact ensemble, reference mask, qualified)."""
+    rel = w.reliability
+    gp = p["gp"].cast(pl.Float64).fill_null(0).to_numpy()
+    mpg = p["mpg"].cast(pl.Float64).fill_null(0).to_numpy()
+    qualified = (gp >= games_needed(p, rel.min_games)) & (mpg >= rel.min_mpg)
+    ref = qualified if qualified.sum() >= 5 else gp > 0  # opening-week fallback
+    m = p
+    if rel.small_sample_method == "empirical_bayes":
+        m = apply_shrinkage(p, shrink_cfg or load_shrinkage())
+    return add_ensemble(m, w, ref), ref, qualified
+
+
 def score_players(p: pl.DataFrame, w: Weights, season: Season, shrink_cfg: Shrinkage | None = None) -> pl.DataFrame:
     """Score every player. With small_sample_method = empirical_bayes, composites are
     computed on shrunk metric values (config/shrinkage.yaml); the returned frame keeps
     the raw observed stats."""
     rel = w.reliability
     gp = p["gp"].cast(pl.Float64).fill_null(0).to_numpy()
-    mpg = p["mpg"].cast(pl.Float64).fill_null(0).to_numpy()
     total_min = p["total_min"].cast(pl.Float64).fill_null(0).to_numpy()
-    qualified = (gp >= games_needed(p, rel.min_games)) & (mpg >= rel.min_mpg)
-    ref = qualified if qualified.sum() >= 5 else gp > 0  # opening-week fallback
-
-    m = p
-    if rel.small_sample_method == "empirical_bayes":
-        m = apply_shrinkage(p, shrink_cfg or load_shrinkage())
-
-    m = add_ensemble(m, w, ref)
+    m, ref, qualified = scoring_frame(p, w, shrink_cfg)
     kw = {"min_coverage": rel.min_metric_coverage, "fallbacks": w.fallback_map()}
     scores = {
         "offense": composite(m, w.block("player_offense"), ref, **kw),
@@ -139,7 +145,8 @@ def score_players(p: pl.DataFrame, w: Weights, season: Season, shrink_cfg: Shrin
         fseries("impact_score", scores["impact"]), fseries("workload_score", scores["workload"]),
         fseries("two_way_score", two_way), pl.Series("qualified", qualified),
     )
-    best = composite(p, w.block("best_player"), ref, already_scaled=True, min_coverage=0.5)
+    best = composite(p, w.block("best_player"), ref, already_scaled=True,
+                     min_coverage=rel.best_player_min_coverage)
     p = p.with_columns(fseries("best_player", best))
 
     groups = p["pos_group"].fill_null("?").to_numpy()

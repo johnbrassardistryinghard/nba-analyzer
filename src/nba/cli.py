@@ -30,8 +30,10 @@ from nba.cli_rapm import rapm_app  # noqa: E402
 
 app.add_typer(rapm_app, name="rapm")
 from nba.cli_mvp import mvp_app  # noqa: E402
+from nba.cli_studio import studio_app  # noqa: E402
 
 app.add_typer(mvp_app, name="mvp")
+app.add_typer(studio_app, name="studio")
 console = Console()
 TASK_NAME = "nba-update"
 

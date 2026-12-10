@@ -1,0 +1,81 @@
+# Weights Studio presets (site only; config/weights.yaml is never changed by these).
+# front_office is written by `nba studio fit`; the others are hand-set lenses.
+# blocks: Best Player block weights; metrics: optional within-block metric weights
+# (any block left out keeps its weights.yaml metric weights).
+presets:
+  front_office:
+    label: Front Office
+    note: 'Fit to what wins next season: the block weights that best predict a roster''s
+      net rating the following year (2017-18 to 2025-26, tested on seasons the fit
+      never saw). Out of sample r = 0.782 vs 0.781 for our default, a tie, so the
+      default stays. Past seasons have no RAPM or DARKO, so ''impact'' there is box-score
+      based, which is why it gets little weight.'
+    blocks:
+      offense: 0.586
+      defense: 0.312
+      impact: 0.05
+      workload: 0.052
+    cv:
+      r_front_office: 0.7821
+      r_default: 0.7807
+      pairs: 8
+      fit_on: '2026-12-09'
+  analytics:
+    label: Analytics
+    note: Trust the all-in-one impact models (DARKO, our RAPM, the ensemble) over
+      counting stats.
+    blocks:
+      offense: 0.25
+      defense: 0.2
+      impact: 0.5
+      workload: 0.05
+    metrics:
+      impact:
+        impact_ensemble: 0.4
+        darko_dpm: 0.25
+        rapm: 0.2
+        ensemble_vorp: 0.15
+  box_score:
+    label: Box Score
+    note: 'Old-school: points, assists, efficiency and the classic box-score impact
+      stats (BPM, PER, Win Shares).'
+    blocks:
+      offense: 0.45
+      defense: 0.15
+      impact: 0.3
+      workload: 0.1
+    metrics:
+      impact:
+        bpm: 0.25
+        per: 0.25
+        ws_per_48: 0.2
+        vorp: 0.2
+        on_off: 0.1
+      defense:
+        stl_pct: 0.3
+        blk_pct: 0.3
+        drb_pct: 0.2
+        dbpm: 0.2
+  defense_first:
+    label: Defense First
+    note: 'A coach''s lens: stoppers and rim protectors move up.'
+    blocks:
+      offense: 0.2
+      defense: 0.45
+      impact: 0.25
+      workload: 0.1
+  scorers:
+    label: Scorers
+    note: Who puts the ball in the basket, efficiently and at volume.
+    blocks:
+      offense: 0.6
+      defense: 0.05
+      impact: 0.2
+      workload: 0.15
+    metrics:
+      offense:
+        pts_pg: 0.35
+        ts_pct: 0.25
+        usg_pct: 0.2
+        obpm: 0.1
+        tov_pct: 0.1

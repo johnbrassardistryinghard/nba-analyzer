@@ -26,8 +26,8 @@ from nba.site import brand, theme
 from nba.site.charts.catalog import player_charts, team_charts
 
 HERE = Path(__file__).parent
-NAV = [("index.html", "Dashboard"), ("team.html", "My Team"), ("players.html", "Players"), ("value.html", "Most Valuable"),
-       ("roles.html", "Role Players"), ("awards.html", "Awards"), ("teams.html", "Teams"),
+NAV = [("index.html", "Dashboard"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"),
+       ("roles.html", "Roles"), ("awards.html", "Awards"), ("teams.html", "Teams"),
        ("outlook.html", "Outlook"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
        ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
 TIER_CLASS = {"MVP Tier": "t1", "All-NBA": "t2", "All-Star": "t3", "Starter": "t4", "Quality Starter": "t5",
@@ -205,7 +205,7 @@ def load(date: dt.date | None = None) -> dict:
         "sim": pl.read_parquet(snap / "sim.parquet") if (snap / "sim.parquet").exists() else pl.DataFrame(),
         "seeds": pl.read_parquet(snap / "seeds.parquet") if (snap / "seeds.parquet").exists() else pl.DataFrame(),
         "awards": pl.read_parquet(snap / "awards.parquet") if (snap / "awards.parquet").exists() else pl.DataFrame(),
-        "aw_hist": aw_hist, "history": history, "runs": runs,
+        "aw_hist": aw_hist, "history": history, "runs": runs, "pj": pj, "tj": tj,
     }
 
 
@@ -482,6 +482,17 @@ def page_methodology(D) -> list[dict]:
             "impact. Our percentile scores also compress the elite tier, so they under-sell historic seasons "
             "(huge VORP/BPM).</p><p>Weights on within-season z-scores:</p>"
             f'<div class="tablewrap"><table class="data"><tbody>{rows}</tbody></table></div>'), wide=False))
+    from nba.model.studio import load_presets
+    fo = next((p for p in load_presets([]) if p["key"] == "front_office"), None)
+    fo_txt = (f" <b>Front Office</b> is fit to winning: the block weights that best predict a roster's net rating the "
+              f"next season. Tested on seasons the fit never saw, it scores r = {fo['cv']['r_front_office']:.3f} vs "
+              f"{fo['cv']['r_default']:.3f} for our default, a near tie, so the default stays (reports/front_office.md)."
+              if fo and fo.get("cv") else "")
+    secs.append(section("Weights Studio", (
+        "<p>The <a href=\"weights.html\">Weights Studio</a> rebuilds every Best Player score in your browser from the "
+        "same 0–100 metric inputs the published rankings use, with your own block and metric weights. At the "
+        "default weights it reproduces the published scores (a test checks this to within 0.05). Presets live in "
+        "config/presets.yaml and never change config/weights.yaml." + fo_txt + "</p>"), wide=False))
     secs.insert(1, section("Impact data sources", (
         "<p><b>DARKO</b> (Kostya Medvedovsky, <a href=\"https://www.darko.app\">darko.app</a>) is pulled "
         "automatically every day and shown on player pages.</p>"
@@ -521,6 +532,13 @@ def players_js(D) -> str:
             "teams": {tm: [brand.team_color(tm), brand.logo_url(tm)] for tm in brand.TEAM_ID},
             "h2h": [{"col": c, "label": lab, "dir": d, "fmt": f} for c, lab, d, f in H2H if c in p.columns]}
     return f"window.PLAYERS={json.dumps(recs, separators=(',', ':'))};window.META={json.dumps(meta)};"
+
+
+def studio_js(D) -> str:
+    from nba.config import load_season
+    from nba.model.studio import studio_data
+    S = studio_data(D["pj"], D["tj"], D["players"], load_weights(), load_season())
+    return f"window.STUDIO={json.dumps(S, separators=(',', ':'))};"
 
 
 # ---------------------------------------------------------------- player pages
@@ -594,6 +612,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
         shutil.copy(f, out / f.name)
     (out / ".nojekyll").write_text("", encoding="utf-8")
     (out / "data" / "players.js").write_text(players_js(D), encoding="utf-8")
+    (out / "data" / "studio.js").write_text(studio_js(D), encoding="utf-8")
 
     runs = D["runs"]
     added = ""
@@ -615,7 +634,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                "teams.html": "All 30 teams", "outlook.html": "10,000 simulated seasons",
                "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
                "players.html": "Every player, ranked", "explore.html": "Build your own chart",
-               "h2h.html": "Pick any two players"}
+               "h2h.html": "Pick any two players", "weights.html": "Build your own ranking"}
     banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
         if partial or coverage == "partial" else ""
 
@@ -628,7 +647,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
             root="", nav=NAV, active=fname, title=title, sections=fn(D), footer=footer, banner=banner,
             updated=updated, kicker=kickers.get(fname, "")), encoding="utf-8")
     for fname, title in (("players.html", "Player Rankings"), ("explore.html", "Explore"),
-                         ("h2h.html", "Head-to-Head")):
+                         ("h2h.html", "Head-to-Head"), ("weights.html", "Weights Studio")):
         (out / fname).write_text(env.get_template(fname).render(
             root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
             kicker=kickers.get(fname, "")), encoding="utf-8")
