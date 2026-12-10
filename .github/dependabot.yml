@@ -1,0 +1,18 @@
+# Weekly dependency updates. Security fixes arrive as soon as an advisory is published
+# (Dependabot security updates are enabled in the repo settings); these are routine version bumps.
+version: 2
+updates:
+  - package-ecosystem: github-actions   # keeps the SHA-pinned actions in .github/workflows current
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: uv               # pyproject.toml + uv.lock
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5

@@ -18,6 +18,16 @@ data/unmatched.csv
 logs/
 scripts/nba-update-task.xml
 
+# Secrets and local-only settings: never committed
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+.claude/settings.local.json
+
 # Built site: published to the gh-pages branch, never committed to main
 docs/
 .pages/

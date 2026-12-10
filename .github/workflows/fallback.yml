@@ -8,24 +8,25 @@ on:
     - cron: "30 13 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  issues: write
+permissions: {}   # nothing by default; the job below asks for exactly what it needs
 
 concurrency: { group: daily-data, cancel-in-progress: false }
 
 jobs:
   fallback:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # commit the partial snapshot to main + publish gh-pages
+      issues: write     # open an issue on failure
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Today's snapshot already there?
         id: have
         run: |
           D=$(TZ=America/New_York date +%F)
           echo "date=$D" >> "$GITHUB_OUTPUT"
           if [ -f "data/snapshots/$D/players.parquet" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         if: steps.have.outputs.skip == 'false'
         with:
           python-version: "3.12"
@@ -48,7 +49,7 @@ jobs:
         run: uv run nba site --partial
       - name: Publish to gh-pages
         if: steps.have.outputs.skip == 'false'
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ github.token }}
           publish_dir: ./docs
