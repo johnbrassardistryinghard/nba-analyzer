@@ -67,6 +67,10 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
 
 - [ ] Moneyball v2: value over the full contract (future years, aging curve)
 - [ ] Multi-season RAPM prior (previous seasons' stints) to steady early-season RAPM
+- [ ] Game-by-game simulator + odds/props page (owner idea 2026-12-09): per-game win probability, spread and total
+  from team ratings (+ injuries/rest, home court); player stat lines (points/rebounds/assists distributions) for
+  props; compare to closing lines if a free source exists; track calibration (Brier/log loss) against results.
+  Model numbers only: no sportsbook links or bet placement.
 
 ## Inbox (owner ideas: add freely, Claude triages into Now/Later)
 
