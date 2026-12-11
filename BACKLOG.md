@@ -69,6 +69,14 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   games): Brier 0.228 vs 0.233 "better record" vs 0.251 "home team"; margin RMSE 12.7 vs 13.4; totals barely beat
   the league average (15.2 vs 15.4). Props ≈ season average (MAE ratio 0.999): minutes and news are the edge.
 
+- [ ] **S11 · Cloud-only full coverage** (owner 2026-12-11: refresh daily without the PC)
+  Goal: rebuild the stats.nba.com-only parts from sources GitHub Actions can reach, so cloud snapshots get close
+  to full coverage: RAPM stints/possessions and lineups from pbpstats (possession and lineup data); shot quality
+  from Basketball-Reference shooting by distance; exact This Week lines from BBRef game logs.
+  One session per piece (RAPM → lineups → shot quality → weekly lines). Never proxy or route around blocks.
+  Done when: a `--cloud-safe-only` run reports fresh RAPM, lineups and shot quality, and each piece has an
+  out-of-sample comparison with the stats.nba.com version in reports/.
+
 ## Later
 
 - [ ] Calibrate in-season MVP odds (the temperature flattening is a heuristic) once several seasons of daily snapshots exist

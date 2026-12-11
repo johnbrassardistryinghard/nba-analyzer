@@ -897,7 +897,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                "h2h.html": "Pick any two players", "weights.html": "Build your own ranking",
                "trade.html": "Make a deal, re-simulate the season",
                "games.html": "Odds, spreads and player props"}
-    banner = "Partial refresh: stats.nba.com was unreachable, so tracking/advanced data may be a day old." \
+    banner = "Cloud refresh: RAPM, lineups and shot quality update only on full (local) runs." \
         if partial or coverage == "partial" else ""
 
     pages = {"index.html": ("Dashboard", page_dashboard),

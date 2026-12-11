@@ -1,14 +1,14 @@
-name: Cloud-safe fallback
-# 13:30 UTC (8:30 AM EST): if the home machine did not publish today's snapshot, refresh from
-# cloud-safe sources only (Basketball-Reference, pbpstats, ESPN; cdn.nba.com 403s cloud IPs, so the
-# schedule comes from ESPN mapped onto data/ref/schedule_ids.parquet), commit a "partial"
-# snapshot and publish a site with a partial-refresh banner. NEVER calls stats.nba.com.
-# 15:30 UTC is a retry (GitHub can delay or drop scheduled runs); it skips if a snapshot exists.
+name: Daily cloud refresh
+# The main daily update (no PC needed). 11:00 UTC = 6 AM EST / 7 AM EDT; 13:30 UTC is a retry (GitHub can
+# delay or drop scheduled runs). Skips if today's snapshot already exists, e.g. a local full run pushed first.
+# Cloud-safe sources only (Basketball-Reference, pbpstats, DARKO, ESPN; cdn.nba.com when it answers, else the
+# ESPN schedule mapped onto data/ref/schedule_ids.parquet) -> a "partial" snapshot and site.
+# NEVER calls stats.nba.com (it blocks cloud IPs): RAPM, lineups and shot quality stay at their last local run.
 
 on:
   schedule:
+    - cron: "0 11 * * *"
     - cron: "30 13 * * *"
-    - cron: "30 15 * * *"
   workflow_dispatch:
 
 permissions: {}   # nothing by default; the job below asks for exactly what it needs
@@ -46,7 +46,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/snapshots data/runs.parquet
           if [ -d posts ]; then git add posts; fi
-          git commit -m "partial snapshot ${{ steps.have.outputs.date }} (cloud-safe fallback)" || echo "nothing to commit"
+          git commit -m "snapshot ${{ steps.have.outputs.date }} (cloud refresh, partial)" || echo "nothing to commit"
           git push
       - name: Build partial site
         if: steps.have.outputs.skip == 'false'
@@ -64,5 +64,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { echo "Cloud-safe fallback failed for ${{ steps.have.outputs.date }}."; echo; echo '```'; tail -n 60 fallback.log 2>/dev/null; echo '```'; } > body.md
-          gh issue create --title "Fallback refresh failed ${{ steps.have.outputs.date }}" --body-file body.md
+          { echo "Daily cloud refresh failed for ${{ steps.have.outputs.date }}."; echo; echo '```'; tail -n 60 fallback.log 2>/dev/null; echo '```'; } > body.md
+          gh issue create --title "Daily cloud refresh failed ${{ steps.have.outputs.date }}" --body-file body.md

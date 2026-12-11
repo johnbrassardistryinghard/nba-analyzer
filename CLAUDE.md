@@ -46,8 +46,9 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 ## Daily automation
 scripts/daily_update.ps1 (Task Scheduler "nba-update", 07:00): update → check → commit snapshot → nba site →
 (if remote) pull --rebase -X theirs, push, scripts/publish_pages.ps1 (docs/ → gh-pages, single force-pushed commit).
-GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = 13:30 UTC cloud-safe
-partial refresh if no snapshot today. docs/ is NOT tracked on main.
+GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = "Daily cloud refresh",
+the MAIN daily update since 2026-12-11 (owner: no PC needed): 11:00 UTC + 13:30 UTC retry, cloud-safe partial
+snapshot if none today. A local run is optional and upgrades the day to full. docs/ is NOT tracked on main.
 
 ## Status (update at the end of every session)
 The active work queue is **BACKLOG.md**; run `/next` to plan and build the top item.
@@ -102,7 +103,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       static/games_core.js must mirror games.py/props.py (tests/test_games.py node parity). Config season.yaml
       `games` (`nba games fit` → reports/games.md + games.json; margin SD kept at 12.5, not fitted: too noisy).
 - [x] Fallback fix (2026-12-11): first real cloud fallback run failed (CDN 403 → no schedule → freshness).
-      ESPN schedule fallback + id map; fallback.yml retries at 15:30 UTC; the local task also runs at logon
+      ESPN schedule fallback + id map; fallback.yml is now the main daily job (11:00 + 13:30 UTC); the optional
+      local task also runs at logon
       (daily_update.ps1 exits early if today's full snapshot is committed and pushed). Re-run
       `nba schedule install` on the PC; enable wake timers and sleep (not shut down) overnight.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
