@@ -1,5 +1,6 @@
-# Daily local job (run by Task Scheduler at 7:00 AM ET via `nba schedule install`).
+# Daily local job (run by Task Scheduler at 7:00 AM ET and at logon, via `nba schedule install`).
 # nba update -> nba check -> commit slim snapshot -> build site -> push + publish gh-pages (if a remote exists).
+# Already done today (full snapshot committed, nothing unpushed) -> exit 0 at once, so the logon trigger is cheap.
 # Exit code != 0 makes Task Scheduler retry (3x, 15 min apart).
 
 $ErrorActionPreference = "Continue"
@@ -16,6 +17,18 @@ function Write-Log([string]$msg) { "$(Get-Date -Format s) $msg" | Out-File -File
 function Invoke-Step([string]$cmd) {
     cmd /c "$cmd >> `"$log`" 2>&1"
     return $LASTEXITCODE
+}
+
+# Idempotent guard: the logon trigger fires on every sign-in.
+$meta = Join-Path $root "data\snapshots\$date\meta.json"
+if (Test-Path $meta) {
+    $coverage = (Get-Content $meta -Raw | ConvertFrom-Json).coverage
+    $dirty = git status --porcelain -- "data/snapshots/$date"
+    $ahead = if (git remote) { git rev-list --count "@{u}..HEAD" 2>$null } else { "0" }
+    if ($coverage -eq "full" -and -not $dirty -and "$ahead" -eq "0") {
+        Write-Log "today's full snapshot is already committed and pushed; nothing to do"
+        exit 0
+    }
 }
 
 Write-Log "=== daily update start ($date)"

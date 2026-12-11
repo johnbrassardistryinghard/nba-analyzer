@@ -12,7 +12,10 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - Percent stats are stored as fractions (0.276), never 27.6.
 - **Player ID = NBA PERSON_ID** (`player_id`, Int64). Sources without NBA IDs (BBRef, DARKO, LEBRON) map via name crosswalk (`clean/ids.py`) + `config/id_overrides.csv`; BBRef mappings persist in `data/ref/crosswalk_bbref.parquet`. Unmappable players get `player_key = h_<sha1>` (normalized name + birth year). Deviation from roadmap: name-hash is fallback only.
 - All network calls go through `ingest/http.py::Fetcher.cached` (token bucket, retries, disk cache in data/raw/<source>/<date>/). Basketball-Reference: max 20 req/min (we use 17) and 24 h cache.
-- stats.nba.com blocks cloud IPs: never call it from GitHub Actions. Cloud jobs use `--cloud-safe-only` (cdn.nba.com + BBRef + pbpstats).
+- stats.nba.com blocks cloud IPs: never call it from GitHub Actions. Cloud jobs use `--cloud-safe-only` (BBRef + pbpstats + ESPN).
+- cdn.nba.com 403s GitHub Actions runners (since 2026-12-11; sometimes works from Codespaces). `NbaLiveSource.fetch`
+  falls back to ESPN team schedules mapped onto `data/ref/schedule_ids.parquet` (committed; rewritten by any
+  successful CDN fetch). Unmapped games get `espn:<id>`. Verified 1230/1230 games identical to the CDN.
 - Pipelines are pure functions: DataFrame in, DataFrame out. **polars** everywhere; numpy only inside scipy/sklearn/scoring math.
 - Every new model function needs a pytest test with a hand-computed fixture (see tests/test_player.py).
 - Charts: Plotly, dark theme, one shared theme module; all charts via site/charts/quadrant.py or the shared theme.
@@ -98,5 +101,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       freezes snapshots/<date>/{games,injuries,props}.parquet before tip-off (never rewritten by `nba build`).
       static/games_core.js must mirror games.py/props.py (tests/test_games.py node parity). Config season.yaml
       `games` (`nba games fit` → reports/games.md + games.json; margin SD kept at 12.5, not fitted: too noisy).
+- [x] Fallback fix (2026-12-11): first real cloud fallback run failed (CDN 403 → no schedule → freshness).
+      ESPN schedule fallback + id map; fallback.yml retries at 15:30 UTC; the local task also runs at logon
+      (daily_update.ps1 exits early if today's full snapshot is committed and pushed). Re-run
+      `nba schedule install` on the PC; enable wake timers and sleep (not shut down) overnight.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

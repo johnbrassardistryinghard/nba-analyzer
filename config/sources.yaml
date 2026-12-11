@@ -13,7 +13,7 @@ sources:
     required: true             # a failure aborts a normal (non cloud-safe) run
   nba_live:
     enabled: true
-    cloud_safe: true           # cdn.nba.com
+    cloud_safe: true           # cdn.nba.com; 403 from cloud IPs -> ESPN team schedules (espn_schedule)
     requests_per_minute: 30
     burst: 2
     timeout_s: 60
@@ -55,6 +55,15 @@ sources:
     timeout_s: 30
     ttl_hours: 3
     max_retries: 2
+    required: false
+  espn_schedule:               # site.api.espn.com team schedules: nba_live's fallback when cdn.nba.com fails (cloud)
+    enabled: true
+    cloud_safe: true
+    requests_per_minute: 30    # 30 teams -> ~1 min, once per cache window
+    burst: 3
+    timeout_s: 30
+    ttl_hours: 3
+    max_retries: 3
     required: false
   csv_metrics:
     enabled: true

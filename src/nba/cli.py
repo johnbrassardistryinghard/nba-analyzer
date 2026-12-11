@@ -591,6 +591,10 @@ TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
       <Enabled>true</Enabled>
       <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>
     </CalendarTrigger>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <Delay>PT5M</Delay>
+    </LogonTrigger>
   </Triggers>
   <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings>
@@ -622,7 +626,8 @@ def render_task_xml(time: str = "07:00") -> str:
 
 @schedule_app.command("install")
 def schedule_install(time: str = typer.Option("07:00", help="Local time HH:MM (PC is on Eastern time).")) -> None:
-    """Register the daily task (wake-to-run, run-if-missed)."""
+    """Register the daily task (wake-to-run, run-if-missed, and at logon: the script exits early when today's
+    full snapshot is already committed and pushed)."""
     if sys.platform != "win32":
         console.print("Only Windows Task Scheduler is supported (see scripts/ for a launchd template).")
         raise typer.Exit(1)

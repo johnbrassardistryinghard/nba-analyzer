@@ -72,6 +72,8 @@ def ingest(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_only
             res.status[src.name] = f"ok ({len(tables)} tables)" if tables else "ok (no data for this mode)"
             if tables and getattr(src, "through", None):
                 res.status[src.name] += f", ratings through {src.through}"
+            if getattr(src, "schedule_source", "") == "espn":
+                res.status[src.name] += ", schedule from ESPN (cdn.nba.com failed)"
         except Exception as exc:
             res.status[src.name] = f"FAILED: {type(exc).__name__}: {exc}"[:300]
             log.error("source %s failed: %s", src.name, exc)

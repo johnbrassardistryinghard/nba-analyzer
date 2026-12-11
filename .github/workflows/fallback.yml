@@ -1,11 +1,14 @@
 name: Cloud-safe fallback
 # 13:30 UTC (8:30 AM EST): if the home machine did not publish today's snapshot, refresh from
-# cloud-safe sources only (cdn.nba.com, Basketball-Reference, pbpstats), commit a "partial"
+# cloud-safe sources only (Basketball-Reference, pbpstats, ESPN; cdn.nba.com 403s cloud IPs, so the
+# schedule comes from ESPN mapped onto data/ref/schedule_ids.parquet), commit a "partial"
 # snapshot and publish a site with a partial-refresh banner. NEVER calls stats.nba.com.
+# 15:30 UTC is a retry (GitHub can delay or drop scheduled runs); it skips if a snapshot exists.
 
 on:
   schedule:
     - cron: "30 13 * * *"
+    - cron: "30 15 * * *"
   workflow_dispatch:
 
 permissions: {}   # nothing by default; the job below asks for exactly what it needs
