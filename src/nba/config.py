@@ -182,6 +182,7 @@ class Season(BaseModel):
     weekly: Weekly | None = None
     trade: Trade | None = None
     games: Games | None = None
+    cloud_carry_forward: dict[str, list[str]] = {}
 
     @field_validator("tiers")
     @classmethod

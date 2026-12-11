@@ -105,6 +105,22 @@ def _map_bbref(bb: pl.DataFrame, ref: pl.DataFrame, tref: pl.DataFrame, prior_xw
     return bb, unmatched
 
 
+BBREF_PER_GAME_COLS = ["pts_pg", "reb_pg", "ast_pg", "stl_pg", "blk_pg", "tov_pg", "fga_pg", "fta_pg", "fg3a_pg"]
+BBREF_TEAM_COLS = ["ppg", "stl_pg", "blk_pg", "fga_pg", "fg3a_pg", "opp_ppg", "tov_pct", "opp_tov_pct",
+                   "ftr", "opp_efg_pct"]   # orb/drb %: stats.nba.com's definition differs (carried forward)
+
+
+def _fill(df: pl.DataFrame, src: pl.DataFrame, key: str, cols: list[str]) -> pl.DataFrame:
+    """Add `cols` from `src` (joined on `key`); where df already has a column, only its nulls are filled.
+    stats.nba.com values always win: BBRef only fills what is missing."""
+    cols = [c for c in cols if c in src.columns]
+    s = src.select(key, *[pl.col(c).alias(f"_f_{c}") for c in cols]).unique(key, keep="first")
+    out = df.join(s, on=key, how="left")
+    return out.with_columns(
+        (pl.coalesce(c, f"_f_{c}") if c in df.columns else pl.col(f"_f_{c}")).alias(c) for c in cols
+    ).drop([f"_f_{c}" for c in cols])
+
+
 def build_players(t: dict[str, pl.DataFrame], *, prior_xw: pl.DataFrame | None = None
                   ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
     tref = teams_ref()
@@ -134,12 +150,19 @@ def build_players(t: dict[str, pl.DataFrame], *, prior_xw: pl.DataFrame | None =
                 pl.col("age"),
             ).select("player_id", "bbref_id", "name", "team", "gp", "mpg", "age", *sel)
 
-    if "bbref_contracts" in t and "bbref_id" in players.columns:
-        c = t["bbref_contracts"].select("bbref_id", "salary", "contract_years", "remain_gtd")
-        players = players.join(c, on="bbref_id", how="left")   # two-way / 10-day deals: no row -> null salary
+    if "bbref_per_game" in t and "bbref_id" in players.columns:  # cloud runs: per-game box stats from BBRef
+        players = _fill(players, t["bbref_per_game"], "bbref_id", BBREF_PER_GAME_COLS)
 
     if "pbp_onoff" in t:
         players = players.join(t["pbp_onoff"], on="player_id", how="left")
+        if "on_net" in players.columns:  # on-court net rating per 100 = stats.nba.com NET_RATING
+            players = players.with_columns(
+                (pl.coalesce("net_rtg", "on_net") if "net_rtg" in players.columns else pl.col("on_net"))
+                .alias("net_rtg"))
+
+    if "bbref_contracts" in t and "bbref_id" in players.columns:
+        c = t["bbref_contracts"].select("bbref_id", "salary", "contract_years", "remain_gtd")
+        players = players.join(c, on="bbref_id", how="left")   # two-way / 10-day deals: no row -> null salary
 
     for key, df in t.items():
         if not key.startswith("metric_"):
@@ -186,6 +209,8 @@ def build_teams(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
     if "team_opp" in t:
         o = t["team_opp"].select(pl.col("team_id").cast(pl.Int64), pl.col("opp_pts").alias("opp_ppg"))
         teams = teams.join(o, on="team_id", how="left")
+    if "bbref_team" in t:  # cloud runs: team per-game and four factors from BBRef (fills only what is missing)
+        teams = _fill(teams, t["bbref_team"].rename({"team_bbref": "bbref"}), "bbref", BBREF_TEAM_COLS)
     for key, prefix in (("team_shotloc", ""), ("team_shotloc_opp", "opp_")):
         if key in t:
             teams = teams.join(t[key].select(pl.col("team_id").cast(pl.Int64), *_zone_cols(prefix)),

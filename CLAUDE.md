@@ -107,5 +107,10 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       local task also runs at logon
       (daily_update.ps1 exits early if today's full snapshot is committed and pushed). Re-run
       `nba schedule install` on the PC; enable wake timers and sleep (not shut down) overnight.
+- [x] Cloud snapshots complete (2026-12-11): a cloud run had shipped with no PPG/RPG/position/RAPM. Now BBRef
+      per-game + league page fill box/team stats (only what stats.nba.com did not); slow columns (position, draft,
+      RAPM, clutch, shot quality, team ORB/DRB%) carry forward from the newest FULL snapshot (clean/carry.py,
+      season.yaml `cloud_carry_forward`, meta.carried_forward); MIP prior from `history.score_season_cloud`.
+      Model Check "site stat columns present" fails a snapshot missing PPG/RPG/APG/STL/BLK/position/net_rtg.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

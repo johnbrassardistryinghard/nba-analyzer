@@ -86,6 +86,37 @@ def score_season(start_year: int, *, offline: bool = False, force: bool = False
     return players, teams
 
 
+def score_season_cloud(start_year: int, *, force: bool = False) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """A past season scored from cloud-safe sources only (BBRef advanced + per-game + league page, pbpstats):
+    what a cloud run can rebuild when the stats.nba.com history cache is missing. Same inputs as a cloud
+    current-season snapshot, so MIP deltas compare like with like. Cached in history/<season>-cloud/."""
+    from nba.ingest.http import Fetcher
+    cfg = season_cfg(start_year)
+    d = history_dir(f"{cfg.season}-cloud")
+    if not force and (d / "players.parquet").exists():
+        return pl.read_parquet(d / "players.parquet"), pl.read_parquet(d / "teams.parquet")
+    t = BbrefSource(Fetcher("bbref"), season=cfg, immutable_day=FOREVER).fetch(FOREVER)
+    try:
+        t |= PbpStatsSource(Fetcher("pbpstats"), season=cfg, immutable_day=FOREVER).fetch(FOREVER)
+    except Exception as exc:
+        log.warning("pbpstats %s failed: %s", cfg.season, exc)
+    xw = paths.ref_dir() / "crosswalk_bbref.parquet"
+    players_j, _, _ = build_players(t, prior_xw=pl.read_parquet(xw) if xw.exists() else None)
+    teams_j = build_teams(t)
+    if "bbref_team" in t:   # no schedule for a past season in the cloud: games played from the league page
+        g = t["bbref_team"].select(pl.col("team_bbref").alias("bbref"), pl.col("games").cast(pl.Int64))
+        teams_j = teams_j.join(g, on="bbref", how="left")
+    w = load_weights()
+    teams = score_teams(teams_j, w)
+    players = score_players(prepare_players(players_j, teams_j, cfg), w, cfg)
+    players = players.with_columns(pl.lit(cfg.season).alias("season"))
+    teams = teams.with_columns(pl.lit(cfg.season).alias("season"))
+    d.mkdir(parents=True, exist_ok=True)
+    players.write_parquet(d / "players.parquet")
+    teams.write_parquet(d / "teams.parquet")
+    return players, teams
+
+
 def awards_voting(start_year: int) -> pl.DataFrame:
     return BbrefSource(season=season_cfg(start_year)).awards_voting(start_year + 1) \
         .with_columns(pl.lit(season_str(start_year)).alias("season"))

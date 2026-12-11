@@ -897,7 +897,9 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                "h2h.html": "Pick any two players", "weights.html": "Build your own ranking",
                "trade.html": "Make a deal, re-simulate the season",
                "games.html": "Odds, spreads and player props"}
-    banner = "Cloud refresh: RAPM, lineups and shot quality update only on full (local) runs." \
+    cf = (D["meta"].get("carried_forward") or {}).get("from")
+    banner = (f"Cloud refresh: box scores are current; position, RAPM, clutch and shot quality as of {cf}."
+              if cf else "Cloud refresh: RAPM, lineups and shot quality update only on full (local) runs.") \
         if partial or coverage == "partial" else ""
 
     pages = {"index.html": ("Dashboard", page_dashboard),

@@ -1,7 +1,8 @@
 """Basketball-Reference. Max 20 requests/minute (we use ~17 and a 24 h cache).
 
-Only the season advanced page is needed daily (BPM/OBPM/DBPM, VORP, WS, PER,
-GS, Pos, rate stats). Team SRS/SOS are computed from game results instead.
+Daily: the season advanced page (BPM/OBPM/DBPM, VORP, WS, PER, GS, Pos, rate stats), plus for cloud runs
+(no stats.nba.com) the per-game page (PTS/REB/AST/...) and the league page (team per-game, opponent per-game,
+four factors). Team SRS/SOS are computed from game results instead.
 """
 
 from __future__ import annotations
@@ -23,11 +24,24 @@ NUMERIC = ["age", "games", "games_started", "mp", "per", "ts_pct", "fg3a_per_fga
            "ows", "dws", "ws", "ws_per_48", "obpm", "dbpm", "bpm", "vorp"]
 
 
-def parse_advanced(page: str) -> pl.DataFrame:
-    """Parse the advanced table; for traded players keep the season-total row (2TM/3TM)
-    but record the last team they played for."""
+PER_GAME = {"games": "games", "games_started": "games_started", "mp_per_g": "mp_per_g",
+            "pts_per_g": "pts_pg", "trb_per_g": "reb_pg", "ast_per_g": "ast_pg", "stl_per_g": "stl_pg",
+            "blk_per_g": "blk_pg", "tov_per_g": "tov_pg", "fga_per_g": "fga_pg", "fta_per_g": "fta_pg",
+            "fg3a_per_g": "fg3a_pg"}
+
+
+def _num(v: str | None) -> float | None:
+    try:
+        return float(v.replace(",", "").replace("+", "")) if v not in ("", None) else None
+    except ValueError:
+        return None
+
+
+def _parse_player_table(page: str, table_id: str, numeric: dict[str, str]) -> pl.DataFrame:
+    """One row per player from a BBRef league player table; for traded players keep the season-total row
+    (2TM/3TM) but record the last team they played for."""
     doc = lhtml.fromstring(page.replace("<!--", "").replace("-->", ""))
-    rows = doc.xpath('//table[@id="advanced"]/tbody/tr[not(contains(@class,"thead"))]')
+    rows = doc.xpath(f'//table[@id="{table_id}"]/tbody/tr[not(contains(@class,"thead"))]')
     out: dict[str, dict] = {}
     last_team: dict[str, str] = {}
     for tr in rows:
@@ -42,7 +56,6 @@ def parse_advanced(page: str) -> pl.DataFrame:
             if not team.endswith("TM"):
                 last_team[pid] = team
             continue
-        rec["bbref_id"] = pid
         out[pid] = rec
         if not team.endswith("TM"):
             last_team[pid] = team
@@ -50,14 +63,66 @@ def parse_advanced(page: str) -> pl.DataFrame:
     for pid, rec in out.items():
         r = {"bbref_id": pid, "name": rec.get("name_display", ""), "pos": rec.get("pos", ""),
              "team_bbref": last_team.get(pid, rec.get("team_name_abbr", ""))}
-        for k in NUMERIC:
-            v = rec.get(k, "")
-            try:
-                r[k] = float(v) if v not in ("", None) else None
-            except ValueError:
-                r[k] = None
+        r.update({alias: _num(rec.get(k)) for k, alias in numeric.items()})
         recs.append(r)
-    return pl.DataFrame(recs, schema_overrides={k: pl.Float64 for k in NUMERIC})
+    schema = {"bbref_id": pl.Utf8, "name": pl.Utf8, "pos": pl.Utf8, "team_bbref": pl.Utf8,
+              **{alias: pl.Float64 for alias in numeric.values()}}
+    return pl.DataFrame(recs, schema=schema)
+
+
+def parse_advanced(page: str) -> pl.DataFrame:
+    """The season advanced table (one row per player; traded players: total row, last team)."""
+    return _parse_player_table(page, "advanced", {k: k for k in NUMERIC})
+
+
+def parse_per_game(page: str) -> pl.DataFrame:
+    """The season per-game table -> pts_pg, reb_pg, ast_pg, stl_pg, blk_pg, tov_pg, fga_pg, fta_pg, fg3a_pg."""
+    return _parse_player_table(page, "per_game_stats", PER_GAME)
+
+
+TEAM_SCHEMA = {"team_bbref": pl.Utf8, "games": pl.Float64, "ppg": pl.Float64, "stl_pg": pl.Float64,
+               "blk_pg": pl.Float64, "fga_pg": pl.Float64, "fg3a_pg": pl.Float64, "opp_ppg": pl.Float64,
+               "tov_pct": pl.Float64, "opp_tov_pct": pl.Float64, "orb_pct": pl.Float64, "drb_pct": pl.Float64,
+               "ftr": pl.Float64, "opp_efg_pct": pl.Float64}
+
+
+def _team_rows(doc, table_id: str) -> dict[str, dict[str, float | None]]:
+    out = {}
+    for tr in doc.xpath(f'//table[@id="{table_id}"]/tbody/tr[not(contains(@class,"thead"))]'):
+        link = tr.xpath('./td[@data-stat="team"]/a/@href')
+        if not link:
+            continue
+        abbr = link[0].split("/teams/")[1].split("/")[0]
+        out[abbr] = {c.get("data-stat"): _num(c.text_content().strip()) for c in tr.xpath("./td")}
+    return out
+
+
+def parse_team_page(page: str) -> pl.DataFrame:
+    """League season page -> one row per team (BBRef abbreviation), in stats.nba.com units:
+    tov_pct = TOV / possessions (possessions = FGA + 0.44 FTA - ORB + TOV), rebound % and eFG% as fractions,
+    ftr = FTA / FGA. BBRef rebound % run ~0.04 below stats.nba.com's, so the join does not use them."""
+    doc = lhtml.fromstring(page.replace("<!--", "").replace("-->", ""))
+    tm, op, adv = (_team_rows(doc, t) for t in ("per_game-team", "per_game-opponent", "advanced-team"))
+
+    def tov_rate(r: dict, pre: str = "") -> float | None:
+        try:
+            poss = r[pre + "fga"] + 0.44 * r[pre + "fta"] - r[pre + "orb"] + r[pre + "tov"]
+            return round(r[pre + "tov"] / poss, 4)
+        except (KeyError, TypeError, ZeroDivisionError):
+            return None
+
+    def pct(v: float | None) -> float | None:
+        return None if v is None else round(v / 100, 4)
+
+    recs = []
+    for abbr, t in tm.items():
+        o, a = op.get(abbr, {}), adv.get(abbr, {})
+        recs.append({"team_bbref": abbr, "games": t.get("g"), "ppg": t.get("pts"), "stl_pg": t.get("stl"),
+                     "blk_pg": t.get("blk"), "fga_pg": t.get("fga"), "fg3a_pg": t.get("fg3a"),
+                     "opp_ppg": o.get("opp_pts"), "tov_pct": tov_rate(t), "opp_tov_pct": tov_rate(o, "opp_"),
+                     "orb_pct": pct(a.get("orb_pct")), "drb_pct": pct(a.get("drb_pct")),
+                     "ftr": a.get("fta_per_fga_pct"), "opp_efg_pct": a.get("opp_efg_pct")})
+    return pl.DataFrame(recs, schema=TEAM_SCHEMA)
 
 
 def _money(cell) -> float | None:
@@ -108,6 +173,17 @@ class BbrefSource:
         page = self.f.cached("advanced", {"url": url}, self.immutable_day or run_date, lambda: self.f.get(url).text,
                              kind="text", immutable=self.immutable_day is not None)
         out = {"bbref_advanced": parse_advanced(page)}
+        for key, path, parser in (("bbref_per_game", f"leagues/NBA_{self.season.bbref_year}_per_game.html",
+                                   parse_per_game),
+                                  ("bbref_team", f"leagues/NBA_{self.season.bbref_year}.html", parse_team_page)):
+            u = f"{BASE}/{path}"
+            try:  # additive: fills per-game and team stats when stats.nba.com is unavailable (cloud runs)
+                pg = self.f.cached(key.removeprefix("bbref_"), {"url": u}, self.immutable_day or run_date,
+                                   lambda u=u: self.f.get(u).text, kind="text",
+                                   immutable=self.immutable_day is not None)
+                out[key] = parser(pg)
+            except Exception as exc:
+                log.warning("bbref %s unavailable: %s", key, exc)
         if self.immutable_day is None:  # contracts are current-season only (not for history/backfill)
             curl = f"{BASE}/contracts/players.html"
             try:  # additive: a contracts failure must not cost us the advanced table

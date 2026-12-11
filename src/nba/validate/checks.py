@@ -10,6 +10,10 @@ import polars as pl
 from nba import paths
 from nba.config import load_weights
 
+# Columns the site shows on every player / team page. A snapshot without them renders blank stats
+# (2026-12-11: a cloud run without stats.nba.com shipped with no PPG/RPG/APG).
+SITE_PLAYER_COLS = ["pts_pg", "reb_pg", "ast_pg", "stl_pg", "blk_pg", "position", "net_rtg"]
+SITE_TEAM_COLS = ["ppg", "tov_pct", "orb_pct"]
 SCORE_COLS = ["offense_score", "defense_score", "impact_score", "workload_score", "two_way_score", "best_player"]
 
 
@@ -53,6 +57,14 @@ def run_checks(players: pl.DataFrame, teams: pl.DataFrame, meta: dict | None = N
     out.append(CheckResult("scores within 0–100", not bad, ", ".join(bad) or "ok"))
 
     out.append(CheckResult("30 teams", teams.height == 30, f"{teams.height} teams"))
+    if meta.get("coverage") != "backfill":   # backfilled days are rebuilt from date-filtered data by design
+        gaps = []
+        for c in SITE_PLAYER_COLS:
+            n = q[c].null_count() if c in q.columns else q.height
+            if n > 0.02 * max(q.height, 1):
+                gaps.append(f"{c} ({'absent' if c not in q.columns else f'{n} null'})")
+        gaps += [f"team.{c} (absent)" for c in SITE_TEAM_COLS if c not in teams.columns]
+        out.append(CheckResult("site stat columns present", not gaps, ", ".join(gaps) or "ok"))
     if {"w", "l"}.issubset(teams.columns):
         w_, l_ = int(teams["w"].sum() or 0), int(teams["l"].sum() or 0)
         out.append(CheckResult("team W total = L total", w_ == l_, f"W={w_} L={l_}"))

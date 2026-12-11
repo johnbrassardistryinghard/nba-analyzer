@@ -162,7 +162,12 @@ def write_awards(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> s
             from nba.history import score_season
             prev, _ = score_season(load_season().first_game_date.year - 1, offline=True)
         except Exception as exc:
-            log.warning("no prior season for MIP: %s", exc)
+            try:  # cloud runs have no stats.nba.com history cache: rebuild last season from BBRef + pbpstats
+                from nba.history import score_season_cloud
+                prev, _ = score_season_cloud(load_season().first_game_date.year - 1)
+                log.info("MIP prior season from cloud-safe sources (%s)", exc)
+            except Exception as exc2:
+                log.warning("no prior season for MIP: %s / %s", exc, exc2)
         simf = paths.snapshots_dir() / date.isoformat() / "sim.parquet"
         sim = pl.read_parquet(simf) if simf.exists() else None
         a = award_races(players, teams, load_weights(), load_season(), prev, sim=sim)
@@ -279,6 +284,12 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     players_j, rapm_status = add_rapm(players_j, ing.tables, through,
                                       fetch_new=not (backfill or cloud_safe_only), offline=offline)
     ing.status["rapm"] = rapm_status
+    carried = None
+    if cloud_safe_only and not backfill:  # no stats.nba.com: slow-moving columns from the newest full snapshot
+        from nba.clean.carry import carry_from_full
+        players_j, teams_j, carried = carry_from_full(players_j, teams_j, run_date,
+                                                      load_season().cloud_carry_forward)
+        log.info("carried forward %d columns from %s", len(carried["columns"]), carried["from"])
     schemas.players_joined.validate(players_j)
     schemas.teams_joined.validate(teams_j)
 
@@ -310,6 +321,8 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
         "unmatched_pct_bbref": round(100 * bb_unmatched / bb_rows, 2) if bb_rows else None,
         "network_calls": ing.network_calls, "cache_hits": ing.cache_hits,
     }
+    if carried is not None:
+        meta["carried_forward"] = carried
     snapshot.write_joined(run_date, players_j, teams_j)
     snapshot.write_snapshot(run_date, players, teams, meta)
     if "schedule" in ing.tables:          # sim first: the MVP voter model uses projected records

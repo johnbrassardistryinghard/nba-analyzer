@@ -50,7 +50,8 @@ def prepare_players(p: pl.DataFrame, teams: pl.DataFrame, season: Season) -> pl.
         (_c(p, "bbref_blk_pct") / 100).alias("blk_pct"),
         (gp / _c(p, "team_games")).clip(upper_bound=1.0).alias("availability"),
         ((_c(p, "deflections") + _c(p, "contested_shots")) / _c(p, "hustle_min") * 36).alias("hustle_per36"),
-        (_c(p, "from_year", pl.Int64) == start_year).alias("is_rookie"),
+        pl.coalesce(_c(p, "from_year", pl.Int64) == start_year,     # cloud runs: carried forward
+                    _c(p, "is_rookie", pl.Boolean)).alias("is_rookie"),
         pl.struct([c for c in ("position", "bbref_pos") if c in p.columns] or [pl.lit(None).alias("x")])
         .map_elements(lambda s: _pos_group(s.get("position"), s.get("bbref_pos")), return_dtype=pl.Utf8)
         .alias("pos_group"),
