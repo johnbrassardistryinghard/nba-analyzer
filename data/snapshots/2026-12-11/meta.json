@@ -1,0 +1,28 @@
+{
+  "snapshot_date": "2026-12-11",
+  "stats_through": "2026-12-10",
+  "coverage": "partial",
+  "sources": {
+    "nba_stats": "skipped (not cloud-safe)",
+    "nba_live": "ok (1 tables)",
+    "bbref": "ok (2 tables)",
+    "pbpstats": "ok (2 tables)",
+    "csv_metrics": "ok (no data for this mode)",
+    "darko": "ok (1 tables), ratings through 2026-12-08",
+    "espn": "ok (2 tables)",
+    "rapm": "no stints stored"
+  },
+  "freshness": "13 games from 2026-12-10 present",
+  "small_sample_method": "empirical_bayes",
+  "players": 492,
+  "qualified": 273,
+  "teams": 30,
+  "unmatched": 0,
+  "unmatched_pct_bbref": 0.0,
+  "network_calls": 0,
+  "cache_hits": 8,
+  "sim": "ok (0.5s)",
+  "lineups": "skipped (no config or no stints)",
+  "awards": "ok (3 awards)",
+  "games": "ok (no games today)"
+}
