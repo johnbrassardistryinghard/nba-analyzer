@@ -10,7 +10,7 @@
     "csv_metrics": "ok (no data for this mode)",
     "darko": "ok (1 tables), ratings through 2026-12-10",
     "espn": "ok (2 tables)",
-    "rapm": "no stints stored"
+    "rapm": "ok (355 games: 16 espn + 339 nba, lambda=2000; ESPN +16)"
   },
   "freshness": "13 games from 2026-12-10 present",
   "small_sample_method": "empirical_bayes",
@@ -29,14 +29,6 @@
       "draft_year",
       "draft_number",
       "is_rookie",
-      "rapm",
-      "rapm_o",
-      "rapm_d",
-      "rapm_se",
-      "rapm_off_poss",
-      "xrapm",
-      "xrapm_o",
-      "xrapm_d",
       "clutch_min",
       "clutch_pts",
       "clutch_pm",
@@ -61,7 +53,7 @@
     ]
   },
   "sim": "ok (0.2s)",
-  "lineups": "skipped (no config or no stints)",
+  "lineups": "ok (1003 units)",
   "awards": "ok (7 awards)",
   "games": "ok (no games today)"
 }
