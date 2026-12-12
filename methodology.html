@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="stylesheet" href="site.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav><a href="index.html" class="">Dashboard</a><a href="thisweek.html" class="">This Week</a><a href="games.html" class="">Games</a><a href="team.html" class="">My Team</a><a href="players.html" class="">Players</a><a href="weights.html" class="">Weights</a><a href="value.html" class="">Value</a><a href="money.html" class="">Money</a><a href="roles.html" class="">Roles</a><a href="awards.html" class="">Awards</a><a href="teams.html" class="">Teams</a><a href="outlook.html" class="">Outlook</a><a href="trade.html" class="">Trade</a><a href="quadrants.html" class="">Quadrants</a><a href="explore.html" class="">Explore</a><a href="h2h.html" class="">Compare</a><a href="methodology.html" class="on">Methodology</a></nav>
+  <span class="live"><i></i>Thru Dec 11</span>
+</header>
+
+<main>
+<div class="pagehead"><div class="kicker">How every number is built</div><h1>Methodology</h1></div>
+
+<div class="grid">
+
+<section class="wide ">
+  <h2>How scores work</h2>
+  <p>Every score is a 0–100 composite: each metric is converted to a percentile among <b>qualified</b> players (≥ 12 games and ≥ 15 MPG, pro-rated early in the season), multiplied by its weight, and averaged. Direction −1 means lower is better. Defense is percentiled within position (G/F/C).</p><p>Small samples: <b>empirical_bayes</b>. Each rate stat is shrunk toward its position group's average by w = minutes / (minutes + k), with k estimated from split-half reliability (or a method-of-moments fit). Values of k below.</p><p>RAPM is our own ridge regression on lineup stints from play-by-play (stats.nba.com rotations on local runs, ESPN play-by-play on cloud runs: the two agree at r = 0.996, see reports/rapm_espn.md); xRAPM uses a BPM prior and is labelled separately. All weights live in config/weights.yaml — this page is generated from it.</p>
+  
+</section>
+
+<section class="wide ">
+  <h2>Impact data sources</h2>
+  <p><b>DARKO</b> (Kostya Medvedovsky, <a href="https://www.darko.app">darko.app</a>) is pulled automatically every day and shown on player pages.</p><p><b>LEBRON</b> (BBall Index) is subscription data and is never published here. The owner exports it from BBall Index's LEBRON database (or Fanspo's LEBRON tool) and saves the CSV to their Downloads folder; the daily update imports it and uses it only inside the impact ensemble. Without it the ensemble re-weights its other members (DARKO, our RAPM, BPM).</p>
+  
+</section>
+
+<section class=" ">
+  <h2>Player Offense</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>pts_pg</td><td>20.0%</td><td>+1</td><td>Points per game</td></tr><tr><td>ts_pct</td><td>15.0%</td><td>+1</td><td>True shooting %</td></tr><tr><td>ast_pg</td><td>15.0%</td><td>+1</td><td>Assists per game</td></tr><tr><td>obpm</td><td>20.0%</td><td>+1</td><td>Offensive Box Plus/Minus (BBRef)</td></tr><tr><td>ows</td><td>10.0%</td><td>+1</td><td>Offensive Win Shares (BBRef)</td></tr><tr><td>usg_pct</td><td>10.0%</td><td>+1</td><td>Usage rate</td></tr><tr><td>tov_pct</td><td>10.0%</td><td>−1</td><td>Turnover % (lower is better)</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Player Impact</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>bpm</td><td>25.0%</td><td>+1</td><td>Box Plus/Minus</td></tr><tr><td>vorp</td><td>20.0%</td><td>+1</td><td>Value over replacement (derived from BPM; Phase 3 demotes it)</td></tr><tr><td>ws_per_48</td><td>20.0%</td><td>+1</td><td>Win Shares per 48</td></tr><tr><td>per</td><td>25.0%</td><td>+1</td><td>Player Efficiency Rating</td></tr><tr><td>on_off</td><td>10.0%</td><td>+1</td><td>On-court minus off-court net rating (pbpstats)</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Player Defense</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>dbpm</td><td>30.0%</td><td>+1</td><td>Defensive BPM</td></tr><tr><td>dws_per_48</td><td>15.0%</td><td>+1</td><td>Defensive Win Shares per 48</td></tr><tr><td>stl_pct</td><td>12.5%</td><td>+1</td><td>Steal %</td></tr><tr><td>blk_pct</td><td>12.5%</td><td>+1</td><td>Block %</td></tr><tr><td>drb_pct</td><td>10.0%</td><td>+1</td><td>Defensive rebound %</td></tr><tr><td>hustle_per36</td><td>10.0%</td><td>+1</td><td>Deflections + contested shots per 36</td></tr><tr><td>dfg_diff</td><td>10.0%</td><td>−1</td><td>Opponent FG% vs expected when defended (lower is better)</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Player Impact Ensemble</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>impact_ensemble</td><td>75.0%</td><td>+1</td><td>Impact ensemble (pts/100, BPM units)</td></tr><tr><td>ensemble_vorp</td><td>15.0%</td><td>+1</td><td>Ensemble value over replacement (volume)</td></tr><tr><td>ws_per_48</td><td>10.0%</td><td>+1</td><td>Win Shares per 48 (team-success anchored)</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Player Workload</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>mpg</td><td>40.0%</td><td>+1</td><td>Minutes per game</td></tr><tr><td>availability</td><td>25.0%</td><td>+1</td><td>Games played / team games</td></tr><tr><td>usg_pct</td><td>20.0%</td><td>+1</td><td>Usage rate</td></tr><tr><td>total_min</td><td>15.0%</td><td>+1</td><td>Total minutes</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Best Player</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>offense_score</td><td>35.0%</td><td>+1</td><td>Offense score</td></tr><tr><td>defense_score</td><td>20.0%</td><td>+1</td><td>Defense score</td></tr><tr><td>impact_score</td><td>35.0%</td><td>+1</td><td>Impact score</td></tr><tr><td>workload_score</td><td>10.0%</td><td>+1</td><td>Workload score</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Team Offense</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>ortg</td><td>40.0%</td><td>+1</td><td>Offensive rating</td></tr><tr><td>efg_pct</td><td>20.0%</td><td>+1</td><td>Effective FG%</td></tr><tr><td>tov_pct</td><td>15.0%</td><td>−1</td><td>Turnover %</td></tr><tr><td>orb_pct</td><td>15.0%</td><td>+1</td><td>Offensive rebound %</td></tr><tr><td>ftr</td><td>5.0%</td><td>+1</td><td>Free-throw rate</td></tr><tr><td>ppg</td><td>5.0%</td><td>+1</td><td>Points per game</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Team Defense</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>drtg</td><td>40.0%</td><td>−1</td><td>Defensive rating</td></tr><tr><td>opp_efg_pct</td><td>20.0%</td><td>−1</td><td>Opponent eFG%</td></tr><tr><td>opp_tov_pct</td><td>15.0%</td><td>+1</td><td>Opponent turnover % forced</td></tr><tr><td>drb_pct</td><td>10.0%</td><td>+1</td><td>Defensive rebound %</td></tr><tr><td>stl_pg</td><td>7.5%</td><td>+1</td><td>Steals per game</td></tr><tr><td>blk_pg</td><td>7.5%</td><td>+1</td><td>Blocks per game</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Team Power</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>win_pct</td><td>30.0%</td><td>+1</td><td>Win %</td></tr><tr><td>net_rtg</td><td>35.0%</td><td>+1</td><td>Net rating</td></tr><tr><td>srs</td><td>35.0%</td><td>+1</td><td>Simple Rating System (computed from game results)</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Most Valuable</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>vorp</td><td>25.0%</td><td>+1</td><td>VORP</td></tr><tr><td>ws</td><td>20.0%</td><td>+1</td><td>Win Shares</td></tr><tr><td>on_off</td><td>15.0%</td><td>+1</td><td>On-off net</td></tr><tr><td>team_load</td><td>25.0%</td><td>+1</td><td>Share of team minutes/points/assists</td></tr><tr><td>team_win_pct</td><td>5.0%</td><td>+1</td><td>Team win %</td></tr><tr><td>availability</td><td>10.0%</td><td>+1</td><td>Availability</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Role Player</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>impact_score</td><td>35.0%</td><td>+1</td><td>Impact</td></tr><tr><td>defense_score</td><td>25.0%</td><td>+1</td><td>Defense</td></tr><tr><td>ts_rel</td><td>20.0%</td><td>+1</td><td>TS% minus league average</td></tr><tr><td>coach_trust</td><td>20.0%</td><td>+1</td><td>MPG and games-started share</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Roy</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>production</td><td>50.0%</td><td>+1</td><td>PTS/REB/AST composite</td></tr><tr><td>best_player</td><td>30.0%</td><td>+1</td><td>Best Player score</td></tr><tr><td>impact_score</td><td>10.0%</td><td>+1</td><td>Impact</td></tr><tr><td>availability</td><td>10.0%</td><td>+1</td><td>Availability</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Mip</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>best_player_delta</td><td>60.0%</td><td>+1</td><td>Best Player change vs last season</td></tr><tr><td>bpm_delta</td><td>25.0%</td><td>+1</td><td>BPM change</td></tr><tr><td>mpg_delta</td><td>15.0%</td><td>+1</td><td>Minutes change</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Dpoy</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>defense_score</td><td>30.0%</td><td>+1</td><td>Position-adjusted defense score</td></tr><tr><td>dbpm</td><td>20.0%</td><td>+1</td><td>Defensive BPM (league-wide, not by position)</td></tr><tr><td>rapm_d</td><td>15.0%</td><td>+1</td><td>RAPM defense (current season only)</td></tr><tr><td>dws</td><td>17.0%</td><td>+1</td><td>Defensive Win Shares (volume)</td></tr><tr><td>blk_pct</td><td>9.0%</td><td>+1</td><td>Block % (rim protection)</td></tr><tr><td>total_min</td><td>9.0%</td><td>+1</td><td>Total minutes (defensive volume)</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Clutch</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead><tbody><tr><td>clutch_pm_per36</td><td>40.0%</td><td>+1</td><td>Clutch +/- per 36</td></tr><tr><td>clutch_pts</td><td>30.0%</td><td>+1</td><td>Clutch points</td></tr><tr><td>clutch_ts_pct</td><td>30.0%</td><td>+1</td><td>Clutch TS%</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>MVP voter model</h2>
+  <p>Fit to real MVP ballots (2017-18 to 2025-26). Out of sample it picked <b>7 of 9</b> winners (our 'who deserves it' ranking: 2 of 9); top-5 overlap 0.78 vs 0.67. Voters reward scoring volume, team seed and record on top of impact. Our percentile scores also compress the elite tier, so they under-sell historic seasons (huge VORP/BPM).</p><p>Weights on within-season z-scores:</p><div class="tablewrap"><table class="data"><tbody><tr><td>Points per game</td><td>+0.65</td></tr><tr><td>Conference seed</td><td>+0.50</td></tr><tr><td>BPM</td><td>+0.47</td></tr><tr><td>VORP (full-season pace)</td><td>+0.40</td></tr><tr><td>Team win %</td><td>+0.38</td></tr><tr><td>Best Player score</td><td>+0.37</td></tr><tr><td>Most Valuable score</td><td>+0.34</td></tr><tr><td>Best player on his team</td><td>+0.21</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>Lineups</h2>
+  <p>Built from our play-by-play stints (the same ones RAPM uses). Net rating = points scored minus allowed per 100 possessions with that unit on the floor. <b>Expected</b> = the sum of the five players' RAPM (for pairs and trios: the five who were actually out there with them). Fitting RAPM on the first half of the season and predicting the second, Expected beats a unit's own earlier net rating for both five-man units and pairs (reports/lineups.md), so team pages rank by it. Closing = the last 5 minutes of the 4th quarter and overtime with the score within 5.</p>
+  
+</section>
+
+<section class=" ">
+  <h2>Trade machine</h2>
+  <p>A team's minutes-weighted sum of player impact (our impact ensemble, points per 100) tracks its net rating closely, at about 1.36 points of net rating per point of summed impact. So a player is worth 1.36 × (impact − replacement level -0.98) × minutes per game ÷ 48 to his team's rating; a trade moves those values, with replacement-level players covering the minutes in between. The season is then re-simulated in your browser with the same random draws before and after (the browser simulation matches the published one within about 0.2 wins). Tested out of sample on real changes in who played (injuries, rotations): between the two halves of the season so far it predicts the change in each team's margin with r ≈ 0.49 (reports/trade.md). Salaries: a simplified 125% + $250k matching check, shown as a warning only.</p>
+  
+</section>
+
+<section class=" ">
+  <h2>Games: odds and props</h2>
+  <p>Each game's margin comes from the two teams' ratings (the season simulation's: net rating regressed to the mean plus a little recent form), scaled by the expected pace, plus home court, minus 1.5 points for a team on the second night of a back-to-back. Win probability = Φ(margin ÷ 12.5). The total uses each offense against the other defense, both regressed toward the league average. Players ruled out on ESPN's injury report (Out, Doubtful) cost their team their trade-machine value times the share of games they have played. The prediction is frozen each morning with the sportsbook line ESPN shows, so the live record compares both against final scores. Player props = recent minutes (recency-weighted) × season per-minute production × the game's pace, with a negative-binomial spread fitted to this season's games. Tested walk-forward (reports/games.md): the game model beats 'better record wins' and 'home team' on Brier score; the props are about as accurate as a season average, because minutes and news, not box scores, are where the real edge is.</p>
+  
+</section>
+
+<section class=" ">
+  <h2>This Week</h2>
+  <p>Every snapshot is kept, so This Week compares today's with the latest one at least 7 days older. Risers and fallers = change in Best Player score, among players ranked in the top 150 at either date (deep-bench swings are mostly noise). A score can move without the player playing: percentiles shift when others play, and RAPM is refit every day. Week lines (PTS / REB / AST) come from the game log. A Monday post freezes each week in posts/ as published. Across the season so far, one week's change predicts the next week's slightly in reverse (reports/weekly.md), so a rise is news, not a forecast.</p>
+  
+</section>
+
+<section class=" ">
+  <h2>Shot quality</h2>
+  <p>From stats.nba.com shot locations in five zones (rim, paint, mid-range, corner 3, above-the-break 3; backcourt heaves left out). <b>Expected eFG</b> = the eFG% a league-average shooter would post on the same shots (league FG% in each zone). <b>Shot selection</b> = expected eFG minus the league's; <b>shot making</b> = actual eFG on those shots minus expected, multiplied by FGA ÷ (FGA + 780). Split by date, selection is very stable (half-season r ≈ 0.85) while making barely carries over (≈ 0.13), which sets that shrinkage; first-half expected eFG predicts second-half eFG better than first-half eFG itself (reports/shot_quality.md). Teams get the same for their offense and for the shots they allow. Both are in eFG% points.</p>
+  
+</section>
+
+<section class=" ">
+  <h2>Moneyball</h2>
+  <p>WAR = our impact-ensemble VORP × 2.7 (Basketball-Reference's VORP-to-wins convention), at full-season pace. The market price of a win = league salary above the minimum ÷ wins above replacement, over players who have played. Worth = the minimum ($1.36M) + WAR × that price, so total worth equals total salary. Salaries come from Basketball-Reference's contracts page. This is a valuation, not a prediction: nothing here is tested out of sample (reports/moneyball.md).</p>
+  
+</section>
+
+<section class=" ">
+  <h2>Weights Studio</h2>
+  <p>The <a href="weights.html">Weights Studio</a> rebuilds every Best Player score in your browser from the same 0–100 metric inputs the published rankings use, with your own block and metric weights. At the default weights it reproduces the published scores (a test checks this to within 0.05). Presets live in config/presets.yaml and never change config/weights.yaml. <b>Front Office</b> is fit to winning: the block weights that best predict a roster's net rating the next season. Tested on seasons the fit never saw, it scores r = 0.782 vs 0.781 for our default, a near tie, so the default stays (reports/front_office.md).</p>
+  
+</section>
+
+<section class=" ">
+  <h2>Shrinkage k (minutes)</h2>
+  <div class="tablewrap"><table class="data"><thead><tr><th>metric</th><th>type</th><th>method</th><th>k</th><th>reliability</th></tr></thead><tbody><tr><td>pts_pg</td><td>per_game</td><td>split_half</td><td>57</td><td>0.826</td></tr><tr><td>ast_pg</td><td>per_game</td><td>split_half</td><td>42</td><td>0.865</td></tr><tr><td>ts_pct</td><td>rate</td><td>split_half</td><td>590</td><td>0.315</td></tr><tr><td>tov_pct</td><td>rate</td><td>split_half</td><td>276</td><td>0.495</td></tr><tr><td>usg_pct</td><td>rate</td><td>split_half</td><td>25</td><td>0.921</td></tr><tr><td>obpm</td><td>rate</td><td>moments</td><td>260</td><td>0.626</td></tr><tr><td>bpm</td><td>rate</td><td>moments</td><td>291</td><td>0.599</td></tr><tr><td>ws_per_48</td><td>rate</td><td>moments</td><td>246</td><td>0.639</td></tr><tr><td>per</td><td>rate</td><td>moments</td><td>241</td><td>0.643</td></tr><tr><td>on_off</td><td>rate</td><td>moments</td><td>5000</td><td>—</td></tr><tr><td>dbpm</td><td>rate</td><td>moments</td><td>160</td><td>0.731</td></tr><tr><td>dws_per_48</td><td>rate</td><td>moments</td><td>88</td><td>0.832</td></tr><tr><td>stl_pct</td><td>rate</td><td>split_half</td><td>385</td><td>0.413</td></tr><tr><td>blk_pct</td><td>rate</td><td>split_half</td><td>76</td><td>0.781</td></tr><tr><td>drb_pct</td><td>rate</td><td>split_half</td><td>52</td><td>0.838</td></tr><tr><td>hustle_per36</td><td>rate</td><td>moments</td><td>327</td><td>0.571</td></tr><tr><td>dfg_diff</td><td>rate</td><td>moments</td><td>1450</td><td>0.231</td></tr><tr><td>pie</td><td>rate</td><td>moments</td><td>195</td><td>0.690</td></tr><tr><td>net_rtg</td><td>rate</td><td>moments</td><td>287</td><td>0.602</td></tr><tr><td>off_rtg</td><td>rate</td><td>moments</td><td>929</td><td>0.319</td></tr><tr><td>def_rtg</td><td>rate</td><td>moments</td><td>445</td><td>0.495</td></tr><tr><td>stl_pg</td><td>per_game</td><td>split_half</td><td>385</td><td>0.413</td></tr><tr><td>blk_pg</td><td>per_game</td><td>split_half</td><td>76</td><td>0.781</td></tr></tbody></table></div>
+  
+</section>
+
+<section class=" ">
+  <h2>RAPM settings</h2>
+  <pre>bpm_prior_scale: 0.5
+cv_folds: 5
+espn_max_invalid_share: 0.1
+espn_score_tolerance: 3.0
+lambda: 2000.0
+lambda_grid:
+- 250.0
+- 500.0
+- 1000.0
+- 2000.0
+- 4000.0
+- 8000.0
+- 16000.0
+min_poss_reliable: 1000.0
+</pre>
+  
+</section>
+
+<section class="wide ">
+  <h2>Backtest (latest)</h2>
+  <pre># Backtest report — 2026-12-09
+
+Model scored on completed seasons with the current weights (history.py). weights.yaml is NOT modified.
+
+## Best Player blend weights
+
+| component | hand-set | optimized (all seasons) |
+|---|---|---|
+| offense_score | 0.35 | 0.59 |
+| defense_score | 0.20 | 0.31 |
+| impact_score | 0.35 | 0.05 |
+| workload_score | 0.10 | 0.05 |
+
+## Season → next season
+
+team_r = correlation of minutes-weighted roster Best Player (season s) with team net rating (s+1).
+team_r_opt_cv = optimized on the OTHER seasons only (honest out-of-sample).
+player_rho = Spearman of Best Player (s) with BPM (s+1), qualified both seasons (partly circular).
+
+| season | team_r_hand | team_r_opt_insample | team_r_opt_cv | player_rho_hand | player_rho_opt |
+|---|---|---|---|---|---|
+| 2017-18 | 0.850 | 0.849 | 0.846 | 0.683 | 0.640 |
+| 2018-19 | 0.775 | 0.785 | 0.749 | 0.712 | 0.697 |
+| 2019-20 | 0.804 | 0.818 | 0.817 | 0.693 | 0.677 |
+| 2020-21 | 0.660 | 0.658 | 0.658 | 0.661 | 0.627 |
+| 2021-22 | 0.747 | 0.769 | 0.768 | 0.753 | 0.720 |
+| 2022-23 | 0.811 | 0.804 | 0.802 | 0.755 | 0.720 |
+| 2023-24 | 0.814 | 0.834 | 0.834 | 0.687 | 0.654 |
+| 2024-25 | 0.786 | 0.792 | 0.782 | 0.683 | 0.656 |
+| **mean** | 0.781 | 0.789 | 0.782 | 0.703 | 0.674 |
+
+## Awards (same season, vs actual voting)
+
+| award | mean top-5 overlap | winner hit rate |
+|---|---|---|
+| DPOY | 0.60 | 0.11 |
+| MVP | 0.64 | 0.22 |
+
+| season | award | overlap | winner | model top 3 | actual top 3 |
+|---|---|---|---|---|---|
+| 2017-18 | MVP | 0.600 | False | anthony davis, james harden, giannis antetokounmpo | james harden, lebron james, anthony davis |
+| 2017-18 | DPOY | 0.400 | False | ben simmons, anthony davis, rudy gobert | rudy gobert, joel embiid, anthony davis |
+| 2018-19 | MVP | 0.800 | False | james harden, giannis antetokounmpo, paul george | giannis antetokounmpo, james harden, paul george |
+| 2018-19 | DPOY | 0.600 | False | giannis antetokounmpo, rudy gobert, james harden | rudy gobert, giannis antetokounmpo, paul george |
+| 2019-20 | MVP | 0.600 | False | james harden, giannis antetokounmpo, lebron james | giannis antetokounmpo, lebron james, james harden |
+| 2019-20 | DPOY | 0.800 | False | anthony davis, bam adebayo, giannis antetokounmpo | giannis antetokounmpo, anthony davis, rudy gobert |
+| 2020-21 | MVP | 0.600 | False | giannis antetokounmpo, nikola jokic, stephen curry | nikola jokic, joel embiid, stephen curry |
+| 2020-21 | DPOY | 0.600 | True | rudy gobert, giannis antetokounmpo, draymond green | rudy gobert, ben simmons, draymond green |
+| 2021-22 | MVP | 0.600 | False | giannis antetokounmpo, nikola jokic, joel embiid | nikola jokic, joel embiid, giannis antetokounmpo |
+| 2021-22 | DPOY | 0.200 | False | giannis antetokounmpo, robert williams, evan mobley | marcus smart, mikal bridges, rudy gobert |
+| 2022-23 | MVP | 0.800 | False | shai gilgeous alexander, joel embiid, nikola jokic | joel embiid, nikola jokic, giannis antetokounmpo |
+| 2022-23 | DPOY | 0.600 | False | nic claxton, evan mobley, draymond green | jaren jackson, brook lopez, evan mobley |
+| 2023-24 | MVP | 0.800 | False | shai gilgeous alexander, giannis antetokounmpo, nikola jokic | nikola jokic, shai gilgeous alexander, luka doncic |
+| 2023-24 | DPOY | 0.600 | False | victor wembanyama, shai gilgeous alexander, giannis antetokounmpo | rudy gobert, victor wembanyama, bam adebayo |
+| 2024-25 | MVP | 0.600 | True | shai gilgeous alexander, giannis antetokounmpo, nikola jokic | shai gilgeous alexander, nikola jokic, giannis antetokounmpo |
+| 2024-25 | DPOY | 0.800 | False | shai gilgeous alexander, amen thompson, draymond green | evan mobley, dyson daniels, draymond green |
+| 2025-26 | MVP | 0.400 | True | shai gilgeous alexander, nikola jokic, tyrese maxey | shai gilgeous alexander, nikola jokic, victor wembanyama |
+| 2025-26 | DPOY | 0.800 | False | scottie barnes, victor wembanyama, ausar thompson | victor wembanyama, chet holmgren, ausar thompson |
+</pre>
+  
+</section>
+
+</div>
+
+</main>
+<footer>Updated Dec 12, 2026 07:02 · stats through 2026-12-11 · 0 games added · coverage: full · <a href="methodology.html">Methodology</a>
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="site.js"></script>
+
+</body>
+</html>

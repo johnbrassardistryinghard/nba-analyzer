@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weights Studio · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="stylesheet" href="site.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav><a href="index.html" class="">Dashboard</a><a href="thisweek.html" class="">This Week</a><a href="games.html" class="">Games</a><a href="team.html" class="">My Team</a><a href="players.html" class="">Players</a><a href="weights.html" class="on">Weights</a><a href="value.html" class="">Value</a><a href="money.html" class="">Money</a><a href="roles.html" class="">Roles</a><a href="awards.html" class="">Awards</a><a href="teams.html" class="">Teams</a><a href="outlook.html" class="">Outlook</a><a href="trade.html" class="">Trade</a><a href="quadrants.html" class="">Quadrants</a><a href="explore.html" class="">Explore</a><a href="h2h.html" class="">Compare</a><a href="methodology.html" class="">Methodology</a></nav>
+  <span class="live"><i></i>Thru Dec 11</span>
+</header>
+
+<main>
+<div class="pagehead"><div class="kicker">Build your own ranking</div><h1>Weights Studio</h1></div>
+
+<div class="studio">
+  <aside class="wpanel">
+    <h2>Presets</h2>
+    <div class="presets" id="presets"></div>
+    <p class="muted" id="pnote"></p>
+    <h2 style="margin-top:18px">Your weights</h2>
+    <div id="blocks"></div>
+    <div class="wbtns"><button id="reset" class="wbtn">Reset to default</button><button id="share" class="wbtn">Copy share link</button></div>
+    <p class="muted" id="copied"></p>
+  </aside>
+  <div class="wresults">
+    <div class="controls">
+      <input id="q" placeholder="Search player…">
+      <select id="team"><option value="">All teams</option></select>
+      <select id="pos"><option value="">All positions</option><option>G</option><option>F</option><option>C</option></select>
+      <label><input type="checkbox" id="qual" checked> Qualified only</label>
+      <span id="count" class="muted"></span>
+    </div>
+    <div class="movers" id="movers"></div>
+    <div class="tablewrap"><table class="data" id="wtable"><thead></thead><tbody></tbody></table></div>
+    <p class="cap">Every score is rebuilt in your browser from the same 0–100 metric inputs the published rankings use
+      (percentiles vs qualified players, after small-sample shrinkage; defense within position). At the default
+      weights it reproduces the published Best Player score. Δ = places gained or lost vs the default ranking.</p>
+  </div>
+</div>
+
+</main>
+<footer>Updated Dec 12, 2026 07:02 · stats through 2026-12-11 · 0 games added · coverage: full · <a href="methodology.html">Methodology</a>
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="site.js"></script>
+<script src="data/players.js"></script><script src="studio_core.js"></script><script src="data/studio.js"></script><script>NBA.studioPage();</script>
+</body>
+</html>

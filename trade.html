@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Machine · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="stylesheet" href="site.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav><a href="index.html" class="">Dashboard</a><a href="thisweek.html" class="">This Week</a><a href="games.html" class="">Games</a><a href="team.html" class="">My Team</a><a href="players.html" class="">Players</a><a href="weights.html" class="">Weights</a><a href="value.html" class="">Value</a><a href="money.html" class="">Money</a><a href="roles.html" class="">Roles</a><a href="awards.html" class="">Awards</a><a href="teams.html" class="">Teams</a><a href="outlook.html" class="">Outlook</a><a href="trade.html" class="on">Trade</a><a href="quadrants.html" class="">Quadrants</a><a href="explore.html" class="">Explore</a><a href="h2h.html" class="">Compare</a><a href="methodology.html" class="">Methodology</a></nav>
+  <span class="live"><i></i>Thru Dec 11</span>
+</header>
+
+<main>
+<div class="pagehead"><div class="kicker">Make a deal, re-simulate the season</div><h1>Trade Machine</h1></div>
+
+<div class="controls tctl">
+  <select id="ta" aria-label="Team 1"></select>
+  <select id="tb" aria-label="Team 2"></select>
+  <select id="tc" aria-label="Team 3 (optional)"></select>
+  <button id="reset" class="wbtn">Clear trade</button><button id="share" class="wbtn">Copy share link</button>
+  <span class="muted" id="copied"></span>
+</div>
+<div class="tcols" id="tcols"></div>
+<div class="tsum" id="tsum"></div>
+<section class="wide"><h2>Rest-of-season outlook</h2><div id="tres"></div></section>
+<p class="cap">How it works: each player's number is what he adds to his team's rating (points per 100 over a
+  replacement-level player) at his minutes per game: our impact ensemble, scaled by how team net rating tracks the
+  minutes-weighted sum of its players' impact. A trade moves those numbers; the minutes a player brings or frees
+  come from / go to replacement-level players. The salary check is a simplified rule (incoming ≤ 125% of outgoing +
+  $250k); aprons, cap space and exceptions are not modeled. See Methodology and reports/trade.md.</p>
+
+</main>
+<footer>Updated Dec 12, 2026 07:02 · stats through 2026-12-11 · 0 games added · coverage: full · <a href="methodology.html">Methodology</a>
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="site.js"></script>
+<script src="sim_core.js"></script><script src="data/trade.js"></script><script>NBA.tradePage();</script>
+</body>
+</html>

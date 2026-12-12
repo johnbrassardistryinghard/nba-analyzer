@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will Richard · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="stylesheet" href="../site.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav><a href="../index.html" class="">Dashboard</a><a href="../thisweek.html" class="">This Week</a><a href="../games.html" class="">Games</a><a href="../team.html" class="">My Team</a><a href="../players.html" class="">Players</a><a href="../weights.html" class="">Weights</a><a href="../value.html" class="">Value</a><a href="../money.html" class="">Money</a><a href="../roles.html" class="">Roles</a><a href="../awards.html" class="">Awards</a><a href="../teams.html" class="">Teams</a><a href="../outlook.html" class="">Outlook</a><a href="../trade.html" class="">Trade</a><a href="../quadrants.html" class="">Quadrants</a><a href="../explore.html" class="">Explore</a><a href="../h2h.html" class="">Compare</a><a href="../methodology.html" class="">Methodology</a></nav>
+  <span class="live"><i></i>Thru Dec 11</span>
+</header>
+
+<main>
+
+<div class="hero" style="--tc:#FFC72C;margin-bottom:18px">
+  <img class="watermark" src="https://cdn.nba.com/logos/nba/1610612744/global/D/logo.svg" alt="" onerror="this.remove()">
+  <div class="info">
+    <div class="eyebrow"><img src="https://cdn.nba.com/logos/nba/1610612744/global/D/logo.svg" alt="" onerror="this.remove()"><a href="../teams/GSW.html" style="color:inherit">GSW</a> · G · age 23</div>
+    <h1 class="name" style="margin:10px 0 12px">Will Richard<small>#223 overall · #104 at G</small></h1>
+    <div class="stats">
+      <div class="big"><small>Best Player</small>31.3</div>
+      <div class="mini"><small>PTS</small>5.7</div>
+      <div class="mini"><small>REB</small>2.3</div>
+      <div class="mini"><small>AST</small>1.2</div>
+      <div class="mini"><small>TS%</small>57.3%</div>
+      <span class="tier t7">Bench/Developing</span>
+    </div>
+  </div>
+  <div class="shot"><img src="https://cdn.nba.com/headshots/nba/latest/1040x760/1642954.png" alt="" onerror="this.remove()"></div>
+</div>
+
+
+
+<div class="cards" style="margin-bottom:18px">
+
+ <div class="card" style="--tc:#FFC72C"><div class="k">Offense</div><div class="n">25.1</div>
+ <div class="bar" style="margin-top:10px"><i style="width:25.1%"></i></div></div>
+
+ <div class="card" style="--tc:#FFC72C"><div class="k">Defense</div><div class="n">47.6</div>
+ <div class="bar" style="margin-top:10px"><i style="width:47.6%"></i></div></div>
+
+ <div class="card" style="--tc:#FFC72C"><div class="k">Impact</div><div class="n">29.7</div>
+ <div class="bar" style="margin-top:10px"><i style="width:29.7%"></i></div></div>
+
+ <div class="card" style="--tc:#FFC72C"><div class="k">Two-Way</div><div class="n">30.7</div>
+ <div class="bar" style="margin-top:10px"><i style="width:30.7%"></i></div></div>
+
+ <div class="card" style="--tc:#FFC72C"><div class="k">Workload</div><div class="n">26.5</div>
+ <div class="bar" style="margin-top:10px"><i style="width:26.5%"></i></div></div>
+
+ <div class="card" style="--tc:#FFC72C"><div class="k">Most Valuable</div><div class="n">28.3</div>
+ <div class="bar" style="margin-top:10px"><i style="width:28.3%"></i></div></div>
+
+</div>
+<div class="statline"><span><b>18.3</b> MPG</span><span><b>22</b> games</span>
+ <span>BPM <b>-2.2</b></span>
+ <span>RAPM <b>-1.0</b> ±3.4</span>
+ <span>DARKO <b>-0.4</b></span>
+ <span>USG <b>12.5%</b></span>
+ <span>Role: <b>Floor Spacer</b></span></div>
+<p class="muted">Defining traits: Corner 3s +1.9σ, Deflections +1.1σ, 3PA rate +0.3σ</p>
+
+<div class="contract" style="--tc:#FFC72C"><span class="ck">Contract</span>
+ <span>Salary <b>$2.2M</b></span>
+ <span>Worth <b>$6.6M</b> <small>at this season's pace</small></span>
+ <span>Surplus <b class="pos">+$4.4M</b></span>
+ <span><b>3</b> seasons left, <b>$2.2M</b> guaranteed</span>
+ <a href="../money.html">Bargains &amp; overpays →</a></div>
+
+<div class="shotq" style="--tc:#FFC72C"><div class="sqhead"><span class="ck">Shot quality</span><span>Expected eFG <b>56.0%</b></span><span>Actual <b>54.9%</b></span><span>Selection <b class="pos">+2.4</b></span><span>Making <b class="neg">-0.1</b></span> <small>103 shots</small></div><div class="diet"><div class="drow"><span class="dl">Shots</span><span class="stack"><i class="z-ra" style="width:32.0%" title="Rim 32%">32%</i><i class="z-paint" style="width:4.9%" title="Paint 5%"></i><i class="z-mid" style="width:8.7%" title="Mid-range 9%"></i><i class="z-c3" style="width:35.0%" title="Corner 3 35%">35%</i><i class="z-atb3" style="width:19.4%" title="Above-break 3 19%">19%</i></span></div><div class="drow"><span class="dl">League</span><span class="stack"><i class="z-ra" style="width:27.9%" title="Rim 28%">28%</i><i class="z-paint" style="width:19.0%" title="Paint 19%">19%</i><i class="z-mid" style="width:10.2%" title="Mid-range 10%">10%</i><i class="z-c3" style="width:11.7%" title="Corner 3 12%">12%</i><i class="z-atb3" style="width:31.2%" title="Above-break 3 31%">31%</i></span></div><div class="dleg"><span><i class="z-ra"></i>Rim</span><span><i class="z-paint"></i>Paint</span><span><i class="z-mid"></i>Mid-range</span><span><i class="z-c3"></i>Corner 3</span><span><i class="z-atb3"></i>Above-break 3</span></div></div><p class="muted">Selection = how good the looks are (expected eFG from where the shots come, vs league). Making = how much better than the league rate they go in, shrunk toward 0 for small samples. Both in eFG% points.</p></div>
+<div class="grid" style="margin-top:14px">
+<section><h2>Skill profile</h2><div style="height:480px; width:100%;">                            <div id="af272d53-123d-4316-b976-8a820dcf90e3" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("af272d53-123d-4316-b976-8a820dcf90e3")) {                    Plotly.newPlot(                        "af272d53-123d-4316-b976-8a820dcf90e3",                        [{"hovertemplate":"%{y}: %{x:.0f}th percentile\u003cextra\u003e\u003c\u002fextra\u003e","marker":{"color":"#3987e5","cornerradius":4},"orientation":"h","text":["9","11","15","34","24","50","10","53","67","19","78","1","24","43","16"],"textfont":{"color":"#b9c3d6"},"textposition":"outside","x":{"dtype":"f8","bdata":"52qu5mquIkCCJViCJVgmQN3UTd3UTS1AEP\u002fwD\u002f\u002fwQED0PM\u002fzPM83QHdxF3dxF0lAn\u002fZpn\u002fZpI0CDNEiDNEhKQGZjNmZjtlBA1U3d1E3dMkAXaIEWaIFTQFIZlVEZleE\u002f9DzP8zzPN0BTKIVSKIVFQAh4gAd4gC9A"},"y":["Points","Rebounds","Assists","Steals","Blocks","True shooting","Usage","Turnover %","3PA rate","FT rate","Off. reb %","Def. reb %","OBPM","DBPM","Minutes"],"type":"bar"}],                        {"template":{"layout":{"colorway":["#3987e5","#d95926","#199e70","#c98500","#d55181","#0ca30c","#9085e9","#e66767"],"font":{"color":"#b9c3d6","family":"Inter, Segoe UI, system-ui, sans-serif","size":12},"hoverlabel":{"bgcolor":"#050913","bordercolor":"#28365a","font":{"color":"#eef2f8","family":"Inter, Segoe UI, system-ui, sans-serif","size":12.5}},"legend":{"bgcolor":"rgba(0,0,0,0)","font":{"color":"#b9c3d6"}},"margin":{"b":52,"l":60,"r":24,"t":56},"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","title":{"font":{"color":"#eef2f8","family":"Oswald, Arial Narrow, Segoe UI, sans-serif","size":17},"x":0.01,"xanchor":"left"},"xaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"},"yaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"}}},"shapes":[{"line":{"color":"#28365a","width":1.2},"type":"line","x0":50,"x1":50,"xref":"x","y0":0,"y1":1,"yref":"y domain"}],"xaxis":{"range":[0,116],"title":{"text":"League percentile (qualified players) \u00b7 line = average"}},"yaxis":{"autorange":"reversed","automargin":true},"margin":{"l":130,"t":24},"title":{"text":""},"bargap":0.35,"height":480},                        {"displaylogo": false, "responsive": true}                    )                };            </script>        </div></section>
+<section><h2>Best Player score by day</h2><div style="height:250px; width:100%;">                            <div id="1ae64571-1a49-4d1c-9a65-69f08f41210a" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("1ae64571-1a49-4d1c-9a65-69f08f41210a")) {                    Plotly.newPlot(                        "1ae64571-1a49-4d1c-9a65-69f08f41210a",                        [{"fill":"tozeroy","fillcolor":"rgba(57,135,229,0.12)","hovertemplate":"%{x|%b %d}: %{y:.1f}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#3987e5","width":2.5},"mode":"lines","x":["2026-10-22","2026-10-23","2026-10-24","2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-07","2026-11-08","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-28","2026-11-29","2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12"],"y":{"dtype":"f8","bdata":"SS+AMdKjSEC5e1MtVJBIQOPKEK1VOkZAM3iL2AzKRkDZLoTZLrxGQGxmneiPoERAN4RI32aRREC+0ISJtgtDQOM4juMQqUJAN7WKQ1vbSUADAavjSwlKQPcuvaDZFUZAOor0yvBqQUA6ivTK8GpBQBeIpGvdUUFAExbtrePTP0DpoB6mVoA\u002fQESLEo9bJUBAN4zhNoyzQECcDpgd+YA+QKTQWiM93j5ALP\u002fveUvjP0CVmpju0bQ\u002fQLf7d+uqfzlAPuhMda8hOkBITnzsbbk5QDtKAIk8gjdAkYdFMTiYN0AFW0GZMjI9QKP4B9itsTxAHVZXWK9GPEDnnxeqT448QCmYLM\u002f11T1A10yoxFQ1PUCvqWoV9\u002fI8QIJtoEkSmj1Agm2gSRKaPUBZDO3R7pI\u002fQK00f3dfbz9A+zOLArxbPEA0+5KowIw9QF1UjzPNWUFA3faSThQoQUBqTMSj2CtBQAR\u002fxyBOF0FAve3yGNcSQUByU42E4ppAQBLiFi1KXz5AImIQjrSiPEA4iun85qU8QEJ3zkF38j5A8GXI72VYP0A="},"type":"scatter"}],                        {"template":{"layout":{"colorway":["#3987e5","#d95926","#199e70","#c98500","#d55181","#0ca30c","#9085e9","#e66767"],"font":{"color":"#b9c3d6","family":"Inter, Segoe UI, system-ui, sans-serif","size":12},"hoverlabel":{"bgcolor":"#050913","bordercolor":"#28365a","font":{"color":"#eef2f8","family":"Inter, Segoe UI, system-ui, sans-serif","size":12.5}},"legend":{"bgcolor":"rgba(0,0,0,0)","font":{"color":"#b9c3d6"}},"margin":{"b":52,"l":60,"r":24,"t":56},"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","title":{"font":{"color":"#eef2f8","family":"Oswald, Arial Narrow, Segoe UI, sans-serif","size":17},"x":0.01,"xanchor":"left"},"xaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"},"yaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"}}},"yaxis":{"range":[15.508736193247596,100]},"margin":{"l":40,"r":10,"t":24,"b":30},"title":{"text":""},"height":250},                        {"displaylogo": false, "responsive": true}                    )                };            </script>        </div>
+<h2 style="margin-top:14px">Most similar this season</h2><div class="tablewrap"><table class="data"><tbody>
+<tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#8E5CD9"><span class="ini">JG</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1630182.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1630182.html">Josh Green</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612762/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">UTA</span></td><td>0.877</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#D4144D"><span class="ini">RC</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1643553.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1643553.html">Ryan Conwell</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612748/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">MIA</span></td><td>0.831</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#E31837"><span class="ini">BC</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1642267.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1642267.html">Bub Carrington</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612764/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">WAS</span></td><td>0.808</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#8857C8"><span class="ini">ES</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1643567.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1643567.html">Emanuel Sharp</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612758/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">SAC</span></td><td>0.802</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#D81E3C"><span class="ini">KS</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1642920.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1642920.html">Kobe Sanders</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612746/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">LAC</span></td><td>0.797</td></tr>
+</tbody></table></div>
+<h2 style="margin-top:18px">Most similar player-seasons (2017–26)</h2><div class="tablewrap"><table class="data"><tbody>
+<tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#CE1141"><span class="ini">OA</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1628384.png" alt="" loading="lazy" onerror="this.remove()"></span>OG Anunoby</span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612761/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">TOR</span></td><td>2018-19</td><td>0.897</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#3C9A4E"><span class="ini">WM</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/202083.png" alt="" loading="lazy" onerror="this.remove()"></span>Wesley Matthews</span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612749/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">MIL</span></td><td>2021-22</td><td>0.887</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#1A86D0"><span class="ini">CH</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1631216.png" alt="" loading="lazy" onerror="this.remove()"></span>Caleb Houstan</span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612753/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">ORL</span></td><td>2022-23</td><td>0.885</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#B5123F"><span class="ini">IO</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1630171.png" alt="" loading="lazy" onerror="this.remove()"></span>Isaac Okoro</span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612739/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">CLE</span></td><td>2024-25</td><td>0.881</td></tr><tr><td class="l"><span class="pl"><span class="av sm" style="--tc:#B8C2CC"><span class="ini">DJ</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1629610.png" alt="" loading="lazy" onerror="this.remove()"></span>DaQuan Jeffries</span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612759/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">SAS</span></td><td>2020-21</td><td>0.877</td></tr>
+</tbody></table></div></section>
+</div>
+
+</main>
+<footer>Updated Dec 12, 2026 07:02 · stats through 2026-12-11 · 0 games added · coverage: full · <a href="../methodology.html">Methodology</a>
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="../site.js"></script>
+
+</body>
+</html>
