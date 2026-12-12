@@ -48,7 +48,9 @@ scripts/daily_update.ps1 (Task Scheduler "nba-update", 07:00): update → check 
 (if remote) pull --rebase -X theirs, push, scripts/publish_pages.ps1 (docs/ → gh-pages, single force-pushed commit).
 GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = "Daily cloud refresh",
 the MAIN daily update since 2026-12-11 (owner: no PC needed): 11:00 UTC + 13:30 UTC retry, cloud-safe partial
-snapshot if none today. A local run is optional and upgrades the day to full. docs/ is NOT tracked on main.
+snapshot if none today. A local run is optional and upgrades the day to full.
+Manual: `gh workflow run fallback.yml -f force=true` rebuilds today's snapshot even if one exists (before tip-off;
+verified end to end on GitHub 2026-12-11, run 48910613448). Bot pushes (GITHUB_TOKEN) do not trigger build.yml. docs/ is NOT tracked on main.
 
 ## Status (update at the end of every session)
 The active work queue is **BACKLOG.md**; run `/next` to plan and build the top item.

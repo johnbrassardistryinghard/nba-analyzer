@@ -351,7 +351,7 @@ Impact models disagree, and BPM, VORP and PER are largely the same information c
 - The range shown is the 10th–90th percentile.
 - Type any line to get P(over) and P(under). On a whole-number line, the chance of landing exactly on it (a push) is shown too.
 
-**Cloud fallback days.** If the owner's PC misses the morning run, the cloud backup computes props from season averages (no 3-pointers) and marks them ≈.
+**Cloud days.** On days without a local run, the cloud update computes props from season averages (no 3-pointers) and marks them ≈.
 
 ### 5.7 Trade machine
 
@@ -435,13 +435,17 @@ Players need 100 zone attempts to be shown. Teams get the same numbers for their
 | **ESPN public API** | Injury statuses (status only, never the news text) and today's sportsbook line | Two requests a day |
 | **LEBRON / EPM** | Optional subscription impact metrics | Never published; used inside the ensemble only if the owner supplies a file. Not currently supplied. |
 
-**Daily cycle.**
-1. At 7:00 AM ET on the owner's PC, `nba update` pulls all sources, fits RAPM and every model, runs the simulation, freezes today's game slate, and saves a *snapshot*.
-2. The Model Check runs ([8](#8-quality-assurance)).
+**Daily cycle (runs on GitHub, no PC needed).**
+1. At 6:00 AM ET (11:00 UTC) GitHub Actions runs "Daily cloud refresh": `nba update --cloud-safe-only` pulls Basketball-Reference, pbpstats, DARKO and ESPN, runs every model and the simulation, freezes today's game slate, and saves a *snapshot*. A retry runs at 8:30 AM ET (13:30 UTC) if the first run produced nothing.
+2. The Model Check runs ([8](#8-quality-assurance)); a failure stops the run and opens a GitHub Issue.
 3. The snapshot is committed to GitHub.
-4. The site is rebuilt and published.
+4. The site is rebuilt and published to GitHub Pages.
 
-**Cloud backup.** If no snapshot exists by 8:30 AM ET (13:30 UTC), GitHub runs a cloud-safe update without stats.nba.com. The site then shows a "partial refresh" banner.
+**What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*: RAPM is not refitted, lineups, shot quality and exact weekly lines are not recomputed, and props come from season averages (≈). Those columns carry forward from the newest full snapshot.
+
+**Optional local run.** The owner's PC can also run `nba update` (Task Scheduler, 7:00 AM, or at logon). It uses stats.nba.com too and upgrades the day to *full*. It is optional: the site updates every day without it.
+
+**Manual run.** In GitHub, Actions → "Daily cloud refresh" → Run workflow. Tick *force* to rebuild today's snapshot even if one exists (do it before tip-off, so tonight's frozen game predictions stay pre-game).
 
 **Snapshots.** Every day's scored tables are kept (150–300 KB a day). That history powers This Week, the Best-Player-by-day charts and the track records.
 
