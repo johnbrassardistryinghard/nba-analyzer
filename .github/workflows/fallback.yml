@@ -10,6 +10,11 @@ on:
     - cron: "0 11 * * *"
     - cron: "30 13 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even if today's snapshot already exists (rebuilds it from cloud-safe sources)"
+        type: boolean
+        default: false
 
 permissions: {}   # nothing by default; the job below asks for exactly what it needs
 
@@ -28,7 +33,11 @@ jobs:
         run: |
           D=$(TZ=America/New_York date +%F)
           echo "date=$D" >> "$GITHUB_OUTPUT"
-          if [ -f "data/snapshots/$D/players.parquet" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ inputs.force }}" != "true" ] && [ -f "data/snapshots/$D/players.parquet" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: steps.have.outputs.skip == 'false'
         with:
