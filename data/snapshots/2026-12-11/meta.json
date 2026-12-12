@@ -4,11 +4,11 @@
   "coverage": "partial",
   "sources": {
     "nba_stats": "skipped (not cloud-safe)",
-    "nba_live": "ok (1 tables)",
+    "nba_live": "ok (1 tables), schedule from ESPN (cdn.nba.com failed)",
     "bbref": "ok (4 tables)",
     "pbpstats": "ok (2 tables)",
     "csv_metrics": "ok (no data for this mode)",
-    "darko": "ok (1 tables), ratings through 2026-12-08",
+    "darko": "ok (1 tables), ratings through 2026-12-10",
     "espn": "ok (2 tables)",
     "rapm": "no stints stored"
   },
@@ -19,8 +19,8 @@
   "teams": 30,
   "unmatched": 0,
   "unmatched_pct_bbref": 0.0,
-  "network_calls": 0,
-  "cache_hits": 10,
+  "network_calls": 14,
+  "cache_hits": 0,
   "carried_forward": {
     "from": "2026-12-10",
     "columns": [
@@ -60,7 +60,7 @@
       "team.opp_shot_making"
     ]
   },
-  "sim": "ok (0.7s)",
+  "sim": "ok (0.2s)",
   "lineups": "skipped (no config or no stints)",
   "awards": "ok (7 awards)",
   "games": "ok (no games today)"
