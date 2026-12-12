@@ -184,3 +184,19 @@ def team_consistency(players: pl.DataFrame, teams: pl.DataFrame) -> float:
     if j.height <= 5:
         return float("nan")
     return float(np.corrcoef(j["team_rapm"].to_numpy(), j["net_rtg"].to_numpy())[0, 1])
+
+
+def oos_mse(train: pl.DataFrame, test: pl.DataFrame, lam: float) -> dict[str, float]:
+    """Fit pure RAPM on `train` stints, score `test` stints (possession-weighted squared error of points per 100).
+    Returns {"rapm": mse, "intercept": mse of the train mean}. Train and test must not share game ids."""
+    tr_games = set(train["game_id"].unique().to_list())
+    both = pl.concat([train, test], how="diagonal_relaxed")
+    d = build_design(both)
+    tr = np.isin(d.game, list(tr_games))
+    te = ~tr
+    beta, _ = solve(d.X[tr], d.y[tr], d.w[tr], lam, np.zeros(d.X.shape[1]))
+    w = d.w[te]
+    r = d.y[te] - d.X[te] @ beta
+    mean = float(np.sum(d.w[tr] * d.y[tr]) / np.sum(d.w[tr]))
+    return {"rapm": float(np.sum(w * r**2) / np.sum(w)),
+            "intercept": float(np.sum(w * (d.y[te] - mean) ** 2) / np.sum(w))}

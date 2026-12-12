@@ -258,6 +258,8 @@ class RapmCfg(BaseModel):
     cv_folds: int = Field(ge=2)
     bpm_prior_scale: float = Field(ge=0)
     min_poss_reliable: float = 1000
+    espn_score_tolerance: float = Field(3, ge=0)        # ESPN stints: max points off the final score, per team
+    espn_max_invalid_share: float = Field(0.1, ge=0, le=1)  # ESPN stints: max share of game time without 5 v 5
 
 
 def _load_yaml(path: Path) -> dict:

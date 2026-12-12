@@ -2,9 +2,9 @@
 
 GitHub Actions cannot reach stats.nba.com, so a `--cloud-safe-only` snapshot has no position, height, draft,
 RAPM, clutch or shot-quality columns of its own. They change slowly, so the newest committed FULL snapshot's
-values are used instead (players by player_id, teams by team), and meta.json records which columns and from
-which date. Columns and keys come from config/season.yaml `cloud_carry_forward`. Fresh values always win:
-only nulls and absent columns are filled.
+values are used instead (players by player_id, teams by team), and meta.json records which columns had no fresh
+value at all (RAPM is fresh when ESPN stints are available) and from which date. Columns and keys come from
+config/season.yaml `cloud_carry_forward`. Fresh values always win: only nulls and absent columns are filled.
 """
 
 from __future__ import annotations
@@ -64,6 +64,10 @@ def carry_from_full(players: pl.DataFrame, teams: pl.DataFrame, run_date: dt.dat
     pp, pt = pl.read_parquet(d / "players.parquet"), pl.read_parquet(d / "teams.parquet")
     pcols = [c for c in cfg.get("players", []) if c in pp.columns]
     tcols = [c for c in cfg.get("teams", []) if c in pt.columns]
+
+    def stale(df: pl.DataFrame, cols: list[str]) -> list[str]:   # no fresh value at all: fully carried
+        return [c for c in cols if c not in df.columns or df[c].null_count() == df.height]
+    carried = stale(players, pcols) + [f"team.{c}" for c in stale(teams, tcols)]
     players = carry_forward(players, pp, pcols, "player_id")
     teams = carry_forward(teams, pt, tcols, "team")
-    return players, teams, {"from": src.isoformat(), "columns": pcols + [f"team.{c}" for c in tcols]}
+    return players, teams, {"from": src.isoformat(), "columns": carried}

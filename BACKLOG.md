@@ -69,7 +69,15 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   games): Brier 0.228 vs 0.233 "better record" vs 0.251 "home team"; margin RMSE 12.7 vs 13.4; totals barely beat
   the league average (15.2 vs 15.4). Props ≈ season average (MAE ratio 0.999): minutes and news are the edge.
 
-- [ ] **S11 · Cloud-only full coverage** (owner 2026-12-11: refresh daily without the PC)
+- [~] **S11 · Cloud-only full coverage** (owner 2026-12-11: refresh daily without the PC)
+  - [x] RAPM + lineups (2026-12-11): pbpstats has no opponent pairing, so stints come from ESPN game play-by-play
+    (src/nba/ingest/espn_pbp.py), kept in a committed store data/stints/<date>.parquet (stats.nba.com > ESPN per
+    game). Same 339 games: RAPM r 0.996, minutes 96% identical, possessions within 0.15; out of sample ESPN-trained
+    RAPM scores later stats.nba.com stints as well as the stats.nba.com fit (reports/rapm_espn.md). Lineups use the
+    same stints. Fixed on the way: stats.nba.com stints missed team turnovers; 3 broken stats.nba.com games now
+    use ESPN; DARKO error pages were cached for the day.
+  - [ ] Shot quality from Basketball-Reference shooting by distance
+  - [ ] Exact This Week lines from BBRef game logs
   Goal: rebuild the stats.nba.com-only parts from sources GitHub Actions can reach, so cloud snapshots get close
   to full coverage: RAPM stints/possessions and lineups from pbpstats (possession and lineup data); shot quality
   from Basketball-Reference shooting by distance; exact This Week lines from BBRef game logs.

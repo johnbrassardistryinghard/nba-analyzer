@@ -266,7 +266,7 @@ On/off was found to carry no measurable stable signal this season, so it is shru
 
 ### 5.2 RAPM (our own plus-minus)
 
-Play-by-play is cut into *stints*: stretches where the same ten players are on the floor. For every stint, points per 100 possessions is modeled as the sum of the five offensive players' ratings minus the five defensive players' ratings, plus home court.
+Play-by-play is cut into *stints*: stretches where the same ten players are on the floor. Stints come from stats.nba.com rotation data on local runs and from ESPN's game play-by-play on cloud runs; on the same 339 games the two give RAPM that agrees at r = 0.996 (reports/rapm_espn.md). Every game's stints are kept in the repository (`data/stints/`), so each day only adds the new games. For every stint, points per 100 possessions is modeled as the sum of the five offensive players' ratings minus the five defensive players' ratings, plus home court.
 
 A ridge penalty pulls every player toward zero until the evidence says otherwise. Its strength (λ = 2,000 possessions) was chosen by cross-validation, grouped by game.
 
@@ -441,7 +441,7 @@ Players need 100 zone attempts to be shown. Teams get the same numbers for their
 3. The snapshot is committed to GitHub.
 4. The site is rebuilt and published to GitHub Pages.
 
-**What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*: RAPM is not refitted, lineups, shot quality and exact weekly lines are not recomputed, and props come from season averages (≈). Those columns carry forward from the newest full snapshot.
+**What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*. RAPM and lineups *are* refitted every day from ESPN play-by-play. Shot quality, clutch, positions and exact weekly lines are not recomputed (they carry forward from the newest full snapshot), and props come from season averages (≈). The banner at the top of the site names exactly what was carried.
 
 **Optional local run.** The owner's PC can also run `nba update` (Task Scheduler, 7:00 AM, or at logon). It uses stats.nba.com too and upgrades the day to *full*. It is optional: the site updates every day without it.
 
@@ -487,6 +487,7 @@ Every predictive model is tested on data it did not see. Full tables are in `rep
 | **Game totals** | Same games | Average miss 15.2 vs 15.4 for the league-average total | Close to no skill: totals are hard |
 | **Player props** | 2,495 player-games, walk-forward | PTS miss 4.50 vs 4.51 for the season average; similar for REB/AST/3PM/PRA | About level with the season average. The 80% ranges cover 81–93%. |
 | **Trade value** | Impacts frozen at mid-season; did changes in who played predict changes in margin? | r = **0.49**; error 5.65 vs 6.20 for "no change" | Captures direction and rough size |
+| **RAPM from ESPN (cloud)** | Same 339 games from both sources; fit on games before Nov 14, scored on the rest | RAPM r **0.996** with the stats.nba.com version; out-of-sample error 4955.8 (ESPN) vs 4956.4 (stats.nba.com) vs 4963.9 (league average) | ESPN stints are a faithful stand-in, so cloud days keep RAPM fresh |
 | **Lineups** | First half → second half | 5-man: r 0.35 (RAPM-based) vs 0.29 (raw net) | That is why team pages rank units by expected net |
 | **Shot quality** | First half → second half | First-half expected eFG predicts second-half eFG better than eFG itself (r 0.32 vs 0.20) | Selection is a skill; hot shooting mostly isn't |
 | **This Week** | Does a big week predict the next? | r = **−0.17** (players), −0.07 (teams) | No: risers are news, not a forecast. The page says so. |

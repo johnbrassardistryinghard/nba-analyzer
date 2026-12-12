@@ -53,7 +53,7 @@ jobs:
         run: |
           git config user.name "nba-analyzer-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/snapshots data/runs.parquet
+          git add data/snapshots data/runs.parquet data/stints
           if [ -d posts ]; then git add posts; fi
           git commit -m "snapshot ${{ steps.have.outputs.date }} (cloud refresh, partial)" || echo "nothing to commit"
           git push

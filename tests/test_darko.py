@@ -33,3 +33,30 @@ def test_parse_payload_columnar():
 def test_parse_payload_rejects_unknown_shape():
     with pytest.raises(ValueError):
         parse_payload({"nodes": [{"type": "data", "data": [{"other": 1}, 2]}]})
+
+
+def test_error_page_is_retried_not_cached(tmp_path, monkeypatch):
+    """darko.app sometimes answers {"type":"error"}: the fetch retries and only a real payload is cached."""
+    import datetime as dt
+
+    from nba.config import SourceCfg
+    from nba.ingest.darko import DarkoSource
+    from nba.ingest.http import Fetcher
+
+    monkeypatch.setenv("NBA_ROOT", str(tmp_path))
+    f = Fetcher("darko", SourceCfg(cloud_safe=True, requests_per_minute=1000, burst=10, max_retries=2),
+                cache_root=tmp_path, sleep=lambda s: None)
+    answers = iter([{"type": "data", "nodes": [None, {"type": "error", "error": {"message": "Internal Error"}}]},
+                    _payload()])
+
+    class R:
+        def __init__(self, j):
+            self.j = j
+
+        def json(self):
+            return self.j
+    monkeypatch.setattr(f, "get", lambda url, **kw: R(next(answers)))
+    out = DarkoSource(f).fetch(dt.date(2026, 12, 11))
+    assert out["metric_darko"].height == 2
+    cached = list((tmp_path / "darko").rglob("*.json"))
+    assert len(cached) == 1 and "error" not in cached[0].read_text(encoding="utf-8")

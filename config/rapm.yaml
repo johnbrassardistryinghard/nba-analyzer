@@ -1,4 +1,4 @@
-# Regularized Adjusted Plus-Minus (our own), fit from stints in data/warehouse/stints.parquet.
+# Regularized Adjusted Plus-Minus (our own), fit from stints in data/stints/ (stats.nba.com or ESPN).
 # Each stint = 2 observations (home offense vs away defense, and the reverse):
 #   y = 100 * points / possessions,  weight = possessions
 #   y ~ intercept + home + sum(offense players' O) + sum(defense players' D)
@@ -12,3 +12,8 @@ lambda_grid: [250, 500, 1000, 2000, 4000, 8000, 16000]
 cv_folds: 5
 bpm_prior_scale: 0.5        # Approved 2026-12-09: BPM spreads wider than RAPM; 1.0 over-trusts the box score (Phase 6 to tune)
 min_poss_reliable: 1000   # below this many offensive possessions on court, flag rapm as low-sample
+# ESPN play-by-play stints (cloud runs, src/nba/ingest/espn_pbp.py): a game is used when its stints reproduce the
+# final score within this many points per team (ESPN's running score is sometimes off by a basket the final
+# score corrects) and 5 v 5 is known for all but this share of the game. reports/rapm_espn.md.
+espn_score_tolerance: 3
+espn_max_invalid_share: 0.1

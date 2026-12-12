@@ -65,6 +65,15 @@ sources:
     ttl_hours: 3
     max_retries: 3
     required: false
+  espn_pbp:                    # site.api.espn.com game summaries: play-by-play stints for RAPM/lineups (cloud)
+    enabled: true
+    cloud_safe: true
+    requests_per_minute: 30    # ~10 games a day; a season backfill (~1 req/game + 1/date) once
+    burst: 2
+    timeout_s: 30
+    ttl_hours: 3               # final games are cached permanently (immutable)
+    max_retries: 3
+    required: false
   csv_metrics:
     enabled: true
     cloud_safe: true

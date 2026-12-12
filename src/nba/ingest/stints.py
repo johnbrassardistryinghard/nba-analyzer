@@ -25,8 +25,117 @@ IMMUTABLE_DAY = dt.date(2000, 1, 1)  # final games never change: one permanent c
 _CLOCK = re.compile(r"PT(\d+)M([\d.]+)S")
 
 
+SOURCE_RANK = {"nba": 2, "espn": 1}   # stats.nba.com rotation data beats ESPN play-by-play for the same game
+
+
 def stints_path() -> object:
+    """Legacy local store (pre-2026-12-11); migrated into the committed store by `load_stints`."""
     return paths.warehouse_dir() / "stints.parquet"
+
+
+def store_dir():
+    """Committed stints store: data/stints/<game_date>.parquet (one file per game day, best source per game)."""
+    return paths.data_dir() / "stints"
+
+
+def _read_store() -> pl.DataFrame:
+    d = store_dir()
+    files = sorted(d.glob("*.parquet")) if d.exists() else []
+    if not files:
+        return pl.DataFrame()
+    return pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed")
+
+
+def _ranks(st: pl.DataFrame) -> pl.DataFrame:
+    """game_id, source, rank: SOURCE_RANK, or 0 when 5 v 5 is unknown for too much of the game (broken data)."""
+    from nba.config import RapmCfg, load_rapm
+    try:
+        ok = 1 - load_rapm().espn_max_invalid_share
+    except FileNotFoundError:   # no config (bare test root): the model's default
+        ok = 1 - RapmCfg.model_fields["espn_max_invalid_share"].default
+    return st.group_by("game_id", "source").agg(
+        (pl.col("seconds").filter(pl.col("valid")).sum() / pl.col("seconds").sum().clip(lower_bound=1e-9))
+        .alias("_v")).with_columns(
+        pl.when(pl.col("_v") >= ok).then(pl.col("source").replace_strict(SOURCE_RANK, default=0,
+                                                                         return_dtype=pl.Int64))
+        .otherwise(0).alias("rank")).drop("_v")
+
+
+def _best(st: pl.DataFrame) -> pl.DataFrame:
+    """One source per game: the highest-ranked one present."""
+    if st.height == 0:
+        return st
+    if "source" not in st.columns:
+        st = st.with_columns(pl.lit("nba").alias("source"))
+    r = _ranks(st)
+    best = r.sort("rank", descending=True).unique("game_id", keep="first").select("game_id", "source")
+    return st.join(best, on=["game_id", "source"])
+
+
+def add_to_store(new: pl.DataFrame) -> int:
+    """Merge stints into the store, one file per game day; a game is replaced only by an equal or better source
+    (stats.nba.com > ESPN, but a version with 5 v 5 unknown for much of the game ranks below any usable one).
+    Returns the number of day files written."""
+    if new.height == 0:
+        return 0
+    if "source" not in new.columns:
+        new = new.with_columns(pl.lit("nba").alias("source"))
+    d = store_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    written = 0
+    for (day,), grp in new.group_by("game_date"):
+        f = d / f"{day.isoformat()}.parquet"
+        old = pl.read_parquet(f) if f.exists() else None
+        if old is not None:
+            new_rank = dict(_ranks(grp).select("game_id", "rank").iter_rows())
+            old_rank = dict(_ranks(old).select("game_id", "rank").iter_rows())
+            keep_new = [g for g, r in new_rank.items() if r >= old_rank.get(g, -1)]
+            grp = grp.filter(pl.col("game_id").is_in(keep_new))
+            if grp.height == 0:
+                continue
+            merged = pl.concat([old.filter(~pl.col("game_id").is_in(keep_new)), grp], how="diagonal_relaxed")
+        else:
+            merged = grp
+        merged.sort(["game_id", "start"]).write_parquet(f, compression="zstd")
+        written += 1
+    return written
+
+
+def migrate_legacy() -> int:
+    """Copy the local warehouse stints.parquet (stats.nba.com) into the store. Returns games migrated."""
+    p = stints_path()
+    if not p.exists():
+        return 0
+    st = pl.read_parquet(p)
+    add_to_store(st.with_columns(pl.lit("nba").alias("source")))
+    return st["game_id"].n_unique()
+
+
+def store_games(source: str | None = None, usable: bool = False) -> set[str]:
+    """Game ids in the store (of one source; usable=True: only versions with 5 v 5 known for most of the game)."""
+    st = _read_store()
+    if st.height == 0:
+        return set()
+    if "source" not in st.columns:
+        st = st.with_columns(pl.lit("nba").alias("source"))
+    r = _ranks(st)
+    if source is not None:
+        r = r.filter(pl.col("source") == source)
+    if usable:
+        r = r.filter(pl.col("rank") > 0)
+    return set(r["game_id"].unique().to_list())
+
+
+def load_stints(through: dt.date | None = None) -> pl.DataFrame:
+    """All stored stints (best source per game), optionally games on/before `through`. Empty frame if none."""
+    st = _read_store()
+    if st.height == 0 and stints_path().exists():
+        migrate_legacy()
+        st = _read_store()
+    st = _best(st)
+    if through is not None and st.height:
+        st = st.filter(pl.col("game_date") <= through)
+    return st
 
 
 def clock_to_elapsed(period: int, clock: str) -> int:
@@ -62,6 +171,7 @@ def build_stints(game_id: str, game_date: dt.date, rotation: pl.DataFrame, pbp: 
     mids = (starts + ends) / 2
 
     team = rot["team_id"].to_numpy()
+    team_ids = {int(x) for x in np.unique(team)}
     pid = rot["person_id"].to_numpy()
     tin, tout = rot["in_time_real"].to_numpy(), rot["out_time_real"].to_numpy()
     n = starts.size
@@ -88,10 +198,13 @@ def build_stints(game_id: str, game_date: dt.date, rotation: pl.DataFrame, pbp: 
             hp[i] += max(0.0, sh - last_h)
             ap[i] += max(0.0, sa - last_a)
             last_h, last_a = max(last_h, sh), max(last_a, sa)
+        a, sub = e["actionType"] or "", e["subType"] or ""
         if not e["teamId"]:
+            # team turnovers (shot clock, 8 seconds...) carry no teamId; personId is the team's id
+            if a == "Turnover" and e["personId"] and int(e["personId"]) in team_ids:
+                tov[i, 0 if int(e["personId"]) == home_id else 1] += 1
             continue
         side = 0 if int(e["teamId"]) == home_id else 1
-        a, sub = e["actionType"] or "", e["subType"] or ""
         if a in ("Made Shot", "Missed Shot"):
             fga[i, side] += 1
             if a == "Missed Shot":
@@ -122,8 +235,8 @@ def build_stints(game_id: str, game_date: dt.date, rotation: pl.DataFrame, pbp: 
 
 
 class StintSource:
-    """Fetches GameRotation + PlayByPlayV3 per final game (cached permanently) and
-    maintains data/warehouse/stints.parquet incrementally."""
+    """Fetches GameRotation + PlayByPlayV3 per final game (cached permanently) and adds them to the
+    committed store data/stints/ (replacing any ESPN version of the same game)."""
 
     def __init__(self, fetcher: Fetcher | None = None) -> None:
         self.f = fetcher or Fetcher("nba_stats")
@@ -143,9 +256,9 @@ class StintSource:
 
     def update(self, schedule: pl.DataFrame, through: dt.date, max_games: int | None = None) -> pl.DataFrame:
         """Add stints for every final game on/before `through` not yet stored. Returns all stints."""
-        path = stints_path()
-        have = pl.read_parquet(path) if path.exists() else None
-        done = set(have["game_id"].unique().to_list()) if have is not None else set()
+        if not store_dir().exists() and stints_path().exists():
+            migrate_legacy()
+        done = store_games("nba")   # games with only ESPN stints are rebuilt from stats.nba.com
         todo = schedule.filter((pl.col("status") == 3) & (pl.col("game_date") <= through)
                                & ~pl.col("game_id").is_in(list(done))).sort("game_date")
         if max_games:
@@ -158,10 +271,8 @@ class StintSource:
                 failed.append(gid)
                 log.warning("stints %s failed: %s", gid, exc)
         if new:
-            add = pl.concat(new)
-            have = add if have is None else pl.concat([have, add], how="diagonal_relaxed")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            have.write_parquet(path)
+            add_to_store(pl.concat(new).with_columns(pl.lit("nba").alias("source")))
+        have = load_stints()
         log.info("stints: %d new games, %d failed, %d games stored", len(new), len(failed),
-                 0 if have is None else have["game_id"].n_unique())
-        return have if have is not None else pl.DataFrame()
+                 0 if have.height == 0 else have["game_id"].n_unique())
+        return have

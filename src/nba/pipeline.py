@@ -101,23 +101,50 @@ def _save_crosswalk(new: pl.DataFrame) -> None:
     merged.unique("bbref_id", keep="first").sort("bbref_id").write_parquet(p)
 
 
+def _player_ref(players: pl.DataFrame) -> pl.DataFrame:
+    """player_id, name, team for name matching: today's table plus the newest snapshot (waived/traded players)."""
+    from nba.clean.snapshot import snapshot_dates
+    cols = ["player_id", "name", "team"]
+    frames = [players.select(cols)] if set(cols) <= set(players.columns) else []
+    dates = snapshot_dates()
+    if dates:
+        p = paths.snapshots_dir() / dates[-1].isoformat() / "players.parquet"
+        if p.exists():
+            snap = pl.read_parquet(p)
+            if set(cols) <= set(snap.columns):
+                frames.append(snap.select(cols))
+    if not frames:
+        return pl.DataFrame(schema={"player_id": pl.Int64, "name": pl.Utf8, "team": pl.Utf8})
+    ref = pl.concat([f.with_columns(pl.col("player_id").cast(pl.Int64)) for f in frames], how="vertical_relaxed")
+    return ref.filter(pl.col("player_id").is_not_null()).unique("player_id", keep="first")
+
+
 def add_rapm(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt.date, *,
-             fetch_new: bool, offline: bool = False) -> tuple[pl.DataFrame, str]:
+             fetch_new: bool, fetch_espn: bool = False, offline: bool = False) -> tuple[pl.DataFrame, str]:
     """Join as-of-`through` RAPM (pure) and xRAPM (BPM prior) onto the players table.
-    fetch_new: pull rotation/play-by-play for new final games first (stats.nba.com)."""
+    fetch_new: pull rotation/play-by-play for new final games first (stats.nba.com, local runs).
+    fetch_espn: then add ESPN play-by-play stints for final games still missing (cloud-safe)."""
+    from nba.clean.join import load_overrides
     from nba.config import load_rapm
-    from nba.ingest.stints import StintSource, stints_path
+    from nba.ingest.espn_pbp import EspnStintSource
+    from nba.ingest.stints import StintSource, load_stints
     from nba.model.rapm import rapm_table
     try:
+        espn_note = ""
         if fetch_new and "schedule" in tables:
-            stints = StintSource(Fetcher("nba_stats", offline=offline)).update(tables["schedule"], through)
-        elif stints_path().exists():
-            stints = pl.read_parquet(stints_path())
-        else:
-            return players, "no stints stored"
-        stints = stints.filter(pl.col("game_date") <= through)
+            StintSource(Fetcher("nba_stats", offline=offline)).update(tables["schedule"], through)
+        if fetch_espn and "schedule" in tables and not offline:
+            try:
+                added, failed = EspnStintSource().update(tables["schedule"], through, _player_ref(players),
+                                                         load_overrides())
+                if added or failed:
+                    espn_note = f"; ESPN +{added}" + (f", {failed} failed" if failed else "")
+            except Exception as exc:  # ESPN is a fill-in: RAPM still fits on what is stored
+                log.warning("ESPN stints failed: %s", exc)
+                espn_note = "; ESPN failed"
+        stints = load_stints(through)
         if stints.height == 0:
-            return players, "no stints before date"
+            return players, "no stints stored"
         cfg = load_rapm()
         prior = None
         if "obpm" in players.columns and players["obpm"].null_count() < players.height:
@@ -125,7 +152,9 @@ def add_rapm(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt
         table, info = rapm_table(stints, cfg.lam, bpm_prior=prior, prior_scale=cfg.bpm_prior_scale)
         old = [c for c in players.columns if c.startswith(("rapm", "xrapm"))]
         players = players.drop(old).join(table, on="player_id", how="left")
-        return players, f"ok ({info.n_games} games, lambda={cfg.lam:g})"
+        by_src = stints.group_by("source").agg(pl.col("game_id").n_unique()).sort("source").iter_rows()
+        mix = " + ".join(f"{n} {s}" for s, n in by_src)
+        return players, f"ok ({info.n_games} games: {mix}, lambda={cfg.lam:g}{espn_note})"
     except Exception as exc:  # RAPM is additive; never block the daily snapshot on it
         log.error("RAPM failed: %s", exc)
         return players, f"FAILED: {type(exc).__name__}: {exc}"[:200]
@@ -202,14 +231,14 @@ class RunSummary:
 
 
 def write_lineups(date: dt.date, players: pl.DataFrame, schedule: pl.DataFrame, through: dt.date) -> str:
-    """2/3/5-man units + closing lineups → data/snapshots/<date>/lineups.parquet (needs local stints)."""
-    from nba.ingest.stints import stints_path
+    """2/3/5-man units + closing lineups → data/snapshots/<date>/lineups.parquet (stints from data/stints/)."""
+    from nba.ingest.stints import load_stints
     from nba.model.lineups import lineup_table
     cfg = load_season().lineups
-    if cfg is None or not stints_path().exists():
+    stints = load_stints(through)
+    if cfg is None or stints.height == 0:
         return "skipped (no config or no stints)"
     try:
-        stints = pl.read_parquet(stints_path()).filter(pl.col("game_date") <= through)
         rapm = {} if "rapm" not in players.columns else dict(
             players.filter(pl.col("player_id").is_not_null() & pl.col("rapm").is_not_null())
             .select("player_id", "rapm").iter_rows())
@@ -282,7 +311,8 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     teams_j = build_teams(ing.tables)
     through = date_to or (run_date - dt.timedelta(days=1))
     players_j, rapm_status = add_rapm(players_j, ing.tables, through,
-                                      fetch_new=not (backfill or cloud_safe_only), offline=offline)
+                                      fetch_new=not (backfill or cloud_safe_only),
+                                      fetch_espn=not backfill, offline=offline)
     ing.status["rapm"] = rapm_status
     carried = None
     if cloud_safe_only and not backfill:  # no stats.nba.com: slow-moving columns from the newest full snapshot

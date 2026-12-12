@@ -43,6 +43,53 @@ def pull(through: str = typer.Option(None, help="Last game date (default yesterd
                       f"({int((~st['valid']).sum())} invalid), through {st['game_date'].max()}")
 
 
+@rapm_app.command("migrate")
+def migrate(rebuild: bool = typer.Option(False, "--rebuild",
+                                         help="Rebuild every stats.nba.com game from the local cache first.")) -> None:
+    """Move local stints into the committed store data/stints/ (one file per game day)."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", force=True)
+    from nba.ingest.http import Fetcher
+    from nba.ingest.stints import StintSource, add_to_store, build_stints, migrate_legacy, stints_path
+    if not rebuild:
+        console.print(f"migrated {migrate_legacy()} games")
+        return
+    legacy = pl.read_parquet(stints_path()).select("game_id", "game_date").unique().sort("game_date")
+    src = StintSource(Fetcher("nba_stats", offline=True))
+    new, failed = [], []
+    for gid, gdate in legacy.iter_rows():
+        try:
+            new.append(build_stints(gid, gdate, src._rotation(gid), src._pbp(gid)))
+        except Exception as exc:
+            failed.append(gid)
+            console.print(f"[yellow]{gid}: {exc}[/yellow]")
+    if new:
+        add_to_store(pl.concat(new).with_columns(pl.lit("nba").alias("source")))
+    console.print(f"rebuilt {len(new)} games into the store ({len(failed)} failed)")
+
+
+@rapm_app.command("espn-compare")
+def espn_compare() -> None:
+    """ESPN play-by-play stints vs stats.nba.com stints on the same games -> reports/rapm_espn.md."""
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(message)s", force=True)
+    from nba import paths
+    from nba.clean.join import load_overrides
+    from nba.config import load_rapm
+    from nba.ingest.espn_pbp import EspnStintSource
+    from nba.ingest.stints import load_stints
+    from nba.model.rapm_compare import compare_report
+    from nba.pipeline import _player_ref
+    nba = load_stints().filter(pl.col("source") == "nba")
+    games = nba["game_id"].unique().to_list()
+    ref = _player_ref(pl.DataFrame(schema={"player_id": pl.Int64, "name": pl.Utf8, "team": pl.Utf8}))
+    console.print(f"building ESPN stints for {len(games)} games (cached after the first run)...")
+    espn, failed = EspnStintSource().game_stints(_schedule(), ref, load_overrides(), games=games)
+    md = compare_report(nba, espn, failed, load_rapm(), _names())
+    out = paths.root() / "reports" / "rapm_espn.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"-> {out}")
+
+
 def _names() -> dict[int, tuple[str, str]]:
     from nba.clean.snapshot import read_snapshot
     p, _, _ = read_snapshot()
@@ -55,10 +102,10 @@ def fit(cv: bool = typer.Option(False, "--cv", help="Choose lambda by game-group
         n: int = typer.Option(15, "-n", help="Rows to show.")) -> None:
     """Fit RAPM on all stored stints and print leaders + diagnostics."""
     from nba.config import load_rapm, rapm_path
-    from nba.ingest.stints import stints_path
+    from nba.ingest.stints import load_stints
     from nba.model.rapm import cv_lambda, rapm_table
 
-    stints = pl.read_parquet(stints_path())
+    stints = load_stints()
     cfg = load_rapm()
     lam = cfg.lam
     if cv:
@@ -97,11 +144,11 @@ def history() -> None:
     """Add as-of-date RAPM/xRAPM to every stored snapshot's joined table, then rescore."""
     from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates, write_joined
     from nba.config import load_rapm
-    from nba.ingest.stints import stints_path
+    from nba.ingest.stints import load_stints
     from nba.model.rapm import rapm_table
     from nba.pipeline import rescore
 
-    stints = pl.read_parquet(stints_path())
+    stints = load_stints()
     cfg = load_rapm()
     for d in snapshot_dates():
         _, _, meta = read_snapshot(d)

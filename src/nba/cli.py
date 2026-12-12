@@ -259,14 +259,14 @@ def lineups(date: str = typer.Option(None, help="Use stints through this date (d
     from nba.config import load_rapm, load_season
     from nba.ingest.http import Fetcher
     from nba.ingest.nba_live import NbaLiveSource
-    from nba.ingest.stints import stints_path
+    from nba.ingest.stints import load_stints
     from nba.model.lineups import lineup_report, split_backtest
     d = _date(date) if date else snapshot_dates()[-1]
     cfg = load_season().lineups
-    if cfg is None or not stints_path().exists():
+    stints = load_stints(d - dt.timedelta(days=1))
+    if cfg is None or stints.height == 0:
         console.print("[red]no lineups config or no stints stored[/red]")
         raise typer.Exit(1)
-    stints = pl.read_parquet(stints_path()).filter(pl.col("game_date") < d)
     sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=d - dt.timedelta(days=1))["schedule"]
     md = lineup_report(split_backtest(stints, sched, load_rapm().lam, cfg), d.isoformat())
     out = paths.root() / "reports" / "lineups.md"

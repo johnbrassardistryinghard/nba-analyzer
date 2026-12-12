@@ -209,7 +209,7 @@ def load(date: dt.date | None = None) -> dict:
                         how="diagonal_relaxed") if hist_dir.exists() else pl.DataFrame()
     runs = pl.read_parquet(paths.data_dir() / "runs.parquet") if (paths.data_dir() / "runs.parquet").exists() \
         else pl.DataFrame()
-    # lineups need local stints: a cloud-fallback snapshot has none, so use the latest one on/before d that does
+    # lineups need stints (stats.nba.com or ESPN): if a snapshot has none, use the latest one on/before d that does
     lu_files = [f for f in sorted(paths.snapshots_dir().glob("*/lineups.parquet")) if f.parent.name <= d.isoformat()]
     return {
         "lineups": pl.read_parquet(lu_files[-1]) if lu_files else pl.DataFrame(),
@@ -541,8 +541,9 @@ def page_methodology(D) -> list[dict]:
         f"<p>Small samples: <b>{rel['small_sample_method']}</b>. Each rate stat is shrunk toward its position "
         "group's average by w = minutes / (minutes + k), with k estimated from split-half reliability "
         "(or a method-of-moments fit). Values of k below.</p>"
-        "<p>RAPM is our own ridge regression on lineup stints from play-by-play; xRAPM uses a BPM prior and is "
-        "labelled separately. All weights live in config/weights.yaml — this page is generated from it.</p>"),
+        "<p>RAPM is our own ridge regression on lineup stints from play-by-play (stats.nba.com rotations on local "
+        "runs, ESPN play-by-play on cloud runs: the two agree at r = 0.996, see reports/rapm_espn.md); xRAPM uses a "
+        "BPM prior and is labelled separately. All weights live in config/weights.yaml — this page is generated from it.</p>"),
         wide=True))
     from nba.model.mvp import LABELS, load_model
     mm = load_model()
@@ -844,6 +845,25 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
 
 
 # ---------------------------------------------------------------- main
+CARRY_GROUPS = (("position", ("position", "height", "draft_year", "draft_number", "is_rookie")),
+                ("RAPM", ("rapm", "rapm_o", "rapm_d", "rapm_se", "xrapm")),
+                ("clutch", ("clutch_min", "clutch_pts", "clutch_pm")),
+                ("shot quality", ("xefg", "shot_selection", "shot_making", "team.xefg")))
+
+
+def cloud_banner(meta: dict) -> str:
+    """Partial-day banner naming only what really was carried forward from the last full run."""
+    cf = meta.get("carried_forward") or {}
+    cols = set(cf.get("columns") or [])
+    if not cf.get("from"):
+        return "Cloud refresh: clutch and shot quality update only on full (local) runs."
+    groups = [g for g, cs in CARRY_GROUPS if cols & set(cs)]
+    if not groups:
+        return "Cloud refresh: every stat is current."
+    names = groups[0] if len(groups) == 1 else ", ".join(groups[:-1]) + " and " + groups[-1]
+    return f"Cloud refresh: box scores are current; {names} as of {cf['from']}."
+
+
 def build(out: Path | None = None, date: dt.date | None = None, partial: bool = False) -> Path:
     out = out or paths.root() / "docs"
     D = load(date)
@@ -897,10 +917,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                "h2h.html": "Pick any two players", "weights.html": "Build your own ranking",
                "trade.html": "Make a deal, re-simulate the season",
                "games.html": "Odds, spreads and player props"}
-    cf = (D["meta"].get("carried_forward") or {}).get("from")
-    banner = (f"Cloud refresh: box scores are current; position, RAPM, clutch and shot quality as of {cf}."
-              if cf else "Cloud refresh: RAPM, lineups and shot quality update only on full (local) runs.") \
-        if partial or coverage == "partial" else ""
+    banner = cloud_banner(D["meta"]) if partial or coverage == "partial" else ""
 
     pages = {"index.html": ("Dashboard", page_dashboard),
              "thisweek.html": ("This Week", lambda D: page_thisweek(D, D["week"], persist_r)),

@@ -13,6 +13,9 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - **Player ID = NBA PERSON_ID** (`player_id`, Int64). Sources without NBA IDs (BBRef, DARKO, LEBRON) map via name crosswalk (`clean/ids.py`) + `config/id_overrides.csv`; BBRef mappings persist in `data/ref/crosswalk_bbref.parquet`. Unmappable players get `player_key = h_<sha1>` (normalized name + birth year). Deviation from roadmap: name-hash is fallback only.
 - All network calls go through `ingest/http.py::Fetcher.cached` (token bucket, retries, disk cache in data/raw/<source>/<date>/). Basketball-Reference: max 20 req/min (we use 17) and 24 h cache.
 - stats.nba.com blocks cloud IPs: never call it from GitHub Actions. Cloud jobs use `--cloud-safe-only` (BBRef + pbpstats + ESPN).
+- Stints (RAPM, lineups) live in `data/stints/<game_date>.parquet` (committed; best source per game: stats.nba.com >
+  ESPN play-by-play, unless the stats.nba.com version lacks 5 v 5 for > 10% of the game). Read them with
+  `ingest/stints.py::load_stints`; cloud runs add ESPN stints for missing games (`ingest/espn_pbp.py`).
 - cdn.nba.com 403s GitHub Actions runners (since 2026-12-11; sometimes works from Codespaces). `NbaLiveSource.fetch`
   falls back to ESPN team schedules mapped onto `data/ref/schedule_ids.parquet` (committed; rewritten by any
   successful CDN fetch). Unmapped games get `espn:<id>`. Verified 1230/1230 games identical to the CDN.
@@ -26,6 +29,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - `data/raw/` – raw API cache (gitignored)
 - `data/warehouse/<date>/{players,teams}_joined.parquet` – wide pre-model tables (gitignored); `nba build` rescoring reads these
 - `data/snapshots/<date>/{players,teams}.parquet + meta.json` – slim scored snapshots (**committed**, ~90 KB/day). `meta.coverage` = full | partial | backfill
+- `data/stints/<game_date>.parquet` – play-by-play stints for RAPM/lineups (committed, ~13 KB/day)
 - `data/runs.parquet` – run history (committed); `data/warehouse.duckdb` – views over all snapshots
 - Backfilled snapshots (opening night → 2026-12-07) come from date-filtered stats.nba.com only: no BBRef (BPM/VORP/WS/PER) and no pbpstats on/off, so `fallbacks:` in weights.yaml substitute stats.nba.com proxies (PIE, on-court ratings, STL/BLK per game) and composites re-weight over what is available.
 
@@ -38,7 +42,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba site [--partial]   # build docs/ only
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
-- uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history ; uv run nba backtest
+- uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history|migrate [--rebuild]|espn-compare ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
 - uv run pytest ; uv run ruff check
 - Claude: /update /h2h /quadrant /rebuild /check ; agents data-validator, model-reviewer
@@ -80,7 +84,7 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       → salary via bbref_id; team payroll = full contracts list. WAR = ensemble VORP × 2.7 (owner choice);
       config season.yaml `moneyball`. Σ worth = Σ salary by construction. docs/money.html (nav "Money").
 - [x] S6 Lineups (2026-12-09): stints + CDN schedule → 2/3/5-man units per team; lineups.parquet per snapshot
-      (local only: cloud fallback has no stints, site uses the latest file). exp_net = Σ RAPM of the five on
+      (cloud runs too since S11: stints are committed). exp_net = Σ RAPM of the five on
       court; closing = last 5 min of Q4/OT within 5. Config season.yaml `lineups`. Team pages rank by exp_net.
 - [x] Repo security (2026-12-09): rulesets block force-push/deletion of main (gh-pages: deletion only, it is
       force-pushed by design); Dependabot alerts + updates, CodeQL default setup, private vuln reporting,
@@ -114,5 +118,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       RAPM, clutch, shot quality, team ORB/DRB%) carry forward from the newest FULL snapshot (clean/carry.py,
       season.yaml `cloud_carry_forward`, meta.carried_forward); MIP prior from `history.score_season_cloud`.
       Model Check "site stat columns present" fails a snapshot missing PPG/RPG/APG/STL/BLK/position/net_rtg.
+- [x] S11 piece 1 (2026-12-11): cloud RAPM + lineups from ESPN play-by-play stints (committed data/stints/);
+      `nba rapm migrate [--rebuild]`, `nba rapm espn-compare` → reports/rapm_espn.md (r 0.996 vs stats.nba.com).
+      meta.carried_forward now lists only columns with no fresh value; the site banner names just those.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

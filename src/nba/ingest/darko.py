@@ -84,8 +84,11 @@ class DarkoSource:
     def fetch(self, run_date: dt.date, date_to: dt.date | None = None) -> dict[str, pl.DataFrame]:
         if date_to is not None or self._manual_csv_is_fresh(run_date):
             return {}                      # backfill (no history) / a fresh manual CSV wins
-        payload = self.f.cached("leaderboard", {"url": DATA_URL}, run_date,
-                                lambda: self.f.get(DATA_URL).json(), kind="json")
+        def call() -> dict:   # validate before caching: a server error page must be retried, never cached
+            j = self.f.get(DATA_URL).json()
+            parse_payload(j)
+            return j
+        payload = self.f.cached("leaderboard", {"url": DATA_URL}, run_date, call, kind="json")
         df, self.through = parse_payload(payload)
         return {"metric_darko": df}
 

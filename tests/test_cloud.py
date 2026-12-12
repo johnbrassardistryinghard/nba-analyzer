@@ -106,6 +106,20 @@ def test_carry_from_newest_full(tmp_path, monkeypatch):
                                  dt.date(2026, 12, 11), {"players": ["rapm"], "teams": ["xefg"]})
     assert p["rapm"].to_list() == [2.0] and t["xefg"].to_list() == [0.55]
     assert info == {"from": "2026-12-09", "columns": ["rapm", "team.xefg"]}
+    # fresh RAPM (ESPN stints on a cloud run): only nulls are filled and RAPM is not reported as carried
+    p, _, info = carry_from_full(pl.DataFrame({"player_id": [1, 2], "rapm": [5.0, None]}),
+                                 pl.DataFrame({"team": ["BOS"]}), dt.date(2026, 12, 11),
+                                 {"players": ["rapm"], "teams": ["xefg"]})
+    assert p["rapm"].to_list() == [5.0, None] and info["columns"] == ["team.xefg"]
+
+
+def test_cloud_banner_names_only_carried_groups():
+    from nba.site.build import cloud_banner
+    meta = {"carried_forward": {"from": "2026-12-09", "columns": ["position", "rapm", "clutch_pm", "team.xefg"]}}
+    assert cloud_banner(meta) == ("Cloud refresh: box scores are current; position, RAPM, clutch and shot quality "
+                                  "as of 2026-12-09.")
+    meta["carried_forward"]["columns"] = ["position", "clutch_pm", "xefg"]
+    assert "RAPM" not in cloud_banner(meta) and "position, clutch and shot quality" in cloud_banner(meta)
 
 
 def _site_check(players, teams, meta=None):
