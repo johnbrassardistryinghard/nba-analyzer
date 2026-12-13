@@ -249,3 +249,40 @@ def grid_search(logs: pl.DataFrame, team_snaps: dict[dt.date, pl.DataFrame], out
                     "train": mae_ratio(bt.filter(pl.col("game_date") < split)),
                     "test": mae_ratio(bt.filter(pl.col("game_date") >= split))})
     return sorted(out, key=lambda x: x["train"])
+
+
+# ------------------------------------------------ box store vs stats.nba.com (nba games fit --compare-box)
+
+def compare_sources(bt_box: pl.DataFrame, bt_nba: pl.DataFrame, split: dt.date, cfg: Games) -> dict:
+    """Walk-forward props backtests from the ESPN box store and from the stats.nba.com game log, scored on the
+    same test player-games (games from `split` on, dispersion fitted before it on each source's own backtest)."""
+    key = ["game_date", "player_id", "stat"]
+    both = bt_box.join(bt_nba.select(key), on=key).select(key)
+    ev = {name: evaluate_props(bt.join(both, on=key), split, cfg) for name, bt in
+          (("ESPN box store", bt_box), ("stats.nba.com", bt_nba))}
+    j = bt_box.join(bt_nba, on=key, suffix="_nba").filter(pl.col("game_date") >= split)
+    gap = {s: float((j.filter(pl.col("stat") == s)["mu"] - j.filter(pl.col("stat") == s)["mu_nba"]).abs().mean())
+           for s in ALL}
+    return {"eval": ev, "gap": gap, "n_box": bt_box.filter(pl.col("stat") == "pts").height,
+            "n_nba": bt_nba.filter(pl.col("stat") == "pts").height, "split": split}
+
+
+def compare_report(res: dict) -> str:
+    names = list(res["eval"])
+    label = {"pts": "PTS", "reb": "REB", "ast": "AST", "fg3m": "3PM", "pra": "PRA"}
+    L = ["# Props from ESPN box scores vs the stats.nba.com game log", "",
+         f"Walk-forward backtest (each player-game predicted from earlier games + that day's team snapshot): "
+         f"{res['n_box']:,} player-games from the box store, {res['n_nba']:,} from stats.nba.com. Both are scored on "
+         f"the player-games they share from {res['split']} on; dispersion is fitted on each source's games before "
+         "that date. The season average to date is the baseline a sportsbook line would sit on.", "",
+         "| stat | source | MAE model | MAE season avg | 80% interval coverage | Brier (over/under avg) |",
+         "|---|---|---|---|---|---|"]
+    for s in ALL:
+        for n in names:
+            v = res["eval"][n]["stats"][s]
+            L.append(f"| {label[s]} | {n} | {v['mae']:.3f} | {v['mae_avg']:.3f} | {v['coverage']:.3f} | "
+                     f"{v['brier']:.4f} |")
+    L += ["", "Projections on the same test player-games, mean |box − stats.nba.com|: "
+          + ", ".join(f"{label[s]} {res['gap'][s]:.3f}" for s in ALL) + ".", "",
+          f"Test player-games: {res['eval'][names[0]]['n_test']:,}.", ""]
+    return "\n".join(L)

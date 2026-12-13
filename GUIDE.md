@@ -443,7 +443,7 @@ The zones come from stats.nba.com shot locations on local runs. On cloud runs th
 3. The snapshot is committed to GitHub.
 4. The site is rebuilt and published to GitHub Pages.
 
-**What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*. RAPM and lineups *are* refitted every day from ESPN play-by-play, shot quality is recomputed from ESPN's shot locations, and This Week's game lines come from the stored box scores. Clutch and positions are not recomputed (they carry forward from the newest full snapshot), and props come from season averages (≈). The banner at the top of the site names exactly what was carried.
+**What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*. RAPM and lineups *are* refitted every day from ESPN play-by-play, shot quality is recomputed from ESPN's shot locations, and This Week's game lines and the player props come from the stored box scores. Clutch and positions are not recomputed (they carry forward from the newest full snapshot). The banner at the top of the site names exactly what was carried.
 
 **Optional local run.** The owner's PC can also run `nba update` (Task Scheduler, 7:00 AM, or at logon). It uses stats.nba.com too and upgrades the day to *full*. It is optional: the site updates every day without it.
 

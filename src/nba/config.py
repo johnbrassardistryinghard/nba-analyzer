@@ -157,6 +157,7 @@ class Weekly(BaseModel):
 
 class Boxscores(BaseModel):
     recent_games: list[int] = Field(min_length=1)   # "last N games" averages on player and team pages
+    check_grace_days: int = Field(2, ge=0)          # Model Check: a game missing its box score this long fails
 
 
 class Trade(BaseModel):

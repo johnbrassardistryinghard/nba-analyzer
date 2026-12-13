@@ -306,7 +306,7 @@
     const d0 = new Date(G.date + "T12:00:00");
     $("gnote").textContent = `${d0.toLocaleDateString([], {weekday: "long", month: "short", day: "numeric"})} · ` +
       `${G.slate.length} game${G.slate.length === 1 ? "" : "s"} · ratings through ${G.through} · injury report as of the morning update` +
-      (G.props.length && !G.exact ? " · props ≈ season averages (game log unavailable today)" : "");
+      (G.props.length && !G.exact ? " · props ≈ season averages (box scores unavailable today)" : "");
 
     // ---- slate
     const STATS = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["fg3m", "3PM"], ["pra", "PRA"]];

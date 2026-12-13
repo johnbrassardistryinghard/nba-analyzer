@@ -114,4 +114,44 @@ def run_checks(players: pl.DataFrame, teams: pl.DataFrame, meta: dict | None = N
         out.append(CheckResult("BBRef unmatched < 1%", pct < 1.0, f"{pct}%", "warn"))
     if meta.get("coverage") in ("partial", "backfill"):
         out.append(CheckResult("full source coverage", False, f"coverage={meta.get('coverage')}", "warn"))
+    if meta.get("coverage") != "backfill" and meta.get("stats_through"):
+        r = box_coverage(dt.date.fromisoformat(str(meta["stats_through"])[:10]))
+        if r is not None:
+            out.append(r)
     return out
+
+
+def missing_box_games(ref: pl.DataFrame, box_teams: pl.DataFrame, through: dt.date) -> pl.DataFrame:
+    """Scheduled games (game_id, game_date, home, away) on/before `through` with no stored box score for the same
+    date, home team and away team."""
+    have = box_teams.filter(pl.col("home")).select("game_date", pl.col("team").alias("home"),
+                                                   pl.col("opp").alias("away")).unique()
+    return (ref.filter(pl.col("game_date") <= through).select("game_id", "game_date", "home", "away")
+            .join(have, on=["game_date", "home", "away"], how="anti").sort("game_date"))
+
+
+def box_check(ref: pl.DataFrame, box_teams: pl.DataFrame, through: dt.date, grace_days: int) -> CheckResult:
+    """Fails when a game older than `grace_days` before `through` has no box score; newer gaps only warn."""
+    miss = missing_box_games(ref, box_teams, through)
+    total = ref.filter(pl.col("game_date") <= through).height
+    if miss.height == 0:
+        return CheckResult("box score for every final game", True, f"{total} games through {through}")
+    old = miss.filter(pl.col("game_date") < through - dt.timedelta(days=grace_days))
+    names = ", ".join(f"{r['away']}@{r['home']} {r['game_date']}" for r in miss.head(5).iter_rows(named=True))
+    return CheckResult("box score for every final game", False,
+                       f"{miss.height} of {total} missing ({names}); run `nba box`" if old.height else
+                       f"{miss.height} recent game(s) missing ({names}); the next run retries them",
+                       "error" if old.height else "warn")
+
+
+def box_coverage(through: dt.date) -> CheckResult | None:
+    """Every final game has a box score (data/boxscores/: Games results, game logs, week lines, props).
+    None when the schedule map or the store is absent."""
+    from nba.config import load_season
+    from nba.ingest.boxscores import load_box
+    from nba.ingest.nba_live import load_ref
+    ref, cfg = load_ref(), load_season().boxscores
+    _, teams = load_box(through)
+    if ref is None or teams.height == 0 or cfg is None:
+        return None
+    return box_check(ref, teams, through, cfg.check_grace_days)

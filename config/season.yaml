@@ -67,6 +67,7 @@ weekly:
 
 boxscores:            # ESPN box scores (data/boxscores/): Games results, team stats, player game logs
   recent_games: [5, 10]   # "last N games" averages shown next to the season line
+  check_grace_days: 2     # Model Check fails when a final game older than this has no box score (newer: warning)
 
 trade:
   impact_col: impact_ensemble

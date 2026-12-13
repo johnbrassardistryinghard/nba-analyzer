@@ -293,7 +293,8 @@ def write_lineups(date: dt.date, players: pl.DataFrame, schedule: pl.DataFrame, 
 def write_games(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, tables: dict[str, pl.DataFrame],
                 *, allow_network: bool) -> str:
     """Today's slate frozen before tip-off → snapshots/<date>/{games,injuries,props}.parquet (Games page).
-    Props use the stats.nba.com game log when allowed (local runs), else season averages (marked approximate)."""
+    Props form comes from the ESPN box store (every run, cloud too); the stats.nba.com game log only when the store
+    is empty (local runs), else season averages (marked approximate)."""
     import os
 
     from nba.model.games import slate, team_inputs
@@ -311,15 +312,21 @@ def write_games(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, table
             return "ok (no games today)"
         games.write_parquet(d / "games.parquet", compression="zstd")
         inj.write_parquet(d / "injuries.parquet", compression="zstd")
-        exact = allow_network and not os.environ.get("GITHUB_ACTIONS")
+        from nba.ingest.boxscores import gamelog
         form = None
-        if exact:
+        try:
+            logs = gamelog(through=date - dt.timedelta(days=1))
+            if logs.height:
+                form, _ = player_form(logs, date, cfg)
+        except Exception as exc:
+            log.warning("box store unreadable: %s", exc)
+        if form is None and allow_network and not os.environ.get("GITHUB_ACTIONS"):
             try:
                 from nba.ingest.nba_stats import NbaStatsSource
                 form, _ = player_form(NbaStatsSource().player_gamelogs(dt.date.today()), date, cfg)
             except Exception as exc:
                 log.warning("game log unavailable, props from season averages: %s", exc)
-                exact = False
+        exact = form is not None
         if form is None:
             form = form_from_snapshot(players)
         T, lg = team_inputs(teams, outlook, cfg)

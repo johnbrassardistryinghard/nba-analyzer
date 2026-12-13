@@ -98,7 +98,13 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   new finals). Games page "Results": any past day or one team's season, line score, our stored pre-game pick, full
   box score on demand (docs/data/box/<date>.js). Team pages: "Team stats" (per game, both ends, league ranks;
   home/away/last-10/streak) and "Game log". Player pages: season + last 5/10 averages and every game's box line.
-  Follow-ups: props form from the box store on cloud runs; Model Check that every final game has a box score.
+  Follow-ups: moved to S13.
+
+- [x] **S13 · S12 follow-ups** (owner 2026-12-13) — 2026-12-13
+  Result: props form comes from the ESPN box store on every run, so cloud props are exact and include 3PM. A
+  walk-forward backtest on 2,864 test player-games gives the same props from both sources (projections within 0.002;
+  MAE, coverage and Brier equal; reports/props_box.md). New Model Check "box score for every final game" (363/363
+  today; fails past `boxscores.check_grace_days` = 2, warns on newer gaps).
 
 ## Later
 

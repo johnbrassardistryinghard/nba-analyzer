@@ -107,7 +107,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       Config season.yaml `trade` (repl −0.98, slope 1.36 from `nba trade fit` → reports/trade.md; OOS r 0.49).
 - [x] S10 Games (2026-12-10): ingest/espn.py (cloud-safe: injury statuses only, never news text; today's line),
       model/games.py (game line, absences = trade value × gp share, b2b, backtest, track record), model/props.py
-      (recency minutes × per-minute rates, negative binomial), site/games_page.py + games.html. The daily update
+      (recency minutes × per-minute rates, negative binomial; form from the ESPN box store `boxscores.gamelog` on every
+      run since S13), site/games_page.py + games.html. The daily update
       freezes snapshots/<date>/{games,injuries,props}.parquet before tip-off (never rewritten by `nba build`).
       static/games_core.js must mirror games.py/props.py (tests/test_games.py node parity). Config season.yaml
       `games` (`nba games fit` → reports/games.md + games.json; margin SD kept at 12.5, not fitted: too noisy).
@@ -134,5 +135,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       position, clutch, team ORB/DRB%.
 - [x] S11 piece 4 (2026-12-13): This Week lines from the ESPN box store on every run (cloud days exact, no ≈);
       `nba weekly --compare-logs` → reports/weekly_lines.md (99.96–100% of player-weeks identical). S11 done.
+- [x] S13 (2026-12-13): props form from the box store on every run (cloud props exact, with 3PM; identical to the
+      stats.nba.com game log: `nba games fit --compare-box` → reports/props_box.md). Model Check "box score for every
+      final game" (fails past season.yaml `boxscores.check_grace_days`, warns on newer gaps).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

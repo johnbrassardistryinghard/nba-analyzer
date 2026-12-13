@@ -405,7 +405,9 @@ def _team_snaps() -> dict[dt.date, pl.DataFrame]:
 
 
 @games_app.command("fit")
-def games_fit(grid: bool = typer.Option(True, help="Also run the props settings grid (~1 min).")) -> None:
+def games_fit(grid: bool = typer.Option(True, help="Also run the props settings grid (~1 min)."),
+              compare_box: bool = typer.Option(False, "--compare-box", help="Props backtest from the ESPN box store "
+                                               "vs the stats.nba.com game log; writes reports/props_box.md.")) -> None:
     """Walk-forward check of game odds and player props (+ dispersion fit); writes reports/games.md.
     Needs the stats.nba.com player game log: run locally, never on GitHub Actions."""
     from nba.config import load_season, load_weights
@@ -419,6 +421,19 @@ def games_fit(grid: bool = typer.Option(True, help="Also run the props settings 
     if cfg is None:
         console.print("[red]no games config[/red]")
         raise typer.Exit(1)
+    if compare_box:
+        from nba.ingest.boxscores import gamelog
+        from nba.model.props import compare_report, compare_sources
+        snaps, start = _team_snaps(), season.first_game_date + dt.timedelta(days=10)
+        bt_box = backtest_props(gamelog(), snaps, outlook, cfg, start)
+        bt_nba = backtest_props(NbaStatsSource().player_gamelogs(dt.date.today()), snaps, outlook, cfg, start)
+        pdays = sorted(bt_nba["game_date"].unique().to_list())
+        md = compare_report(compare_sources(bt_box, bt_nba, pdays[len(pdays) // 2], cfg))
+        out = paths.root() / "reports" / "props_box.md"
+        out.write_text(md, encoding="utf-8")
+        console.print(md)
+        console.print(f"→ {out}")
+        return
     sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today())["schedule"]
     snaps = _team_snaps()
     bt = backtest_games(snaps, sched, outlook, cfg)

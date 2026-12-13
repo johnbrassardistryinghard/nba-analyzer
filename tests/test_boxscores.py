@@ -118,3 +118,47 @@ def test_player_averages_skip_dnp():
     b = player_averages(gsw.filter(pl.col("espn_id") != "13"))
     assert b["gp"] == 2 and b["pts"] == pytest.approx(15) and b["fg_pct"] == pytest.approx(12 / 21)
     assert player_averages(gsw.filter(pl.col("espn_id") == "13")) is None
+
+
+# ---------------------------------------------------------------- S13: box store as a game log; coverage check
+
+def test_gamelog_layout_for_props():
+    from nba.ingest.boxscores import gamelog
+    p, _ = parse_box(_summary(), "g1", D, {"11": 101, "12": 102, "13": 103, "21": -21})
+    g = gamelog(p)
+    # 13 is DNP, 21 has no NBA id -> only 11 and 12; GSW at home: "GSW vs. NYK"
+    assert g["player_id"].to_list() == [101, 102]
+    r = g.row(0, named=True)
+    assert (r["min"], r["pts"], r["reb"], r["ast"], r["fg3m"]) == (34.0, 18, 6, 4, 2)
+    assert (r["team_abbreviation"], r["matchup"]) == ("GSW", "GSW vs. NYK")
+
+
+def test_player_form_reads_box_gamelog():
+    from nba.config import load_season
+    from nba.ingest.boxscores import gamelog
+    from nba.model.props import player_form
+    p, _ = parse_box(_summary(), "g1", D, {"11": 101, "12": 102, "13": 103, "21": 121})
+    form, lg = player_form(gamelog(p), D + dt.timedelta(days=1), load_season().games)
+    r = form.filter(pl.col("player_id") == 121).row(0, named=True)
+    # one game: 36 min, 20 pts, 3 threes, away at GSW
+    assert (r["gp"], r["team"], r["min_hat"], r["avg_pts"], r["avg_fg3m"]) == (1, "NYK", 36.0, 20.0, 3.0)
+    # league per-minute rate over the three players who played: (18 + 12 + 20) / (34 + 20 + 36) = 50 / 90
+    assert lg["pts"] == pytest.approx(50 / 90)
+
+
+def test_box_check_fail_warn_pass():
+    from nba.validate.checks import box_check
+    ref = pl.DataFrame({"game_id": ["a", "b", "c"], "game_date": [D, D + dt.timedelta(days=3), D],
+                        "home": ["GSW", "BOS", "LAL"], "away": ["NYK", "MIA", "DEN"]})
+    teams = pl.DataFrame({"game_date": [D, D], "team": ["GSW", "NYK"], "opp": ["NYK", "GSW"], "home": [True, False]})
+    through = D + dt.timedelta(days=3)
+    # LAL-DEN on D is 3 days old (> 2 days grace) -> error; BOS-MIA on `through` alone would only warn
+    r = box_check(ref, teams, through, 2)
+    assert not r.ok and r.severity == "error" and r.detail.startswith("2 of 3 missing")
+    with_lal = pl.concat([teams, pl.DataFrame({"game_date": [D], "team": ["LAL"], "opp": ["DEN"], "home": [True]})])
+    r = box_check(ref, with_lal, through, 2)
+    assert not r.ok and r.severity == "warn" and "MIA@BOS" in r.detail
+    full = pl.concat([with_lal, pl.DataFrame({"game_date": [through], "team": ["BOS"], "opp": ["MIA"],
+                                              "home": [True]})])
+    assert box_check(ref, full, through, 2).ok
+    assert box_check(ref, full, D, 2).detail == f"2 games through {D}"     # only games on/before `through` count

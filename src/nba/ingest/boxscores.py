@@ -146,13 +146,24 @@ def load_box(through: dt.date | None = None) -> tuple[pl.DataFrame, pl.DataFrame
     return _read("players", through), _read("teams", through)
 
 
-def player_logs(players: pl.DataFrame | None = None, through: dt.date | None = None) -> pl.DataFrame:
-    """Player game log from the box store: player_id, game_date, pts, reb, ast for every game a player with an NBA
-    id took the floor (not DNP, minutes present: ESPN lists a few blank-minute rows stats.nba.com omits).
-    Matches the stats.nba.com game log (reports/weekly_lines.md); cloud-safe."""
+def gamelog(players: pl.DataFrame | None = None, through: dt.date | None = None) -> pl.DataFrame:
+    """Player game log from the box store in the stats.nba.com LeagueGameLog layout (props.player_form /
+    backtest_props read it): player_id, game_date, min, pts, reb, ast, fg3m, team_abbreviation, matchup
+    ("ATL vs. BOS" at home, "ATL @ BOS" away). Every game a player with an NBA id took the floor: not DNP, minutes
+    present (ESPN lists a few blank-minute rows stats.nba.com omits). Cloud-safe; matches the stats.nba.com game
+    log (reports/weekly_lines.md)."""
     p = players if players is not None else _read("players", through)
     return (p.filter(~pl.col("dnp").fill_null(True) & pl.col("min").is_not_null() & pl.col("player_id").is_not_null())
-            .select("player_id", "game_date", "pts", "reb", "ast").sort("game_date", "player_id"))
+            .select("player_id", "game_date", "min", "pts", "reb", "ast", "fg3m",
+                    pl.col("team").alias("team_abbreviation"),
+                    pl.when(pl.col("home")).then(pl.col("team") + " vs. " + pl.col("opp"))
+                    .otherwise(pl.col("team") + " @ " + pl.col("opp")).alias("matchup"))
+            .sort("game_date", "player_id"))
+
+
+def player_logs(players: pl.DataFrame | None = None, through: dt.date | None = None) -> pl.DataFrame:
+    """Week-line subset of gamelog(): player_id, game_date, pts, reb, ast."""
+    return gamelog(players, through).select("player_id", "game_date", "pts", "reb", "ast")
 
 
 def box_games() -> set[str]:

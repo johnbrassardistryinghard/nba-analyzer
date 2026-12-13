@@ -612,7 +612,8 @@ def page_methodology(D) -> list[dict]:
             "trade-machine value times the share of games they have played. The prediction is frozen each morning "
             "with the sportsbook line ESPN shows, so the live record compares both against final scores. Player "
             "props = recent minutes (recency-weighted) × season per-minute production × the game's pace, with a "
-            "negative-binomial spread fitted to this season's games. Tested walk-forward (reports/games.md): the "
+            "negative-binomial spread fitted to this season's games, from the stored box score of every game "
+            "(identical props to the stats.nba.com game log: reports/props_box.md). Tested walk-forward (reports/games.md): the "
             "game model beats 'better record wins' and 'home team' on Brier score; the props are about as accurate as "
             "a season average, because minutes and news, not box scores, are where the real edge is.</p>"),
             wide=False))
