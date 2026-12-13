@@ -379,3 +379,19 @@ table.props td.pc small{display:block;color:var(--muted);font-size:11px}
 .mmid .muted{font-weight:400;font-size:12.5px}
 .mctl label{color:var(--text-2)}
 @media (max-width:520px){.slate{grid-template-columns:1fr}.mbig b{font-size:26px}}
+/* Games: results + box scores */
+.rctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.rctl select:disabled,.rctl button:disabled{opacity:.4}
+.rslate .gside .gp{color:var(--muted)}.rslate .gside.win .gp{color:var(--text)}
+table.lscore{margin:10px auto 2px;border-collapse:collapse;font:12.5px/1.3 var(--body,inherit);font-variant-numeric:tabular-nums}
+table.lscore th,table.lscore td{padding:2px 8px;text-align:center;color:var(--muted)}
+table.lscore td:first-child{text-align:left;font-weight:600;color:var(--text-2)}table.lscore td b{color:var(--text)}
+table.data.box{margin-bottom:12px}table.data.box tr.tot td{border-top:1px solid var(--line);font-weight:600}
+table.data.box tr.dnp td,table.data.glog td.muted{font-style:italic}
+table.data sup{color:var(--muted);font-size:10px;margin-left:2px}
+/* numbers right-aligned under right-aligned headers (box scores, game logs, team stats) */
+table.data.box th:nth-child(n+2),table.data.tstats th:nth-child(n+2),table.data.avg th:nth-child(n+2){text-align:right}
+table.data.box td:nth-child(2),table.data.tstats td:nth-child(2){text-align:right}
+table.data.glog th.r{text-align:right}
+.rc{scroll-margin-top:84px}
+table.data.box tr.dnp td:nth-child(2){text-align:left}

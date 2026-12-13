@@ -142,6 +142,10 @@ class Weekly(BaseModel):
     list_n: int = Field(gt=0)          # rows per risers / fallers list
 
 
+class Boxscores(BaseModel):
+    recent_games: list[int] = Field(min_length=1)   # "last N games" averages on player and team pages
+
+
 class Trade(BaseModel):
     impact_col: str = "impact_ensemble"   # per-100 player impact summed into team strength
     replacement_impact: float             # impact of the minutes a trade frees / absorbs (from `nba trade fit`)
@@ -180,6 +184,7 @@ class Season(BaseModel):
     lineups: Lineups | None = None
     shot_quality: ShotQuality | None = None
     weekly: Weekly | None = None
+    boxscores: Boxscores | None = None
     trade: Trade | None = None
     games: Games | None = None
     cloud_carry_forward: dict[str, list[str]] = {}

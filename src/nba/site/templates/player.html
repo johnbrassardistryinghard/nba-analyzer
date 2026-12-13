@@ -50,5 +50,6 @@
 <h2 style="margin-top:18px">Most similar player-seasons (2017–26)</h2><div class="tablewrap"><table class="data"><tbody>
 {% for n, t, s, v, pid in hcomps %}<tr><td class="l"><span class="pl">{{ avatar(pid, t, n) | safe }}{{ n }}</span></td><td class="l">{{ team_cell(t) | safe }}</td><td>{{ s }}</td><td>{{ '%.3f' % v }}</td></tr>{% endfor %}
 </tbody></table></div></section>
+{% if glog %}<section class="wide" id="gamelog"><h2>Game log</h2>{{ glog | safe }}</section>{% endif %}
 </div>
 {% endblock %}

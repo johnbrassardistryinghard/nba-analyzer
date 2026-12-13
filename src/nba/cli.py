@@ -449,6 +449,27 @@ def games_today(date: str = typer.Option(None, help="Snapshot date (default late
 
 
 @app.command()
+def box(through: str = typer.Option(None, help="Last game date (default yesterday).")) -> None:
+    """Pull ESPN box scores for every final game not yet in data/boxscores/ (cloud-safe; the daily update does
+    this too)."""
+    _setup_logging(False)
+    from nba.clean.join import load_overrides
+    from nba.ingest.boxscores import BoxScoreSource, load_box
+    from nba.ingest.nba_live import NbaLiveSource
+    from nba.pipeline import _player_ref
+    t = _date(through) if through else dt.date.today() - dt.timedelta(days=1)
+    ref = _player_ref(pl.DataFrame(schema={"player_id": pl.Int64, "name": pl.Utf8, "team": pl.Utf8}))
+    added, failed = BoxScoreSource().update(NbaLiveSource().fetch(dt.date.today())["schedule"], t, ref,
+                                            load_overrides())
+    p, g = load_box()
+    unmatched = p.filter(pl.col("player_id").is_null() & ~pl.col("dnp"))
+    console.print(f"box scores: +{added} games ({failed} failed); store has {g['game_id'].n_unique()} games, "
+                  f"{p.height} player rows; {unmatched['espn_id'].n_unique()} players who played have no NBA id")
+    if unmatched.height:
+        console.print(unmatched.unique("espn_id").select("name", "team").sort("team"))
+
+
+@app.command()
 def money(date: str = typer.Option(None, help="Snapshot date (default latest).")) -> None:
     """Moneyball: market price of a win, bargains and overpays; writes reports/moneyball.md."""
     from nba.clean.snapshot import read_joined, snapshot_dates

@@ -288,6 +288,7 @@
   // ---- Trade machine
   NBA.gamesPage = function () {
     const G = window.GAMES_DATA, X = window.GAMES, $ = id => document.getElementById(id);
+    const startHash = decodeURIComponent(location.hash);  // read before the matchup tool rewrites the hash
     if (!G) { $("slate").innerHTML = '<p class="muted">No games data for this snapshot.</p>'; return; }
     window.META = window.META || {}; window.META.teams = window.META.teams || Object.fromEntries(
       Object.keys(G.colors).map(t => [t, [G.colors[t], G.logos[t]]]));
@@ -430,6 +431,89 @@
       }
     } else if (G.slate.length) setMatchup(G.slate[0].a, G.slate[0].h, {bh: G.slate[0].b2bh, ba: G.slate[0].b2ba});
     else mrun();
+
+    // ---- results: index in G.results (newest first), box scores in data/box/<date>.js loaded on demand
+    const RES = G.results || [], resById = Object.fromEntries(RES.map(g => [g.id, g]));
+    const days = [...new Set(RES.map(g => g.d))];
+    const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString([], {weekday: "short", month: "short", day: "numeric"});
+    const loadBox = d => new Promise((ok, bad) => {
+      if (window.BOX && window.BOX[d]) { ok(window.BOX[d]); return; }
+      const s = document.createElement("script"); s.src = `data/box/${d}.js`;
+      s.onload = () => (window.BOX && window.BOX[d] ? ok(window.BOX[d]) : bad()); s.onerror = bad;
+      document.head.appendChild(s);
+    });
+    const perLabel = i => i < 4 ? String(i + 1) : i === 4 ? "OT" : `${i - 3}OT`;
+    function rcard(g, showDay) {
+      const hw = g.sh > g.sa, ot = Math.max(0, (g.qh || []).length - 4);
+      const side = (t, sc, win) => `<div class="gside${win ? " win" : ""}"><span class="glogo">${teamCell(t)}</span><span class="gp">${sc}</span></div>`;
+      const ls = (g.qh || []).length ? `<table class="lscore"><thead><tr><th></th>${g.qh.map((_, i) => `<th>${perLabel(i)}</th>`).join("")}<th>T</th></tr></thead><tbody>` +
+        [[g.a, g.qa, g.sa], [g.h, g.qh, g.sh]].map(([t, q, sc]) => `<tr><td>${esc(t)}</td>${(q || []).map(v => `<td>${v ?? ""}</td>`).join("")}<td><b>${sc}</b></td></tr>`).join("") +
+        "</tbody></table>" : "";
+      const P = g.pick;
+      const pk = P ? `<div class="gl"><span class="k">Our pick</span><span>${esc(P.fav)} ${pct(Math.max(P.p, 1 - P.p))} · ${favLine(g.h, g.a, -P.spread)}</span>` +
+        `<span class="${P.ok ? "pos" : "neg"}">${P.ok ? "✓" : "✗"} winner</span><span class="muted">margin off by ${P.err.toFixed(1)}</span></div>` : "";
+      return `<div class="gc card rc" id="r-${esc(g.id)}" style="--th:${tcolor(g.h)};--ta:${tcolor(g.a)}"><div class="gtop">${side(g.a, g.sa, !hw)}` +
+        `<div class="gmid">${showDay ? `<span class="muted">${fmtDay(g.d)}</span>` : ""}<span class="at">@</span><span class="muted">Final${ot ? (ot === 1 ? "/OT" : `/${ot}OT`) : ""}</span></div>` +
+        `${side(g.h, g.sh, hw)}</div>${ls}${pk}<div class="gbtn"><button class="wbtn" data-box="${esc(g.id)}">Box score ▾</button></div>` +
+        `<div class="gprops" id="bx-${esc(g.id)}" hidden></div></div>`;
+    }
+    function boxTable(B, gid, t) {
+      const bg = B.games[gid], rows = (bg && bg.p[t]) || [], tot = (bg && bg.t[t]) || [];
+      const ci = Object.fromEntries(B.cols.map((c, i) => [c, i + 4])), ti = Object.fromEntries(B.tcols.map((c, i) => [c, i]));
+      const S = ["min", "pts", "reb", "ast", "stl", "blk", "tov", "fg", "fg3", "ft", "oreb", "pf", "pm"];
+      const cell = (get, c) => c === "fg" ? `${get("fgm")}-${get("fga")}` : c === "fg3" ? `${get("fg3m")}-${get("fg3a")}` :
+        c === "ft" ? `${get("ftm")}-${get("fta")}` : c === "pts" ? `<b>${get("pts")}</b>` : get(c) ?? "—";
+      const body = rows.map(r => {
+        const nm = r[0] ? `<a href="players/${esc(r[0])}.html">${esc(r[2])}</a>` : esc(r[2]);
+        const who = `<td class="l"><span class="pl">${avatar({team: t, name: r[2], player_id: r[1]})}${nm}${r[3] ? "<sup>*</sup>" : ""}</span></td>`;
+        if (typeof r[4] === "string") return `<tr class="dnp">${who}<td colspan="${S.length}" class="l muted">${esc(r[4])}</td></tr>`;
+        const get = c => r[ci[c]];
+        return `<tr>${who}${S.map(c => c === "pm" ? `<td class="${get("pm") > 0 ? "pos" : get("pm") < 0 ? "neg" : ""}">${get("pm") > 0 ? "+" : ""}${get("pm") ?? "—"}</td>` :
+          `<td>${cell(get, c)}</td>`).join("")}</tr>`;
+      }).join("");
+      const T = c => tot[ti[c]];
+      const foot = `<tr class="tot"><td class="l">Team</td>${S.map(c => c === "min" || c === "pm" ? "<td></td>" : `<td>${cell(T, c)}</td>`).join("")}</tr>`;
+      return `<div class="tablewrap"><table class="data box"><thead><tr><th>${teamCell(t)}</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th>` +
+        `<th>BLK</th><th>TOV</th><th>FG</th><th>3PT</th><th>FT</th><th>OREB</th><th>PF</th><th>+/-</th></tr></thead><tbody>${body}${foot}</tbody></table></div>`;
+    }
+    function toggleBox(gid, scroll) {
+      const g = resById[gid], box = $("bx-" + gid), btn = $("rlist").querySelector(`button[data-box="${CSS.escape(gid)}"]`);
+      if (!g || !box) return;
+      const open = box.hidden;
+      box.hidden = !open; box.closest(".gc").classList.toggle("open", open);
+      if (btn) btn.textContent = open ? "Box score ▴" : "Box score ▾";
+      if (open && !box.innerHTML) {
+        box.innerHTML = '<p class="muted">Loading…</p>';
+        loadBox(g.d).then(B => { box.innerHTML = boxTable(B, gid, g.a) + boxTable(B, gid, g.h) +
+          '<p class="cap">* started. Minutes are whole minutes (ESPN box score).</p>'; })
+          .catch(() => { box.innerHTML = '<p class="muted">Box score unavailable.</p>'; });
+      }
+      if (open && scroll) box.closest(".gc").scrollIntoView({behavior: "smooth", block: "start"});
+    }
+    const rd = $("rdate"), rt = $("rteam");
+    function rrender(openId) {
+      const team = rt.value, i = days.indexOf(rd.value);
+      const list = team ? RES.filter(g => g.h === team || g.a === team) : RES.filter(g => g.d === rd.value);
+      rd.disabled = !!team; $("rprev").disabled = !!team || i >= days.length - 1; $("rnext").disabled = !!team || i <= 0;
+      if (team) { const w = list.filter(g => (g.h === team) === (g.sh > g.sa)).length; $("rnote").textContent = `${w}-${list.length - w} in ${list.length} games, newest first`; }
+      else $("rnote").textContent = `${list.length} game${list.length === 1 ? "" : "s"}`;
+      $("rlist").innerHTML = list.map(g => rcard(g, !!team)).join("");
+      $("rlist").querySelectorAll("button[data-box]").forEach(b => b.addEventListener("click", () => toggleBox(b.dataset.box)));
+      if (openId) toggleBox(openId, true);
+    }
+    if (RES.length) {
+      days.forEach(d => rd.add(new Option(fmtDay(d), d)));
+      codes.forEach(c => rt.add(new Option(`${c} · ${TT[c].name || c}`, c)));
+      rd.addEventListener("change", () => rrender()); rt.addEventListener("change", () => rrender());
+      $("rprev").addEventListener("click", () => { rd.value = days[Math.min(days.length - 1, days.indexOf(rd.value) + 1)]; rrender(); });
+      $("rnext").addEventListener("click", () => { rd.value = days[Math.max(0, days.indexOf(rd.value) - 1)]; rrender(); });
+      const hg = (startHash.match(/^#g=(.+)$/) || [])[1], ht = (startHash.match(/^#t=([A-Z]{2,3})$/) || [])[1];
+      if (hg && resById[hg]) { rd.value = resById[hg].d; rrender(hg); }
+      else { if (ht && valid.has(ht)) rt.value = ht; rd.value = days[0]; rrender(); }
+    } else {
+      $("rlist").innerHTML = '<p class="muted">No box scores stored yet.</p>';
+      $("results").querySelector(".rctl").hidden = true;
+    }
 
     // ---- track record
     const R = G.record, B = G.backtest;

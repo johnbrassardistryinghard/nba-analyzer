@@ -160,6 +160,21 @@ def add_rapm(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt
         return players, f"FAILED: {type(exc).__name__}: {exc}"[:200]
 
 
+def add_boxscores(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt.date, *,
+                  offline: bool = False) -> str:
+    """ESPN box scores for final games missing from data/boxscores/ (cloud-safe; Games results, game logs)."""
+    if offline or "schedule" not in tables:
+        return "skipped"
+    try:
+        from nba.clean.join import load_overrides
+        from nba.ingest.boxscores import BoxScoreSource
+        added, failed = BoxScoreSource().update(tables["schedule"], through, _player_ref(players), load_overrides())
+        return f"ok (+{added} games" + (f", {failed} failed)" if failed else ")")
+    except Exception as exc:  # additive: never block a snapshot
+        log.warning("box scores failed: %s", exc)
+        return f"FAILED: {exc}"[:200]
+
+
 def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     from nba.model.roles import add_roles
     from nba.model.value import add_value
@@ -314,6 +329,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
                                       fetch_new=not (backfill or cloud_safe_only),
                                       fetch_espn=not backfill, offline=offline)
     ing.status["rapm"] = rapm_status
+    box_status = "skipped (backfill)" if backfill else add_boxscores(players_j, ing.tables, through, offline=offline)
     carried = None
     if cloud_safe_only and not backfill:  # no stats.nba.com: slow-moving columns from the newest full snapshot
         from nba.clean.carry import carry_from_full
@@ -349,7 +365,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
         "players": players.height, "qualified": int(players["qualified"].sum()), "teams": teams.height,
         "unmatched": unmatched.height,
         "unmatched_pct_bbref": round(100 * bb_unmatched / bb_rows, 2) if bb_rows else None,
-        "network_calls": ing.network_calls, "cache_hits": ing.cache_hits,
+        "network_calls": ing.network_calls, "cache_hits": ing.cache_hits, "boxscores": box_status,
     }
     if carried is not None:
         meta["carried_forward"] = carried

@@ -211,7 +211,21 @@ def load(date: dt.date | None = None) -> dict:
         else pl.DataFrame()
     # lineups need stints (stats.nba.com or ESPN): if a snapshot has none, use the latest one on/before d that does
     lu_files = [f for f in sorted(paths.snapshots_dir().glob("*/lineups.parquet")) if f.parent.name <= d.isoformat()]
+    # past games: ESPN box scores through the snapshot's last game day (data/boxscores/)
+    from nba.ingest.boxscores import load_box
+    from nba.model.gamelog import team_box_stats, team_game_log
+    from nba.site.boxscore_pages import predictions
+    try:
+        through = dt.date.fromisoformat(str(meta.get("stats_through"))[:10])
+    except ValueError:
+        through = d - dt.timedelta(days=1)
+    box_p, box_t = load_box(through)
+    bcfg = load_season().boxscores
+    last_n = bcfg.recent_games[-1] if bcfg else 10
+    team_log = team_game_log(box_t)
     return {
+        "box_p": box_p, "box_t": box_t, "team_log": team_log, "team_box": team_box_stats(team_log, last_n),
+        "box_last_n": last_n, "recent_games": bcfg.recent_games if bcfg else [5, 10], "preds": predictions(d),
         "lineups": pl.read_parquet(lu_files[-1]) if lu_files else pl.DataFrame(),
         "date": d, "meta": meta, "players": players, "teams": teams, "hist_p": hist_p, "hist_t": hist_t,
         "sim": pl.read_parquet(snap / "sim.parquet") if (snap / "sim.parquet").exists() else pl.DataFrame(),
@@ -795,6 +809,9 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
     trend = D["hist_p"].select("player_key", "snapshot_date", "best_player")
     pdir = out / "players"
     pdir.mkdir(parents=True, exist_ok=True)
+    from nba.site.boxscore_pages import player_log_html
+    bp = D.get("box_p", pl.DataFrame())
+    logs = {k[0]: g for k, g in bp.filter(pl.col("player_id").is_not_null()).group_by("player_id")}         if bp.height else {}
     n = 0
     for i, r in enumerate(p.iter_rows(named=True)):
         v = P[i]
@@ -839,7 +856,9 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
             footer=footer, title=r["name"], updated=updated, avatar=avatar, team_cell=team_cell, chip=chip,
             tc=brand.team_color(r.get("team")), logo=brand.logo_url(r.get("team")),
             shot=brand.headshot_url(r.get("player_id"), "1040x760"),
-            shotq=shot_band(r, lg, min_fga, brand.team_color(r.get("team")))), encoding="utf-8")
+            shotq=shot_band(r, lg, min_fga, brand.team_color(r.get("team"))),
+            glog=player_log_html(logs[r["player_id"]], D["box_t"], D["recent_games"])
+            if r.get("player_id") in logs else ""), encoding="utf-8")
         n += 1
     return n
 
@@ -889,6 +908,10 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
         f"window.TRADE={json.dumps(trade, separators=(',', ':')) if trade else 'null'};", encoding="utf-8")
     from nba.site.games_page import games_payload
     gp = games_payload(D)
+    from nba.site.boxscore_pages import key_map, results_index, write_box_files
+    if gp is not None:
+        gp["results"] = results_index(D["box_t"], D["preds"])
+    write_box_files(out, D["box_p"], D["box_t"], key_map(D["players"]))
     (out / "data" / "games.js").write_text(
         f"window.GAMES_DATA={json.dumps(gp, separators=(',', ':'), default=str) if gp else 'null'};", encoding="utf-8")
 

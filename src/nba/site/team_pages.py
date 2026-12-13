@@ -294,6 +294,28 @@ def lineup_sections(lu: pl.DataFrame, players: pl.DataFrame, team: str) -> list[
     return secs
 
 
+def box_sections(D, team: str) -> list[dict]:
+    """Team stats (per game, both ends, league ranks) and the game log, from ESPN box scores."""
+    from nba.site.boxscore_pages import key_map, team_log_html, team_stats_html, top_scorers
+    stats = D.get("team_box", pl.DataFrame())
+    if not stats.height:
+        return []
+    out = []
+    ts = team_stats_html(stats, team, brand.team_color(team), D.get("box_last_n", 10))
+    if ts:
+        out.append(section("Team stats", ts, "Per game, from every box score this season. Rank = league rank out "
+                           "of 30 (1st = best; green top 10, red bottom 10). The Opponents column is what this "
+                           "team allows, ranked for the defense. Attempts are style, not ranked.", wide=True))
+    if "top" not in D:
+        D["top"] = top_scorers(D["box_p"], key_map(D["players"]))
+    lg = team_log_html(D["team_log"], D["top"], team, D.get("preds", {}), ROOT)
+    if lg:
+        out.append(section("Game log", lg, "Newest first. Click a date for the box score. Our pick = the win "
+                           "probability we gave this team before tip-off (shown from the day we started "
+                           "storing predictions).", wide=True))
+    return out
+
+
 def team_sections(D, team: str) -> tuple[str, list[dict]]:
     t, p = D["teams"], D["players"]
     t_row = t.filter(pl.col("team") == team).row(0, named=True)
@@ -316,6 +338,7 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
             q, "most_valuable", root=ROOT, sub=lambda r: f'{fmt(r.get("team_load"), "pct")} of team load'),
             "Most Valuable: how much this team leans on him (VORP, Win Shares, on-off, share of minutes and "
             "possessions)."))
+    secs += box_sections(D, team)
     if t_row.get("payroll") and "surplus" in roster.columns:
         tc = brand.team_color(team)
         ranks = (("Payroll", fmt(t_row["payroll"], "usd"), f'{ordinal(t_row["payroll_rank"])} highest'),

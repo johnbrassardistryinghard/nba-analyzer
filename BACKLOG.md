@@ -85,6 +85,15 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Done when: a `--cloud-safe-only` run reports fresh RAPM, lineups and shot quality, and each piece has an
   out-of-sample comparison with the stats.nba.com version in reports/.
 
+- [x] **S12 · Past games and box scores** (owner request, 2026-12-12)
+  Result: ESPN box scores (cloud-safe, same summary call as the ESPN stints) in a committed store
+  data/boxscores/{players,teams}/<game_date>.parquet (src/nba/ingest/boxscores.py; `nba box`; the daily update adds
+  new finals). Games page "Results": any past day or one team's season, line score, our stored pre-game pick, full
+  box score on demand (docs/data/box/<date>.js). Team pages: "Team stats" (per game, both ends, league ranks;
+  home/away/last-10/streak) and "Game log". Player pages: season + last 5/10 averages and every game's box line.
+  Follow-ups: exact This Week lines from the box store (replaces the stats.nba.com game log on cloud runs); props
+  form from the box store on cloud runs; Model Check that every final game has a box score.
+
 ## Later
 
 - [ ] Calibrate in-season MVP odds (the temperature flattening is a heuristic) once several seasons of daily snapshots exist

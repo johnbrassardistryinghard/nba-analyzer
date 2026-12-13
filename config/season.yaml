@@ -56,6 +56,9 @@ weekly:
   pool_rank: 150      # risers / fallers: ranked in the top 150 now or a week ago (deep-bench swings are noise)
   list_n: 10          # rows per risers / fallers list
 
+boxscores:            # ESPN box scores (data/boxscores/): Games results, team stats, player game logs
+  recent_games: [5, 10]   # "last N games" averages shown next to the season line
+
 trade:
   impact_col: impact_ensemble
   replacement_impact: -0.98  # `nba trade fit` 2026-12-09: minutes-weighted impact outside each top 9

@@ -14,7 +14,8 @@ Output has the same columns as `stints.build_stints` (+ source="espn"):
 Players map to NBA ids by name (+ team) through clean/ids.py::crosswalk (source "espn", id_overrides.csv);
 an unmatched player keeps -espn_id so the fit stays right (he just never joins the players table).
 A game whose stints don't add up to the final score is skipped (retried next run), never half-written.
-Only the plays, box-score players/teams and header teams are cached: ESPN news text is never stored.
+Only the plays, box-score players (with stat lines)/teams and header teams (with line scores) are cached: ESPN news
+text is never stored. The same summary feeds the box-score store (ingest/boxscores.py).
 """
 
 from __future__ import annotations
@@ -60,15 +61,19 @@ def period_end(period: int) -> int:
 
 
 def trim_summary(payload: dict) -> dict:
-    """Keep only what stints need (no news, articles, videos, odds)."""
+    """Keep only what stints and box scores need (no news, articles, videos, odds)."""
     comp = payload["header"]["competitions"][0]
     return {
         "competitors": [{"id": c["id"], "homeAway": c["homeAway"], "abbr": c["team"]["abbreviation"],
-                         "score": c.get("score")} for c in comp["competitors"]],
+                         "score": c.get("score"), "q": [q.get("displayValue") for q in c.get("linescores") or []]}
+                        for c in comp["competitors"]],
         "completed": bool(comp.get("status", {}).get("type", {}).get("completed")),
         "players": [{"team_id": t["team"]["id"], "abbr": t["team"]["abbreviation"],
+                     "keys": t["statistics"][0].get("keys", []) if t.get("statistics") else [],
                      "athletes": [{"id": a["athlete"]["id"], "name": a["athlete"]["displayName"],
-                                   "starter": bool(a.get("starter")), "dnp": bool(a.get("didNotPlay"))}
+                                   "starter": bool(a.get("starter")), "dnp": bool(a.get("didNotPlay")),
+                                   "reason": a.get("reason") if a.get("didNotPlay") else None,
+                                   "stats": a.get("stats") or []}
                                   for a in (t["statistics"][0]["athletes"] if t.get("statistics") else [])]}
                     for t in payload["boxscore"].get("players", [])],
         "teams": [{"team_id": t["team"]["id"],
@@ -272,7 +277,8 @@ class EspnStintSource:
         return parse_event_ids(sb)
 
     def summary(self, event_id: str) -> dict:
-        return self.f.cached("summary", {"event": event_id}, IMMUTABLE_DAY,
+        # "summary_v2": box-score stat lines and line scores were added to the trimmed payload (2026-12-12)
+        return self.f.cached("summary_v2", {"event": event_id}, IMMUTABLE_DAY,
                              lambda: trim_summary(self.f.get(SUMMARY_URL, params={"event": event_id}).json()),
                              kind="json", immutable=True)
 

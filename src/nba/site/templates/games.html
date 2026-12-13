@@ -2,6 +2,17 @@
 {% block content %}
 <p class="gnote muted" id="gnote"></p>
 <div class="slate" id="slate"></div>
+<section class="wide" id="results"><h2>Results</h2>
+  <div class="controls rctl">
+    <button id="rprev" class="wbtn" aria-label="Previous day">‹</button><select id="rdate" aria-label="Game day"></select><button id="rnext" class="wbtn" aria-label="Next day">›</button>
+    <select id="rteam" aria-label="Team"><option value="">All teams</option></select>
+    <span class="muted" id="rnote"></span>
+  </div>
+  <div class="slate rslate" id="rlist"></div>
+  <p class="cap">Final scores and box scores from ESPN. "Our pick" is the prediction frozen before tip-off (stored
+    since we started saving each morning's slate); ✓ = picked the winner, and the miss is how far the final margin
+    landed from our spread.</p>
+</section>
 <section class="wide" id="matchup"><h2>Matchup tool</h2>
   <div class="controls tctl mctl">
     <select id="ma" aria-label="Away team"></select><span class="at">@</span><select id="mh" aria-label="Home team"></select>
