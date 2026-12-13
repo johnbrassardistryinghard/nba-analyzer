@@ -3,8 +3,9 @@
 GitHub Actions cannot reach stats.nba.com, so a `--cloud-safe-only` snapshot has no position, height, draft,
 RAPM, clutch or shot-quality columns of its own. They change slowly, so the newest committed FULL snapshot's
 values are used instead (players by player_id, teams by team), and meta.json records which columns had no fresh
-value at all (RAPM is fresh when ESPN stints are available) and from which date. Columns and keys come from
-config/season.yaml `cloud_carry_forward`. Fresh values always win: only nulls and absent columns are filled.
+value at all, and from which date. RAPM and shot quality are fresh when ESPN stints / shot coordinates are
+available. Columns and keys come from config/season.yaml `cloud_carry_forward`. Fresh values always win: only
+nulls and absent columns are filled.
 """
 
 from __future__ import annotations
@@ -71,3 +72,15 @@ def carry_from_full(players: pl.DataFrame, teams: pl.DataFrame, run_date: dt.dat
     players = carry_forward(players, pp, pcols, "player_id")
     teams = carry_forward(teams, pt, tcols, "team")
     return players, teams, {"from": src.isoformat(), "columns": carried}
+
+
+def without_fresh_shots(cfg: dict, players: pl.DataFrame, teams: pl.DataFrame) -> dict:
+    """Drop the shot-quality outputs from the carry lists when fresh zone counts exist (ESPN coordinates on cloud
+    runs): the model recomputes them, so carrying would only mislabel them as stale."""
+    from nba.model.shots import PLAYER_SHOT_COLS, TEAM_SHOT_COLS, has_zones
+    out = dict(cfg)
+    if has_zones(players):
+        out["players"] = [c for c in cfg.get("players", []) if c not in PLAYER_SHOT_COLS]
+    if has_zones(teams) and has_zones(teams, "opp_"):
+        out["teams"] = [c for c in cfg.get("teams", []) if c not in TEAM_SHOT_COLS]
+    return out

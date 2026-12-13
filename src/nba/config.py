@@ -131,9 +131,22 @@ class Lineups(BaseModel):
     paper_min_minutes: float = Field(ge=0)
 
 
+class EspnShotZones(BaseModel):
+    """Court geometry (feet) for ESPN shot coordinates: hoop at x = 25, y = 0; y grows toward half court."""
+    ra_radius: float = Field(4.0, gt=0)          # restricted-area arc
+    lane_half_width: float = Field(8.0, gt=0)    # the paint is 16 ft wide
+    lane_depth: float = Field(13.0, gt=0)        # free-throw line is ~13.75 ft from the hoop
+    corner_y_max: float = Field(8.0, ge=0)       # 3PA at y <= this and near a sideline = corner 3
+    corner_x_max: float = Field(3.0, ge=0)       # ... within this many ft of either sideline (x <= 3 or x >= 47)
+    backcourt_y: float = Field(41.0, gt=0)       # y beyond this = backcourt heave (dropped, like stats.nba.com)
+    max_unlocated_share: float = Field(0.05, ge=0, le=1)  # a game with more shots lacking a spot is skipped
+    max_box_diff_fga: int = Field(2, ge=0)       # attempts per game the play-by-play may differ from the box score
+
+
 class ShotQuality(BaseModel):
     making_k_fga: float = Field(ge=0)  # shot_making shrinkage: x FGA / (FGA + k)
     min_fga: float = Field(ge=0)       # zone FGA to appear in shot-quality charts
+    espn: EspnShotZones = EspnShotZones()
 
 
 class Weekly(BaseModel):

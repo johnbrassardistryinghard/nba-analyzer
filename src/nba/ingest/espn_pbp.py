@@ -85,9 +85,21 @@ def trim_summary(payload: dict) -> dict:
                    "period": p.get("period", {}).get("number"), "clock": p.get("clock", {}).get("displayValue"),
                    "team": (p.get("team") or {}).get("id"), "home": p.get("homeScore"), "away": p.get("awayScore"),
                    "shooting": bool(p.get("shootingPlay")), "scoring": bool(p.get("scoringPlay")),
-                   "ids": [a["athlete"]["id"] for a in p.get("participants", []) if a.get("athlete")]}
+                   "ids": [a["athlete"]["id"] for a in p.get("participants", []) if a.get("athlete")],
+                   **_shot_fields(p)}
                   for p in payload.get("plays", [])],
     }
+
+
+def _shot_fields(p: dict) -> dict:
+    """Shot location on shooting plays: x 0-50 ft across the court (hoop at 25), y ft from the hoop toward half
+    court, pa = points attempted (2 or 3; 1 = free throw). ESPN sends a huge negative x when it has no spot."""
+    if not p.get("shootingPlay"):
+        return {}
+    c = p.get("coordinate") or {}
+    x, y = c.get("x"), c.get("y")
+    ok = isinstance(x, (int, float)) and isinstance(y, (int, float)) and 0 <= x <= 50 and -10 <= y <= 94
+    return {"x": x if ok else None, "y": y if ok else None, "pa": p.get("pointsAttempted")}
 
 
 def athletes(summary: dict) -> pl.DataFrame:
@@ -278,7 +290,8 @@ class EspnStintSource:
 
     def summary(self, event_id: str) -> dict:
         # "summary_v2": box-score stat lines and line scores were added to the trimmed payload (2026-12-12)
-        return self.f.cached("summary_v2", {"event": event_id}, IMMUTABLE_DAY,
+        # "summary_v3": shot coordinates (x, y, points attempted) on shooting plays (2026-12-13)
+        return self.f.cached("summary_v3", {"event": event_id}, IMMUTABLE_DAY,
                              lambda: trim_summary(self.f.get(SUMMARY_URL, params={"event": event_id}).json()),
                              kind="json", immutable=True)
 

@@ -175,6 +175,30 @@ def add_boxscores(players: pl.DataFrame, tables: dict[str, pl.DataFrame], throug
         return f"FAILED: {exc}"[:200]
 
 
+def add_shot_zones(players: pl.DataFrame, teams: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt.date,
+                   *, offline: bool = False) -> tuple[pl.DataFrame, pl.DataFrame, str]:
+    """ESPN shot zones for final games missing from data/shots/ (cloud-safe); joined into the tables only when
+    stats.nba.com shot locations are absent (cloud runs)."""
+    if load_season().shot_quality is None:
+        return players, teams, "skipped (no config)"
+    status = "skipped"
+    try:
+        from nba.ingest.shots_espn import ShotSource, load_shots
+        from nba.model.shots import fill_zones, has_zones
+        if not offline and "schedule" in tables:
+            from nba.clean.join import load_overrides
+            added, failed = ShotSource().update(tables["schedule"], through, _player_ref(players), load_overrides())
+            status = f"ok (+{added} games" + (f", {failed} failed)" if failed else ")")
+        if not (has_zones(players) and has_zones(teams) and has_zones(teams, "opp_")):
+            shots = load_shots(through)
+            players, teams = fill_zones(players, teams, shots)
+            status += f"; zones from ESPN ({shots['game_id'].n_unique() if shots.height else 0} games)"
+    except Exception as exc:  # additive: never block a snapshot
+        log.warning("shot zones failed: %s", exc)
+        status = f"FAILED: {exc}"[:200]
+    return players, teams, status
+
+
 def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     from nba.model.roles import add_roles
     from nba.model.value import add_value
@@ -330,11 +354,14 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
                                       fetch_espn=not backfill, offline=offline)
     ing.status["rapm"] = rapm_status
     box_status = "skipped (backfill)" if backfill else add_boxscores(players_j, ing.tables, through, offline=offline)
+    shot_status = "skipped (backfill)"
+    if not backfill:
+        players_j, teams_j, shot_status = add_shot_zones(players_j, teams_j, ing.tables, through, offline=offline)
     carried = None
     if cloud_safe_only and not backfill:  # no stats.nba.com: slow-moving columns from the newest full snapshot
-        from nba.clean.carry import carry_from_full
-        players_j, teams_j, carried = carry_from_full(players_j, teams_j, run_date,
-                                                      load_season().cloud_carry_forward)
+        from nba.clean.carry import carry_from_full, without_fresh_shots
+        cfg = without_fresh_shots(load_season().cloud_carry_forward, players_j, teams_j)
+        players_j, teams_j, carried = carry_from_full(players_j, teams_j, run_date, cfg)
         log.info("carried forward %d columns from %s", len(carried["columns"]), carried["from"])
     schemas.players_joined.validate(players_j)
     schemas.teams_joined.validate(teams_j)
@@ -365,7 +392,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
         "players": players.height, "qualified": int(players["qualified"].sum()), "teams": teams.height,
         "unmatched": unmatched.height,
         "unmatched_pct_bbref": round(100 * bb_unmatched / bb_rows, 2) if bb_rows else None,
-        "network_calls": ing.network_calls, "cache_hits": ing.cache_hits, "boxscores": box_status,
+        "network_calls": ing.network_calls, "cache_hits": ing.cache_hits, "boxscores": box_status, "shots": shot_status,
     }
     if carried is not None:
         meta["carried_forward"] = carried

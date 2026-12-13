@@ -40,6 +40,15 @@ lineups:
 shot_quality:
   making_k_fga: 780   # shot making x FGA / (FGA + k); k from split-half reliability (reports/shot_quality.md)
   min_fga: 100        # zone FGA needed to appear in shot-quality charts
+  espn:               # cloud runs: zones from ESPN shot coordinates (ft; hoop at x 25, y 0). reports/shot_quality_espn.md
+    ra_radius: 4.2          # the 4 ft arc; ESPN spots are whole feet, 4.2 keeps (1, 4) spots: matches stats.nba.com's rim share
+    lane_half_width: 8
+    lane_depth: 13
+    corner_y_max: 8
+    corner_x_max: 3
+    backcourt_y: 41
+    max_unlocated_share: 0.05
+    max_box_diff_fga: 2       # ~1 game in 6 has a shot logged twice / missing / on a teammate; worse games are skipped
 
 # Cloud runs (--cloud-safe-only: no stats.nba.com) carry these slow-moving columns forward from the newest
 # FULL snapshot (src/nba/clean/carry.py; meta.carried_forward says from when). Fresh values always win.

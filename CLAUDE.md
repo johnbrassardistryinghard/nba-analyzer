@@ -31,6 +31,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - `data/snapshots/<date>/{players,teams}.parquet + meta.json` – slim scored snapshots (**committed**, ~90 KB/day). `meta.coverage` = full | partial | backfill
 - `data/stints/<game_date>.parquet` – play-by-play stints for RAPM/lineups (committed, ~13 KB/day)
 - `data/boxscores/{players,teams}/<game_date>.parquet` – ESPN box scores, every final game (committed); `ingest/boxscores.py::load_box`
+- `data/shots/<game_date>.parquet` – ESPN shot-zone counts per player per game (committed); `ingest/shots_espn.py::load_shots`
 - `data/runs.parquet` – run history (committed); `data/warehouse.duckdb` – views over all snapshots
 - Backfilled snapshots (opening night → 2026-12-07) come from date-filtered stats.nba.com only: no BBRef (BPM/VORP/WS/PER) and no pbpstats on/off, so `fallbacks:` in weights.yaml substitute stats.nba.com proxies (PIE, on-court ratings, STL/BLK per game) and composites re-weight over what is available.
 
@@ -43,7 +44,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba site [--partial]   # build docs/ only
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
-- uv run nba box                # pull ESPN box scores for finals missing from data/boxscores/ (update does this too)
+- uv run nba box                # pull ESPN box scores + shot zones for finals missing from the stores (update does this too)
 - uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history|migrate [--rebuild]|espn-compare ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
 - uv run pytest ; uv run ruff check
@@ -127,5 +128,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       summary_v2) → data/boxscores/; model/gamelog.py (team game log, per-game team stats, player averages);
       site/boxscore_pages.py: Games "Results" (+ data/box/<date>.js on demand, `games.html#g=<id>`), team pages
       "Team stats" + "Game log", player pages "Game log". Config season.yaml `boxscores`.
+- [x] S11 piece 3 (2026-12-13): cloud shot quality from ESPN shot coordinates (ingest/shots_espn.py → data/shots/;
+      zone geometry season.yaml `shot_quality.espn`; ESPN summary cache key summary_v3). Joined only when stats.nba.com
+      zones are absent; `nba shots --espn` → reports/shot_quality_espn.md (selection r 0.997). Left on cloud days:
+      position, clutch, team ORB/DRB%, exact weekly lines.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

@@ -276,7 +276,9 @@ def lineups(date: str = typer.Option(None, help="Use stints through this date (d
 
 
 @app.command()
-def shots(through: str = typer.Option(None, help="Last game date (default yesterday).")) -> None:
+def shots(through: str = typer.Option(None, help="Last game date (default yesterday)."),
+          espn: bool = typer.Option(False, "--espn", help="Compare ESPN coordinate zones (data/shots/) with "
+                                    "stats.nba.com; writes reports/shot_quality_espn.md. Local only.")) -> None:
     """Shot quality out-of-sample check (first half of the season vs second); writes reports/shot_quality.md."""
     from nba.config import load_season
     from nba.ingest.nba_stats import NbaStatsSource
@@ -289,6 +291,9 @@ def shots(through: str = typer.Option(None, help="Last game date (default yester
     start = season.first_game_date
     split = start + (end - start) / 2
     src, today = NbaStatsSource(), dt.date.today()
+    if espn:
+        _shots_espn(src, today, start, split, end, season.shot_quality)
+        return
     a = src.shot_locations(today, date_to=split)
     b = src.shot_locations(today, date_to=end, date_from=split + dt.timedelta(days=1))
     min_fga = season.shot_quality.min_fga / 2
@@ -448,10 +453,40 @@ def games_today(date: str = typer.Option(None, help="Snapshot date (default late
     console.print(t)
 
 
+def _shots_espn(src, today: dt.date, start: dt.date, split: dt.date, end: dt.date, sq) -> None:
+    from nba.clean.join import teams_ref
+    from nba.ingest.shots_espn import load_shots
+    from nba.model.shots import ZONE_COUNTS, espn_agreement, espn_out_of_sample, espn_report, zone_tables
+    ids = teams_ref().select(pl.col("team_id").cast(pl.Int64), "team")
+    counts = [pl.col(c).cast(pl.Float64) for c in ZONE_COUNTS]
+
+    def by_team(df: pl.DataFrame) -> pl.DataFrame:
+        return df.select(pl.col("team_id").cast(pl.Int64), *counts).join(ids, on="team_id").drop("team_id")
+
+    def nba(t: dict) -> dict:  # stats.nba.com tables -> the zone_tables() layout
+        return {"players": t["player_shotloc"].select(pl.col("player_id").cast(pl.Int64), *counts),
+                "teams": by_team(t["team_shotloc"]),
+                "teams_opp": by_team(t["team_shotloc_opp"]).rename({c: f"opp_{c}" for c in ZONE_COUNTS})}
+
+    shots = load_shots(end)
+    full = src.shot_locations(today, date_to=end)
+    a = src.shot_locations(today, date_to=split)
+    b = src.shot_locations(today, date_to=end, date_from=split + dt.timedelta(days=1))
+    agree = espn_agreement(zone_tables(shots), nba(full), sq.min_fga)
+    oos = espn_out_of_sample(zone_tables(shots.filter(pl.col("game_date") <= split)), nba(a), nba(b),
+                             sq.min_fga / 2, sq.making_k_fga)
+    md = espn_report(agree, oos, start=start, end=end, split=split, espn_games=shots["game_id"].n_unique(),
+                     min_fga=sq.min_fga)
+    out = paths.root() / "reports" / "shot_quality_espn.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"→ {out}")
+
+
 @app.command()
 def box(through: str = typer.Option(None, help="Last game date (default yesterday).")) -> None:
-    """Pull ESPN box scores for every final game not yet in data/boxscores/ (cloud-safe; the daily update does
-    this too)."""
+    """Pull ESPN box scores and shot zones for every final game not yet in data/boxscores/ or data/shots/
+    (cloud-safe; the daily update does this too)."""
     _setup_logging(False)
     from nba.clean.join import load_overrides
     from nba.ingest.boxscores import BoxScoreSource, load_box
@@ -459,8 +494,12 @@ def box(through: str = typer.Option(None, help="Last game date (default yesterda
     from nba.pipeline import _player_ref
     t = _date(through) if through else dt.date.today() - dt.timedelta(days=1)
     ref = _player_ref(pl.DataFrame(schema={"player_id": pl.Int64, "name": pl.Utf8, "team": pl.Utf8}))
-    added, failed = BoxScoreSource().update(NbaLiveSource().fetch(dt.date.today())["schedule"], t, ref,
-                                            load_overrides())
+    sched = NbaLiveSource().fetch(dt.date.today())["schedule"]
+    added, failed = BoxScoreSource().update(sched, t, ref, load_overrides())
+    from nba.ingest.shots_espn import ShotSource, load_shots
+    s_added, s_failed = ShotSource().update(sched, t, ref, load_overrides())
+    sh = load_shots()
+    console.print(f"shot zones: +{s_added} games ({s_failed} failed); store has {sh['game_id'].n_unique()} games")
     p, g = load_box()
     unmatched = p.filter(pl.col("player_id").is_null() & ~pl.col("dnp"))
     console.print(f"box scores: +{added} games ({failed} failed); store has {g['game_id'].n_unique()} games, "

@@ -630,7 +630,8 @@ def page_methodology(D) -> list[dict]:
     if sq is not None:
         secs.append(section("Shot quality", (
             "<p>From stats.nba.com shot locations in five zones (rim, paint, mid-range, corner 3, above-the-break 3; "
-            "backcourt heaves left out). <b>Expected eFG</b> = the eFG% a league-average shooter would post on the "
+            "backcourt heaves left out); on cloud days the same zones come from ESPN's shot coordinates, which agree "
+            "at r = 0.997 for shot selection (reports/shot_quality_espn.md). <b>Expected eFG</b> = the eFG% a league-average shooter would post on the "
             "same shots (league FG% in each zone). <b>Shot selection</b> = expected eFG minus the league's; "
             "<b>shot making</b> = actual eFG on those shots minus expected, multiplied by FGA ÷ (FGA + "
             f"{sq.making_k_fga:g}). Split by date, selection is very stable (half-season r ≈ 0.85) while making "
@@ -875,7 +876,7 @@ def cloud_banner(meta: dict) -> str:
     cf = meta.get("carried_forward") or {}
     cols = set(cf.get("columns") or [])
     if not cf.get("from"):
-        return "Cloud refresh: clutch and shot quality update only on full (local) runs."
+        return "Cloud refresh: clutch and position update only on full (local) runs."
     groups = [g for g, cs in CARRY_GROUPS if cols & set(cs)]
     if not groups:
         return "Cloud refresh: every stat is current."

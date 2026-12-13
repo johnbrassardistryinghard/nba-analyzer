@@ -38,7 +38,7 @@ if ($rc -ne 0) { Write-Log "nba update FAILED (exit $rc)"; exit $rc }
 $rc = Invoke-Step "uv run nba check"
 if ($rc -ne 0) { Write-Log "nba check FAILED (exit $rc) - snapshot not committed"; exit $rc }
 
-git add data/snapshots data/runs.parquet data/ref data/stints data/boxscores 2>&1 | Out-Null
+git add data/snapshots data/runs.parquet data/ref data/stints data/boxscores data/shots 2>&1 | Out-Null
 if (Test-Path posts) { git add posts 2>&1 | Out-Null }   # Monday post (written once, on Monday snapshots)
 git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {

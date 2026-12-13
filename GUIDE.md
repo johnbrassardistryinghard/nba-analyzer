@@ -405,6 +405,8 @@ Splitting the season in two shows the two halves of the stat behave very differe
 
 Players need 100 zone attempts to be shown. Teams get the same numbers for their own shots and for the shots they allow.
 
+The zones come from stats.nba.com shot locations on local runs. On cloud runs they come from the court position ESPN records for every shot, sorted into the same five zones (kept in `data/shots/`). Over the same 362 games the two agree closely: shot selection r = 0.997 for players and 0.99 for teams. Out of sample, the ESPN version predicts later shooting as well as the stats.nba.com one (reports/shot_quality_espn.md).
+
 ---
 
 ## 6. Awards
@@ -441,7 +443,7 @@ Players need 100 zone attempts to be shown. Teams get the same numbers for their
 3. The snapshot is committed to GitHub.
 4. The site is rebuilt and published to GitHub Pages.
 
-**What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*. RAPM and lineups *are* refitted every day from ESPN play-by-play. Shot quality, clutch, positions and exact weekly lines are not recomputed (they carry forward from the newest full snapshot), and props come from season averages (≈). The banner at the top of the site names exactly what was carried.
+**What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*. RAPM and lineups *are* refitted every day from ESPN play-by-play, and shot quality is recomputed from ESPN's shot locations. Clutch, positions and exact weekly lines are not recomputed (they carry forward from the newest full snapshot), and props come from season averages (≈). The banner at the top of the site names exactly what was carried.
 
 **Optional local run.** The owner's PC can also run `nba update` (Task Scheduler, 7:00 AM, or at logon). It uses stats.nba.com too and upgrades the day to *full*. It is optional: the site updates every day without it.
 

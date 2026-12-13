@@ -76,7 +76,12 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
     RAPM scores later stats.nba.com stints as well as the stats.nba.com fit (reports/rapm_espn.md). Lineups use the
     same stints. Fixed on the way: stats.nba.com stints missed team turnovers; 3 broken stats.nba.com games now
     use ESPN; DARKO error pages were cached for the day.
-  - [ ] Shot quality from Basketball-Reference shooting by distance
+  - [x] Shot quality (2026-12-13): from ESPN play-by-play shot coordinates, not BBRef (BBRef's distance bands don't
+    match our five zones and can't be split by date). src/nba/ingest/shots_espn.py classifies every shot into the
+    stats.nba.com zones (geometry in season.yaml `shot_quality.espn`) into a committed store data/shots/; cloud runs
+    join those counts, local runs keep stats.nba.com. Same 362 games: league zone shares and FG% within 0.003,
+    player shot selection r 0.997, teams 0.995 / 0.993; out of sample ESPN first-half xeFG predicts second-half
+    stats.nba.com eFG as well as stats.nba.com's own (r 0.329 vs 0.328; reports/shot_quality_espn.md).
   - [ ] Exact This Week lines from BBRef game logs
   Goal: rebuild the stats.nba.com-only parts from sources GitHub Actions can reach, so cloud snapshots get close
   to full coverage: RAPM stints/possessions and lineups from pbpstats (possession and lineup data); shot quality
