@@ -324,7 +324,9 @@ def post(date: str = typer.Option(None, help="Monday snapshot date (default: lat
 
 
 @app.command()
-def weekly() -> None:
+def weekly(compare_logs: bool = typer.Option(False, "--compare-logs", help="Compare week lines from the ESPN box "
+                                              "store with the stats.nba.com game log; writes reports/weekly_lines.md. "
+                                              "Local only.")) -> None:
     """Do this week's risers keep rising? Writes reports/weekly.md."""
     from nba.clean.snapshot import read_history
     from nba.config import load_season
@@ -333,6 +335,25 @@ def weekly() -> None:
     if cfg is None:
         console.print("[red]no weekly config[/red]")
         raise typer.Exit(1)
+    if compare_logs:
+        from nba.ingest.boxscores import player_logs
+        from nba.ingest.nba_stats import NbaStatsSource
+        from nba.model.weekly import compare_week_lines, week_lines_report
+        box = player_logs()
+        ref = NbaStatsSource().player_gamelogs(dt.date.today()).select(
+            pl.col("player_id").cast(pl.Int64), "game_date", "pts", "reb", "ast")
+        start, end = box["game_date"].min(), box["game_date"].max()
+        d1 = start + dt.timedelta(days=(7 - start.weekday()) % 7 or 7)   # first Monday after opening night
+        wins = []
+        while d1 <= end + dt.timedelta(days=1):
+            wins.append((d1 - dt.timedelta(days=cfg.window_days), d1))
+            d1 += dt.timedelta(days=7)
+        md = week_lines_report(compare_week_lines(box, ref, wins), start, end)
+        out = paths.root() / "reports" / "weekly_lines.md"
+        out.write_text(md, encoding="utf-8")
+        console.print(md)
+        console.print(f"→ {out}")
+        return
     md = persistence_report(persistence(read_history("players"), read_history("teams"), cfg.window_days,
                                         cfg.pool_rank))
     out = paths.root() / "reports" / "weekly.md"

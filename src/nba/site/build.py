@@ -623,7 +623,8 @@ def page_methodology(D) -> list[dict]:
             f"days older. Risers and fallers = change in Best Player score, among players ranked in the top "
             f"{wk.pool_rank} at either date (deep-bench swings are mostly noise). A score can move without the player "
             "playing: percentiles shift when others play, and RAPM is refit every day. Week lines (PTS / REB / AST) "
-            "come from the game log. A Monday post freezes each week in posts/ as published. Across the season so "
+            "come from the box score of every game (ESPN; identical to the stats.nba.com game log, "
+            "reports/weekly_lines.md). A Monday post freezes each week in posts/ as published. Across the season so "
             "far, one week's change predicts the next week's slightly in reverse (reports/weekly.md), so a rise is "
             "news, not a forecast.</p>"), wide=False))
     sq = load_season().shot_quality

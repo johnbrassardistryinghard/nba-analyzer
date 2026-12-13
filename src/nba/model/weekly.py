@@ -260,5 +260,53 @@ def to_markdown(rep: dict, n: int = 10) -> str:
         L.append("")
     L += ["*Best Player is a 0–100 percentile score; scores also move when other players do and when RAPM is "
           "refit, so a player can move in a week without playing. Week lines marked ≈ are rebuilt from season "
-          "averages (no game log available) and can be off by about a point.*", ""]
+          "averages (no box scores available) and can be off by about a point.*", ""]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------- week-line source check (nba weekly --compare-logs)
+
+def compare_week_lines(box: pl.DataFrame, ref: pl.DataFrame, windows: list[tuple[dt.date, dt.date]]) -> dict:
+    """Week lines (week_box) from the ESPN box store vs a reference game log (stats.nba.com) for each window
+    [d0, d1). Player-weeks are compared on games played and on PTS / REB / AST per game rounded to 0.1, as shown."""
+    rows = []
+    for d0, d1 in windows:
+        a, b = week_box(box, d0, d1), week_box(ref, d0, d1)
+        j = a.join(b, on="player_id", how="full", suffix="_ref", coalesce=True).with_columns(
+            pl.lit(d0).alias("d0"), pl.col("week_gp").fill_null(0), pl.col("week_gp_ref").fill_null(0))
+        rows.append(j)
+    j = pl.concat(rows, how="vertical_relaxed")
+    out = {"windows": len(windows), "player_weeks": j.height,
+           "gp_same": float((j["week_gp"] == j["week_gp_ref"]).mean())}
+    both = j.filter((pl.col("week_gp") > 0) & (pl.col("week_gp_ref") > 0))
+    worst = []
+    for s in ("pts", "reb", "ast"):
+        d = (both[f"week_{s}_pg"].round(1) - both[f"week_{s}_pg_ref"].round(1)).abs()
+        out[f"{s}_same"] = float((d < 1e-9).mean())
+        out[f"{s}_max"] = float(d.max() or 0.0)
+        worst.append(both.with_columns(d.alias("diff"), pl.lit(s.upper()).alias("stat"))
+                     .filter(pl.col("diff") > 1e-9).select("d0", "player_id", "stat", "diff"))
+    out["worst"] = pl.concat(worst).sort("diff", descending=True).head(10)
+    return out
+
+
+def week_lines_report(res: dict, start: dt.date, end: dt.date) -> str:
+    pct = lambda v: f"{100 * v:.2f}%"  # noqa: E731
+    L = ["# This Week lines: ESPN box scores vs the stats.nba.com game log", "",
+         f"Every 7-day window ending on a Monday, {start} … {end} ({res['windows']} weeks, "
+         f"{res['player_weeks']:,} player-weeks). Week lines as shown on the site: games played and PTS / REB / AST "
+         "per game rounded to 0.1. This is a data-agreement check (the same box scores from two providers), not a "
+         "model, so there is no out-of-sample prediction to report.", "",
+         "| measure | identical | largest difference |", "|---|---|---|",
+         f"| games played | {pct(res['gp_same'])} | |",
+         *[f"| {s.upper()} per game | {pct(res[f'{s}_same'])} | {res[f'{s}_max']:.1f} |"
+           for s in ("pts", "reb", "ast")],
+         ""]
+    if res["worst"].height:
+        L += ["Every difference:", "", "| week from | player_id | stat | diff |",
+              "|---|---|---|---|",
+              *[f"| {r['d0']} | {r['player_id']} | {r['stat']} | {r['diff']:.1f} |"
+                for r in res["worst"].iter_rows(named=True)], ""]
+    L += ["Verdict: the site takes week lines from the committed ESPN box store on every run (local and cloud), so "
+          "cloud days show exact lines and no stats.nba.com call is needed.", ""]
     return "\n".join(L)

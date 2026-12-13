@@ -99,8 +99,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       reports/shot_quality.md). Site sends selection/making to JS in eFG points, blank under min_fga.
 - [x] S8 This Week (2026-12-09): src/nba/model/weekly.py (movers from committed snapshots) + site/thisweek.py;
       Monday snapshots write posts/<date>.md once (kept as published; `nba post [--all] [--force]`), daily job and
-      fallback.yml `git add posts`. Exact week lines use the stats.nba.com player game log (never on GitHub
-      Actions / --partial: falls back to snapshot differences marked ≈). `nba weekly` → reports/weekly.md.
+      fallback.yml `git add posts`. Exact week lines come from the ESPN box store (`boxscores.player_logs`, every run;
+      stats.nba.com game log only if the store is empty, never on GitHub). `nba weekly [--compare-logs]` → reports/.
 - [x] S9 Trade machine (2026-12-09): src/nba/model/trade.py (Δ rating = net_per_impact × Σ(impact − repl)·mpg/48
       in − out; salary rule) + docs/trade.html, data/trade.js (remaining schedule from cdn.nba.com at build time).
       src/nba/site/static/sim_core.js must mirror model/sim.py::simulate (tests/test_trade.py: node parity test).
@@ -131,6 +131,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] S11 piece 3 (2026-12-13): cloud shot quality from ESPN shot coordinates (ingest/shots_espn.py → data/shots/;
       zone geometry season.yaml `shot_quality.espn`; ESPN summary cache key summary_v3). Joined only when stats.nba.com
       zones are absent; `nba shots --espn` → reports/shot_quality_espn.md (selection r 0.997). Left on cloud days:
-      position, clutch, team ORB/DRB%, exact weekly lines.
+      position, clutch, team ORB/DRB%.
+- [x] S11 piece 4 (2026-12-13): This Week lines from the ESPN box store on every run (cloud days exact, no ≈);
+      `nba weekly --compare-logs` → reports/weekly_lines.md (99.96–100% of player-weeks identical). S11 done.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

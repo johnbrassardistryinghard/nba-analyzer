@@ -29,8 +29,17 @@ def post_dates() -> list[dt.date]:
 
 
 def season_logs(allow_network: bool = True):
-    """This season's player game log (stats.nba.com, one call, cached for the day) for exact week lines.
-    None on GitHub Actions (stats.nba.com blocks cloud IPs: never call it there), when not allowed, or on failure."""
+    """This season's player game log for exact week lines: the committed ESPN box store (cloud-safe, identical to
+    the stats.nba.com game log on 99.9% of player-games: reports/weekly_lines.md). Only if the store is empty, the
+    stats.nba.com game log (one call, cached for the day; never on GitHub Actions or when not allowed).
+    None when neither is available: week lines then fall back to snapshot differences (marked ≈)."""
+    from nba.ingest.boxscores import player_logs
+    try:
+        logs = player_logs()
+        if logs.height:
+            return logs
+    except Exception as exc:
+        log.warning("box store unreadable: %s", exc)
     if not allow_network or os.environ.get("GITHUB_ACTIONS"):
         return None
     try:

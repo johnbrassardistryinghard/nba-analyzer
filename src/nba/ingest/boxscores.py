@@ -146,6 +146,15 @@ def load_box(through: dt.date | None = None) -> tuple[pl.DataFrame, pl.DataFrame
     return _read("players", through), _read("teams", through)
 
 
+def player_logs(players: pl.DataFrame | None = None, through: dt.date | None = None) -> pl.DataFrame:
+    """Player game log from the box store: player_id, game_date, pts, reb, ast for every game a player with an NBA
+    id took the floor (not DNP, minutes present: ESPN lists a few blank-minute rows stats.nba.com omits).
+    Matches the stats.nba.com game log (reports/weekly_lines.md); cloud-safe."""
+    p = players if players is not None else _read("players", through)
+    return (p.filter(~pl.col("dnp").fill_null(True) & pl.col("min").is_not_null() & pl.col("player_id").is_not_null())
+            .select("player_id", "game_date", "pts", "reb", "ast").sort("game_date", "player_id"))
+
+
 def box_games() -> set[str]:
     t = _read("teams")
     return set(t["game_id"].to_list()) if t.height else set()

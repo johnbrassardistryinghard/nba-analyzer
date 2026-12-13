@@ -126,3 +126,54 @@ def test_md_to_html_subset_and_escaping():
     assert "<thead><tr><th>Player</th><th>Change</th></tr></thead><tbody><tr><td>A</td><td>+10.0</td></tr>" in h
     assert "<p><i>Footnote: 2 * 3 stays.</i></p>" in h
     assert "<script>" not in h
+
+
+# ---------------------------------------------------------------- week lines from the ESPN box store (S11)
+
+def _box_rows():
+    from nba.ingest.boxscores import PLAYER_SCHEMA
+    base = {"game_id": "g", "team": "ATL", "opp": "BOS", "home": True, "espn_id": "x", "name": "n",
+            "starter": True, "reason": None, "pm": 0}
+    rows = [  # player 1: two games in the week (20/4/2 and 30/6/4) + one the week before; 2: DNP; 3: blank minutes
+        {"player_id": 1, "game_date": D0, "dnp": False, "min": 30.0, "pts": 20, "reb": 4, "ast": 2},
+        {"player_id": 1, "game_date": D0 + dt.timedelta(days=2), "dnp": False, "min": 34.0, "pts": 30, "reb": 6,
+         "ast": 4},
+        {"player_id": 1, "game_date": D0 - dt.timedelta(days=1), "dnp": False, "min": 30.0, "pts": 99, "reb": 9,
+         "ast": 9},
+        {"player_id": 2, "game_date": D0, "dnp": True, "min": None, "pts": None, "reb": None, "ast": None},
+        {"player_id": 3, "game_date": D0, "dnp": False, "min": None, "pts": 0, "reb": 0, "ast": 0},
+        {"player_id": None, "game_date": D0, "dnp": False, "min": 10.0, "pts": 5, "reb": 1, "ast": 0},  # unmatched
+    ]
+    return pl.DataFrame([base | r for r in rows], schema=PLAYER_SCHEMA)
+
+
+def test_player_logs_and_week_box_from_box_store():
+    from nba.ingest.boxscores import player_logs
+    from nba.model.weekly import week_box
+    logs = player_logs(_box_rows())
+    assert logs["player_id"].to_list() == [1, 1, 1]          # DNP, blank minutes and unmatched rows dropped
+    w = week_box(logs, D0, D1).row(0, named=True)            # games D0 .. D1 - 1 only
+    # (20 + 30) / 2 = 25.0 PTS, (4 + 6) / 2 = 5.0 REB, (2 + 4) / 2 = 3.0 AST over 2 games
+    assert (w["player_id"], w["week_gp"], w["week_pts_pg"], w["week_reb_pg"], w["week_ast_pg"]) == (1, 2, 25.0, 5.0,
+                                                                                                    3.0)
+
+
+def test_season_logs_uses_box_store_on_github(tmp_path, monkeypatch):
+    from nba.ingest.boxscores import add_to_box_store
+    from nba.site import posts
+    monkeypatch.setenv("NBA_ROOT", str(tmp_path))
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert posts.season_logs() is None                       # empty store on GitHub: no stats.nba.com fallback
+    add_to_box_store(_box_rows(), pl.DataFrame())
+    logs = posts.season_logs()
+    assert logs is not None and logs.height == 3
+
+
+def test_compare_week_lines_counts_differences():
+    from nba.model.weekly import compare_week_lines
+    a = pl.DataFrame({"player_id": [1, 1, 2], "game_date": [D0, D0 + dt.timedelta(days=1), D0],
+                      "pts": [10, 20, 8], "reb": [5, 5, 2], "ast": [1, 1, 0]})
+    b = a.with_columns(pl.when(pl.col("player_id") == 2).then(3).otherwise(pl.col("reb")).alias("reb"))
+    r = compare_week_lines(a, b, [(D0, D1)])
+    # 2 player-weeks; games identical for both; player 2 has REB 2.0 vs 3.0
+    assert (r["player_weeks"], r["gp_same"], r["pts_same"], r["reb_same"], r["reb_max"]) == (2, 1.0, 1.0, 0.5, 1.0)
