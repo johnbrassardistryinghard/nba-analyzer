@@ -55,9 +55,13 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 scripts/daily_update.ps1 (Task Scheduler "nba-update", 07:00): update → check → commit snapshot → nba site →
 (if remote) pull --rebase -X theirs, push, scripts/publish_pages.ps1 (docs/ → gh-pages, single force-pushed commit).
 GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = "Daily cloud refresh",
-the MAIN daily update since 2026-12-11 (owner: no PC needed): 11:00 UTC + 13:30 UTC retry, cloud-safe partial
-snapshot if none today. A local run is optional and upgrades the day to full.
-Manual: `gh workflow run fallback.yml -f force=true` rebuilds today's snapshot even if one exists (before tip-off;
+the MAIN daily update since 2026-12-11 (owner: no PC needed). GitHub fired its 11:00/13:30 UTC crons 15-19 h late
+(they landed the evening before and skipped), so since 2026-12-14 it is scheduled hourly at :17 and builds only
+5 AM-noon New York time (workflow env WINDOW_*) when today's snapshot is missing; other runs exit in seconds.
+A push that changes fallback.yml runs it once. The commit step fetches, keeps a snapshot that reached main
+meanwhile (the local full run), else rebases (-X theirs) and pushes, 4 tries. A local run is optional and
+upgrades the day to full.
+Manual: `gh workflow run fallback.yml` ignores the window; `-f force=true` rebuilds today's snapshot even if one exists (before tip-off;
 verified end to end on GitHub 2026-12-11, run 48910613448). Bot pushes (GITHUB_TOKEN) do not trigger build.yml. docs/ is NOT tracked on main.
 
 ## Status (update at the end of every session)
@@ -142,5 +146,7 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] S14 (2026-12-13): mRAPM = RAPM with last season's RAPM as prior (scale 0.5, rapm.yaml `prev_season_scale`;
       2025-26 from 1,226 ESPN games). Shown next to RAPM only; rankings unchanged (owner decides). Out of sample it
       beats pure RAPM at all 3 cuts, pooled MSE 5085.3 vs 5092.6 (intercept 5103.6): reports/rapm_prior.md.
+- [x] Daily refresh fix (2026-12-14): GitHub ran the twice-daily crons 15-19 h late, so they skipped; fallback.yml now
+      hourly with a 5 AM-noon ET build window, rebase-before-push, and a run on any push that changes it.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped
