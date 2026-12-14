@@ -54,7 +54,7 @@ shot_quality:
 # FULL snapshot (src/nba/clean/carry.py; meta.carried_forward says from when). Fresh values always win.
 cloud_carry_forward:
   players: [position, height, draft_year, draft_number, is_rookie,
-            rapm, rapm_o, rapm_d, rapm_se, rapm_off_poss, xrapm, xrapm_o, xrapm_d,
+            rapm, rapm_o, rapm_d, rapm_se, rapm_off_poss, xrapm, xrapm_o, xrapm_d, mrapm, mrapm_o, mrapm_d,
             clutch_min, clutch_pts, clutch_pm,
             zone_fga, xefg, efg_zones, shot_selection, shot_making, ra_freq, paint_freq, mid_freq, c3_freq, atb3_freq]
   teams: [orb_pct, drb_pct,   # stats.nba.com rebound rates run ~0.04 off BBRef's box-score ones

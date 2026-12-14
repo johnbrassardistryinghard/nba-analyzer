@@ -24,6 +24,7 @@ SLIM_PLAYERS = [
     "gp", "gs", "mpg", "total_min", "availability", "pts_pg", "reb_pg", "ast_pg", "stl_pg", "blk_pg",
     "ts_pct", "usg_pct", "tov_pct", "net_rtg", "per", "bpm", "obpm", "dbpm", "vorp", "ws", "ws_per_48", "on_off",
     "rapm", "rapm_o", "rapm_d", "rapm_se", "rapm_off_poss", "xrapm", "xrapm_o", "xrapm_d",
+    "mrapm", "mrapm_o", "mrapm_d",
     # lebron / epm deliberately absent: subscription data stays local (feeds the ensemble only)
     "darko_dpm", "impact_ensemble", "impact_disagreement", "impact_members", "ensemble_vorp",
     "offense_score", "defense_score", "impact_score", "workload_score", "two_way_score", "best_player",

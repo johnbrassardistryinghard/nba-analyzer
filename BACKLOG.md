@@ -106,13 +106,19 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   MAE, coverage and Brier equal; reports/props_box.md). New Model Check "box score for every final game" (363/363
   today; fails past `boxscores.check_grace_days` = 2, warns on newer gaps).
 
+- [x] **S14 · Multi-season RAPM prior** (owner 2026-12-13) — 2026-12-13
+  Result: mRAPM = this season's ridge with prior 0.5 × last season's RAPM (2025-26 from 1,226 ESPN games,
+  data/ref/rapm_prior.parquet). Out of sample (fit through Nov 1 / Nov 15 / Dec 1, score the next 14 days): beats
+  pure RAPM at every cut, pooled MSE 5085.3 vs 5092.6 (intercept 5103.6), clearest early in the season
+  (reports/rapm_prior.md). Shown on player pages and in Explore; rankings unchanged.
+  **Owner decision open:** use mRAPM instead of pure RAPM in the impact ensemble (15%) and DPOY (rapm_d)?
+
 ## Later
 
 - [ ] Calibrate in-season MVP odds (the temperature flattening is a heuristic) once several seasons of daily snapshots exist
 - [ ] Extend MVP training back to 2010-11 (more ballots) if `history.pull_season` handles pre-tracking seasons
 
 - [ ] Moneyball v2: value over the full contract (future years, aging curve)
-- [ ] Multi-season RAPM prior (previous seasons' stints) to steady early-season RAPM
 
 ## Inbox (owner ideas: add freely, Claude triages into Now/Later)
 

@@ -147,12 +147,12 @@
     // values are visible, not just the order. "#" is the position in the current sort.
     const SCORE = new Set([...heatCols, "workload_score"]);
     const PCT = new Set(["ts_pct", "usg_pct", "tov_pct", "team_load"]);
-    const SIGNED = new Set(["bpm", "obpm", "dbpm", "rapm", "rapm_o", "rapm_d", "xrapm", "on_off", "impact_ensemble", "darko_dpm", "shot_selection", "shot_making"]);
+    const SIGNED = new Set(["bpm", "obpm", "dbpm", "rapm", "rapm_o", "rapm_d", "xrapm", "mrapm", "on_off", "impact_ensemble", "darko_dpm", "shot_selection", "shot_making"]);
     const fmtStat = (k, v) => {
       if (v == null) return "—";
       if (SCORE.has(k)) return chip(v, f1(v));
       if (PCT.has(k)) return (100 * v).toFixed(1) + "%";
-      if (SIGNED.has(k)) return `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${(v >= 0 ? "+" : "") + v.toFixed(k.startsWith("rapm") ? 2 : 1)}</span>`;
+      if (SIGNED.has(k)) return `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${(v >= 0 ? "+" : "") + v.toFixed(k.startsWith("rapm") || k === "mrapm" ? 2 : 1)}</span>`;
       if (k === "ws_per_48" || k === "impact_disagreement") return v.toFixed(3);
       if (["gp", "pos_rank", "age", "total_min"].includes(k)) return Math.round(v);
       return f1(v);

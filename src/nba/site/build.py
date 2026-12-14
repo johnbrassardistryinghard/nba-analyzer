@@ -39,7 +39,7 @@ EXPLORE_FIELDS = {
     "pts_pg": "PTS/G", "reb_pg": "REB/G", "ast_pg": "AST/G", "stl_pg": "STL/G", "blk_pg": "BLK/G", "mpg": "MPG",
     "ts_pct": "TS%", "usg_pct": "USG%", "tov_pct": "TOV%", "bpm": "BPM", "obpm": "OBPM", "dbpm": "DBPM",
     "per": "PER", "ws_per_48": "WS/48", "vorp": "VORP", "rapm": "RAPM", "rapm_o": "O-RAPM", "rapm_d": "D-RAPM",
-    "xrapm": "xRAPM", "on_off": "On-off", "impact_ensemble": "Impact ensemble", "darko_dpm": "DARKO DPM",
+    "xrapm": "xRAPM", "mrapm": "mRAPM (2-season)", "on_off": "On-off", "impact_ensemble": "Impact ensemble", "darko_dpm": "DARKO DPM",
     "impact_disagreement": "Model disagreement", "age": "Age", "total_min": "Minutes", "team_load": "Team load",
     "xefg": "Expected eFG%", "shot_selection": "Shot selection", "shot_making": "Shot making",
 }
@@ -557,7 +557,10 @@ def page_methodology(D) -> list[dict]:
         "(or a method-of-moments fit). Values of k below.</p>"
         "<p>RAPM is our own ridge regression on lineup stints from play-by-play (stats.nba.com rotations on local "
         "runs, ESPN play-by-play on cloud runs: the two agree at r = 0.996, see reports/rapm_espn.md); xRAPM uses a "
-        "BPM prior and is labelled separately. All weights live in config/weights.yaml — this page is generated from it.</p>"),
+        "BPM prior and is labelled separately. <b>mRAPM</b> (multi-season) is the same ridge with last season's RAPM "
+        f"(from ESPN play-by-play) as the prior, scaled by {load_rapm().prev_season_scale:g}, so early-season values "
+        "lean on what a player did last year until this season's possessions outweigh it (reports/rapm_prior.md). "
+        "It is shown for comparison only: rankings use pure RAPM. All weights live in config/weights.yaml — this page is generated from it.</p>"),
         wide=True))
     from nba.model.mvp import LABELS, load_model
     mm = load_model()
@@ -868,7 +871,7 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
 
 # ---------------------------------------------------------------- main
 CARRY_GROUPS = (("position", ("position", "height", "draft_year", "draft_number", "is_rookie")),
-                ("RAPM", ("rapm", "rapm_o", "rapm_d", "rapm_se", "xrapm")),
+                ("RAPM", ("rapm", "rapm_o", "rapm_d", "rapm_se", "xrapm", "mrapm")),
                 ("clutch", ("clutch_min", "clutch_pts", "clutch_pm")),
                 ("shot quality", ("xefg", "shot_selection", "shot_making", "team.xefg")))
 

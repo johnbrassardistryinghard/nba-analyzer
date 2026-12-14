@@ -121,7 +121,7 @@ def _player_ref(players: pl.DataFrame) -> pl.DataFrame:
 
 def add_rapm(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt.date, *,
              fetch_new: bool, fetch_espn: bool = False, offline: bool = False) -> tuple[pl.DataFrame, str]:
-    """Join as-of-`through` RAPM (pure) and xRAPM (BPM prior) onto the players table.
+    """Join as-of-`through` RAPM (pure), xRAPM (BPM prior) and mRAPM (last season's RAPM prior) onto players.
     fetch_new: pull rotation/play-by-play for new final games first (stats.nba.com, local runs).
     fetch_espn: then add ESPN play-by-play stints for final games still missing (cloud-safe)."""
     from nba.clean.join import load_overrides
@@ -149,8 +149,11 @@ def add_rapm(players: pl.DataFrame, tables: dict[str, pl.DataFrame], through: dt
         prior = None
         if "obpm" in players.columns and players["obpm"].null_count() < players.height:
             prior = players.select("player_id", "obpm", "dbpm").filter(pl.col("player_id").is_not_null())
-        table, info = rapm_table(stints, cfg.lam, bpm_prior=prior, prior_scale=cfg.bpm_prior_scale)
-        old = [c for c in players.columns if c.startswith(("rapm", "xrapm"))]
+        from nba.model.rapm import load_prev_prior
+        prev = load_prev_prior(cfg.prior_season)
+        table, info = rapm_table(stints, cfg.lam, bpm_prior=prior, prior_scale=cfg.bpm_prior_scale,
+                                 prev_prior=prev, prev_scale=cfg.prev_season_scale)
+        old = [c for c in players.columns if c.startswith(("rapm", "xrapm", "mrapm"))]
         players = players.drop(old).join(table, on="player_id", how="left")
         by_src = stints.group_by("source").agg(pl.col("game_id").n_unique()).sort("source").iter_rows()
         mix = " + ".join(f"{n} {s}" for s, n in by_src)

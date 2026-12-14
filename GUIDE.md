@@ -274,6 +274,7 @@ The output for each player:
 - O-RAPM and D-RAPM, plus their sum (RAPM).
 - A standard error.
 - xRAPM, the same regression but starting from 0.5 × BPM instead of 0.
+- mRAPM (multi-season), the same regression but starting from 0.5 × last season's RAPM (built from ESPN play-by-play of all 1,226 games of 2025-26). Fit as of Nov 1, Nov 15 and Dec 1 and scored on the following two weeks, it predicted better than pure RAPM at every cut, most clearly early in the season (reports/rapm_prior.md). It is shown for comparison only; the rankings still use pure RAPM.
 
 ### 5.3 Impact ensemble
 

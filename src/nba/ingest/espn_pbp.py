@@ -281,12 +281,29 @@ class EspnStintSource:
         cfg = load_rapm()
         self.tol, self.max_invalid = cfg.espn_score_tolerance, cfg.espn_max_invalid_share
 
-    def event_ids(self, date: dt.date) -> dict[tuple[str, str], str]:
+    def scoreboard(self, date: dt.date) -> dict:
         day = date.strftime("%Y%m%d")
-        sb = self.f.cached("scoreboard", {"url": SCOREBOARD_URL, "dates": day}, IMMUTABLE_DAY,
-                           lambda: self.f.get(SCOREBOARD_URL, params={"dates": day}).json(), kind="json",
-                           immutable=True)
-        return parse_event_ids(sb)
+        return self.f.cached("scoreboard", {"url": SCOREBOARD_URL, "dates": day}, IMMUTABLE_DAY,
+                             lambda: self.f.get(SCOREBOARD_URL, params={"dates": day}).json(), kind="json",
+                             immutable=True)
+
+    def event_ids(self, date: dt.date) -> dict[tuple[str, str], str]:
+        return parse_event_ids(self.scoreboard(date))
+
+    def season_schedule(self, start: dt.date, end: dt.date) -> pl.DataFrame:
+        """Completed regular-season games between two dates as a schedule frame (game_id = espn:<id>), for past
+        seasons the CDN schedule no longer covers (multi-season RAPM prior)."""
+        rows = []
+        d = start
+        while d <= end:
+            try:
+                rows += [{"game_id": f"espn:{eid}", "game_date": d, "home": h, "away": a, "status": 3}
+                         for eid, h, a in regular_season_games(self.scoreboard(d))]
+            except Exception as exc:
+                log.warning("ESPN scoreboard %s failed: %s", d, exc)
+            d += dt.timedelta(days=1)
+        return pl.DataFrame(rows, schema={"game_id": pl.Utf8, "game_date": pl.Date, "home": pl.Utf8,
+                                          "away": pl.Utf8, "status": pl.Int64})
 
     def summary(self, event_id: str) -> dict:
         # "summary_v2": box-score stat lines and line scores were added to the trimmed payload (2026-12-12)
@@ -346,6 +363,22 @@ class EspnStintSource:
             j = self.f.get(SCOREBOARD_URL).json()
             return f"scoreboard: {len(j.get('events', []))} games"
         return timed_health("espn_pbp", probe)
+
+
+def regular_season_games(sb: dict) -> list[tuple[str, str, str]]:
+    """(event id, home, away) for completed regular-season games (ESPN season type 2) on a scoreboard."""
+    out = []
+    for e in sb.get("events", []):
+        if (e.get("season") or {}).get("type") != 2:
+            continue
+        comp = (e.get("competitions") or [{}])[0]
+        if not ((comp.get("status") or e.get("status") or {}).get("type") or {}).get("completed"):
+            continue
+        teams = {c.get("homeAway"): nba_code((c.get("team") or {}).get("abbreviation"))
+                 for c in comp.get("competitors", [])}
+        if teams.get("home") and teams.get("away"):
+            out.append((str(e["id"]), teams["home"], teams["away"]))
+    return out
 
 
 def parse_event_ids(sb: dict) -> dict[tuple[str, str], str]:

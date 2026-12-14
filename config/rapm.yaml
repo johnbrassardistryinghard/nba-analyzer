@@ -17,3 +17,11 @@ min_poss_reliable: 1000   # below this many offensive possessions on court, flag
 # score corrects) and 5 v 5 is known for all but this share of the game. reports/rapm_espn.md.
 espn_score_tolerance: 3
 espn_max_invalid_share: 0.1
+# Multi-season RAPM (mRAPM, shown next to RAPM; NOT used in rankings until the owner decides): this season's ridge
+# with prior mean = prev_season_scale x last season's RAPM O / D (ESPN play-by-play, `nba rapm prior`, committed in
+# data/ref/rapm_prior.parquet). The scale comes from `nba rapm prior-test` (reports/rapm_prior.md).
+prior_season: "2025-26"
+prev_season_scale: 0.5
+prior_test_cuts: ["2026-11-01", "2026-11-15", "2026-12-01"]
+prior_test_horizon_days: 14
+prior_test_scales: [0.25, 0.5, 0.75, 1.0]

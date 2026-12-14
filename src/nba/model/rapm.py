@@ -86,12 +86,14 @@ def solve(X: sp.csr_matrix, y: np.ndarray, w: np.ndarray, lam: float, beta0: np.
     return beta0 + np.linalg.solve(A, b), None
 
 
-def prior_vector(d: Design, prior: pl.DataFrame | None, scale: float) -> np.ndarray:
-    """prior: columns player_id, obpm, dbpm. O prior = scale*OBPM; D prior (allowed) = -scale*DBPM."""
+def prior_vector(d: Design, prior: pl.DataFrame | None, scale: float, o_col: str = "obpm",
+                 d_col: str = "dbpm") -> np.ndarray:
+    """prior: columns player_id, o_col, d_col, both "higher is better" (OBPM / DBPM, or last season's RAPM O / D).
+    O prior = scale * o; D prior (points allowed) = -scale * d. Players missing from the prior get 0."""
     beta0 = np.zeros(2 * d.n_players + 2)
     if prior is None or prior.height == 0:
         return beta0
-    m = dict(zip(prior["player_id"].to_list(), zip(prior["obpm"].to_list(), prior["dbpm"].to_list(), strict=True),
+    m = dict(zip(prior["player_id"].to_list(), zip(prior[o_col].to_list(), prior[d_col].to_list(), strict=True),
                  strict=True))
     for k, pid in enumerate(d.players):
         o, de = m.get(int(pid), (None, None))
@@ -114,9 +116,9 @@ class RapmFit:
 
 
 def fit_rapm(stints: pl.DataFrame, lam: float, prior: pl.DataFrame | None = None, prior_scale: float = 1.0,
-             prefix: str = "rapm") -> RapmFit:
+             prefix: str = "rapm", prior_cols: tuple[str, str] = ("obpm", "dbpm")) -> RapmFit:
     d = build_design(stints)
-    beta0 = prior_vector(d, prior, prior_scale)
+    beta0 = prior_vector(d, prior, prior_scale, *prior_cols)
     beta, A_inv = solve(d.X, d.y, d.w, lam, beta0, return_inverse=True)
     n_p = d.n_players
     resid = d.y - d.X @ beta
@@ -164,15 +166,30 @@ def cv_lambda(stints: pl.DataFrame, grid: list[float], folds: int = 5, seed: int
 
 
 def rapm_table(stints: pl.DataFrame, lam: float, through=None, bpm_prior: pl.DataFrame | None = None,
-               prior_scale: float = 1.0) -> tuple[pl.DataFrame, RapmFit]:
-    """RAPM as of `through` (inclusive). Adds xRAPM columns when a BPM prior is given."""
+               prior_scale: float = 1.0, prev_prior: pl.DataFrame | None = None,
+               prev_scale: float = 0.5) -> tuple[pl.DataFrame, RapmFit]:
+    """RAPM as of `through` (inclusive). Adds xRAPM columns when a BPM prior is given, and mRAPM (multi-season:
+    prior = prev_scale x last season's RAPM; prev_prior columns player_id, o, d) when a prior table is given."""
     s = stints if through is None else stints.filter(pl.col("game_date") <= through)
     pure = fit_rapm(s, lam)
     table = pure.table
     if bpm_prior is not None and bpm_prior.height:
         x = fit_rapm(s, lam, prior=bpm_prior, prior_scale=prior_scale, prefix="xrapm")
         table = table.join(x.table.drop("xrapm_off_poss"), on="player_id", how="left")
+    if prev_prior is not None and prev_prior.height:
+        m = fit_rapm(s, lam, prior=prev_prior, prior_scale=prev_scale, prefix="mrapm", prior_cols=("o", "d"))
+        table = table.join(m.table.drop("mrapm_off_poss", "mrapm_se"), on="player_id", how="left")
     return table, pure
+
+
+def load_prev_prior(season: str | None) -> pl.DataFrame | None:
+    """data/ref/rapm_prior.parquet (`nba rapm prior`) when it holds `season`; None otherwise."""
+    from nba import paths
+    f = paths.data_dir() / "ref" / "rapm_prior.parquet"
+    if not season or not f.exists():
+        return None
+    t = pl.read_parquet(f)
+    return t if t.height and (t["season"] == season).all() else None
 
 
 def team_consistency(players: pl.DataFrame, teams: pl.DataFrame) -> float:
@@ -200,3 +217,71 @@ def oos_mse(train: pl.DataFrame, test: pl.DataFrame, lam: float) -> dict[str, fl
     mean = float(np.sum(d.w[tr] * d.y[tr]) / np.sum(d.w[tr]))
     return {"rapm": float(np.sum(w * r**2) / np.sum(w)),
             "intercept": float(np.sum(w * (d.y[te] - mean) ** 2) / np.sum(w))}
+
+
+# ---------------------------------------------------------------- multi-season prior check (nba rapm prior-test)
+
+PRIOR_ONLY_LAMBDA = 1e12   # penalty so large that player ratings stay at the prior: "last season alone"
+
+
+def prior_oos(train: pl.DataFrame, test: pl.DataFrame, lam: float, prev: pl.DataFrame, scales: list[float]
+              ) -> dict[str, tuple[float, float]]:
+    """Fit on `train`, score `test` (no shared games). Returns {model: (weighted SSE, weight sum)} for intercept
+    only, pure RAPM, mRAPM at each scale, and last season alone (scale 1, no current-season player data), so cuts
+    can be pooled. Squared error is on points per 100 possessions, weighted by possessions."""
+    tr_games = set(train["game_id"].unique().to_list())
+    d = build_design(pl.concat([train, test], how="diagonal_relaxed"))
+    tr = np.isin(d.game, list(tr_games))
+    te = ~tr
+    w, y = d.w[te], d.y[te]
+
+    def score(lam_: float, beta0: np.ndarray) -> tuple[float, float]:
+        beta, _ = solve(d.X[tr], d.y[tr], d.w[tr], lam_, beta0)
+        r = y - d.X[te] @ beta
+        return float(np.sum(w * r**2)), float(np.sum(w))
+
+    mean = float(np.sum(d.w[tr] * d.y[tr]) / np.sum(d.w[tr]))
+    out = {"intercept only": (float(np.sum(w * (y - mean) ** 2)), float(np.sum(w))),
+           "RAPM (prior 0)": score(lam, np.zeros(d.X.shape[1]))}
+    for s in scales:
+        out[f"mRAPM, scale {s:g}"] = score(lam, prior_vector(d, prev, s, "o", "d"))
+    out["last season alone"] = score(PRIOR_ONLY_LAMBDA, prior_vector(d, prev, 1.0, "o", "d"))
+    return out
+
+
+def prior_report(per_cut: dict[str, dict[str, tuple[float, float]]], stability: dict[str, dict[str, float]],
+                 season: str, lam: float, horizon: int, n_prior: int, best: str) -> str:
+    models = list(next(iter(per_cut.values())))
+    pooled = {m: sum(c[m][0] for c in per_cut.values()) / sum(c[m][1] for c in per_cut.values()) for m in models}
+    L = ["# Multi-season RAPM prior (mRAPM): out-of-sample check", "",
+         f"Prior: {season} RAPM from ESPN play-by-play ({n_prior} players, λ = {lam:g}). mRAPM = this season's ridge "
+         "with prior mean = scale × last season's O / D (players new to the league: 0). For each cut date the "
+         f"models are fit on this season's stints up to the cut and scored on the next {horizon} days of stints: "
+         "possession-weighted mean squared error of points per 100 possessions (lower is better). Stint-level "
+         "scoring is very noisy, so differences are small in absolute terms; what matters is the ordering and "
+         "whether it holds at every cut.", "",
+         "| model | " + " | ".join(f"through {c}" for c in per_cut) + " | pooled |",
+         "|---|" + "---|" * (len(per_cut) + 1)]
+    for m in models:
+        L.append(f"| {m} | " + " | ".join(f"{c[m][0] / c[m][1]:.1f}" for c in per_cut.values())
+                 + f" | **{pooled[m]:.1f}** |")
+    gain = pooled["RAPM (prior 0)"] - pooled[best]
+    lowest = min((m for m in models if m.startswith("mRAPM")), key=pooled.get)
+    L += ["", f"Chosen: **{best}**, the lowest pooled error among scales that beat pure RAPM at every cut "
+          f"({gain:+.1f} MSE vs pure RAPM pooled; intercept only is {pooled['intercept only'] - pooled[best]:+.1f} "
+          f"worse). Lowest pooled overall: {lowest} ({pooled[lowest]:.1f})"
+          + ("." if lowest == best else ", but it loses to pure RAPM at one or more cuts.")
+          + " Config `prev_season_scale` is set from this.", ""]
+    if stability:
+        L += ["## Stability: values at each cut vs the season-to-date fit", "",
+              "Correlation with the fit on every stint through the latest game (players with ≥ 250 offensive "
+              "possessions by then). Higher = the early value already pointed where the player ended up. The "
+              "reference is the pure fit, which contains the cut's own games, so this table leans toward pure RAPM.",
+              "",
+              "| model | " + " | ".join(f"through {c}" for c in stability) + " |", "|---|" + "---|" * len(stability)]
+        for m in next(iter(stability.values())):
+            L.append(f"| {m} | " + " | ".join(f"{v[m]:.3f}" for v in stability.values()) + " |")
+        L.append("")
+    L += ["mRAPM is shown next to RAPM on the site. Rankings still use pure RAPM (impact ensemble, DPOY) until the "
+          "owner decides otherwise.", ""]
+    return "\n".join(L)

@@ -118,3 +118,50 @@ def test_build_stints_mini_game():
     # stint 2: home FGA 1 ; away 0.44*2 FTA
     assert s2["home_poss"] == 1 and s2["away_poss"] == pytest.approx(0.88)
     assert st["seconds"].sum() == 2880
+
+
+# ---------------------------------------------------------------- S14: multi-season prior (mRAPM)
+
+def test_prior_vector_from_last_season_table():
+    from nba.model.rapm import prior_vector
+    s, _, _ = _sim_stints(n_players=12, n_stints=3)
+    d = build_design(s)
+    prev = pl.DataFrame({"player_id": [int(d.players[0]), int(d.players[1])], "o": [2.0, -1.0], "d": [1.0, 0.5]})
+    b = prior_vector(d, prev, 0.5, "o", "d")
+    # O prior = 0.5 x o; D coefficient is points allowed, so prior = -0.5 x d (good defense = negative allowed)
+    assert b[0] == 1.0 and b[1] == -0.5 and b[12] == -0.5 and b[13] == -0.25
+    assert not b[2:12].any() and not b[14:24].any() and b[-1] == 0.0   # players new to the league: 0
+
+
+def test_mrapm_huge_lambda_returns_prior_and_small_lambda_returns_pure():
+    s, _, _ = _sim_stints()
+    prev = pl.DataFrame({"player_id": list(range(60)), "o": [1.0] * 30 + [-1.0] * 30, "d": [0.5] * 60})
+    big = fit_rapm(s, 1e12, prior=prev, prior_scale=0.5, prior_cols=("o", "d"), prefix="mrapm").table
+    assert np.allclose(big["mrapm_o"].to_numpy(), [0.5] * 30 + [-0.5] * 30, atol=1e-6)
+    assert np.allclose(big["mrapm_d"].to_numpy(), 0.25, atol=1e-6)
+    tiny_m = fit_rapm(s, 1e-6, prior=prev, prior_scale=0.5, prior_cols=("o", "d"), prefix="mrapm").table
+    tiny_p = fit_rapm(s, 1e-6).table
+    # with (almost) no penalty the prior no longer matters, up to the unidentified common shift of all players
+    dm = tiny_m["mrapm"].to_numpy() - tiny_p["rapm"].to_numpy()
+    assert np.std(dm) < 1e-3
+
+
+def test_rapm_table_adds_mrapm_columns():
+    from nba.model.rapm import rapm_table
+    s, _, _ = _sim_stints(n_players=20, n_stints=400)
+    prev = pl.DataFrame({"player_id": [0, 1], "o": [3.0, -3.0], "d": [0.0, 0.0]})
+    t, _ = rapm_table(s, 2000.0, prev_prior=prev, prev_scale=1.0)
+    assert {"mrapm", "mrapm_o", "mrapm_d"} <= set(t.columns)
+    r = {row["player_id"]: row for row in t.iter_rows(named=True)}
+    assert r[0]["mrapm_o"] > r[0]["rapm_o"] and r[1]["mrapm_o"] < r[1]["rapm_o"]   # pulled toward last season
+
+
+def test_regular_season_games_filter():
+    from nba.ingest.espn_pbp import regular_season_games
+
+    def ev(i, typ, done, h="BOS", a="NY"):
+        return {"id": i, "season": {"type": typ}, "competitions": [{"status": {"type": {"completed": done}},
+                "competitors": [{"homeAway": "home", "team": {"abbreviation": h}},
+                                {"homeAway": "away", "team": {"abbreviation": a}}]}]}
+    sb = {"events": [ev("1", 2, True), ev("2", 1, True), ev("3", 3, True), ev("4", 2, False)]}
+    assert regular_season_games(sb) == [("1", "BOS", "NYK")]          # preseason, playoffs, unfinished dropped

@@ -30,6 +30,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - `data/warehouse/<date>/{players,teams}_joined.parquet` – wide pre-model tables (gitignored); `nba build` rescoring reads these
 - `data/snapshots/<date>/{players,teams}.parquet + meta.json` – slim scored snapshots (**committed**, ~90 KB/day). `meta.coverage` = full | partial | backfill
 - `data/stints/<game_date>.parquet` – play-by-play stints for RAPM/lineups (committed, ~13 KB/day)
+- `data/ref/rapm_prior.parquet` – last season's RAPM O/D (ESPN play-by-play; `nba rapm prior`), the mRAPM prior (committed)
 - `data/boxscores/{players,teams}/<game_date>.parquet` – ESPN box scores, every final game (committed); `ingest/boxscores.py::load_box`
 - `data/shots/<game_date>.parquet` – ESPN shot-zone counts per player per game (committed); `ingest/shots_espn.py::load_shots`
 - `data/runs.parquet` – run history (committed); `data/warehouse.duckdb` – views over all snapshots
@@ -45,7 +46,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
 - uv run nba box                # pull ESPN box scores + shot zones for finals missing from the stores (update does this too)
-- uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history|migrate [--rebuild]|espn-compare ; uv run nba backtest
+- uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history [--latest]|migrate [--rebuild]|espn-compare|prior|prior-test ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
 - uv run pytest ; uv run ruff check
 - Claude: /update /h2h /quadrant /rebuild /check ; agents data-validator, model-reviewer
@@ -138,5 +139,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] S13 (2026-12-13): props form from the box store on every run (cloud props exact, with 3PM; identical to the
       stats.nba.com game log: `nba games fit --compare-box` → reports/props_box.md). Model Check "box score for every
       final game" (fails past season.yaml `boxscores.check_grace_days`, warns on newer gaps).
+- [x] S14 (2026-12-13): mRAPM = RAPM with last season's RAPM as prior (scale 0.5, rapm.yaml `prev_season_scale`;
+      2025-26 from 1,226 ESPN games). Shown next to RAPM only; rankings unchanged (owner decides). Out of sample it
+      beats pure RAPM at all 3 cuts, pooled MSE 5085.3 vs 5092.6 (intercept 5103.6): reports/rapm_prior.md.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

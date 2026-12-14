@@ -279,6 +279,11 @@ class RapmCfg(BaseModel):
     min_poss_reliable: float = 1000
     espn_score_tolerance: float = Field(3, ge=0)        # ESPN stints: max points off the final score, per team
     espn_max_invalid_share: float = Field(0.1, ge=0, le=1)  # ESPN stints: max share of game time without 5 v 5
+    prior_season: str | None = None                     # mRAPM: last season's RAPM (data/ref/rapm_prior.parquet)
+    prev_season_scale: float = Field(0.5, ge=0)          # mRAPM prior mean = scale x last season's O / D
+    prior_test_cuts: list[str] = []                      # `nba rapm prior-test` cut dates (fit through, predict next)
+    prior_test_horizon_days: int = Field(14, gt=0)
+    prior_test_scales: list[float] = [0.25, 0.5, 0.75, 1.0]
 
 
 def _load_yaml(path: Path) -> dict:

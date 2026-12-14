@@ -28,6 +28,7 @@
 <div class="statline"><span><b>{{ fmt(r.mpg) }}</b> MPG</span><span><b>{{ fmt(r.gp,'int') }}</b> games</span>
  <span>BPM <b>{{ fmt(r.bpm,'signed') }}</b></span>
  <span>RAPM <b>{{ fmt(r.rapm,'signed') }}</b>{% if r.rapm_se %} ±{{ fmt(r.rapm_se) }}{% endif %}</span>
+ {% if r.mrapm is defined and r.mrapm is not none %}<span title="Multi-season RAPM: last season's RAPM as the prior (comparison only; rankings use RAPM)">mRAPM <b>{{ fmt(r.mrapm,'signed') }}</b></span>{% endif %}
  {% if r.darko_dpm is defined and r.darko_dpm is not none %}<span>DARKO <b>{{ fmt(r.darko_dpm,'signed') }}</b></span>{% endif %}
  {% if r.usg_pct is not none %}<span>USG <b>{{ fmt(r.usg_pct,'pct') }}</b></span>{% endif %}
  {% if r.archetype %}<span>Role: <b>{{ r.archetype }}</b></span>{% endif %}</div>

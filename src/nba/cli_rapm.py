@@ -140,17 +140,18 @@ def fit(cv: bool = typer.Option(False, "--cv", help="Choose lambda by game-group
 
 
 @rapm_app.command("history")
-def history() -> None:
-    """Add as-of-date RAPM/xRAPM to every stored snapshot's joined table, then rescore."""
+def history(latest: bool = typer.Option(False, help="Only the newest snapshot.")) -> None:
+    """Add as-of-date RAPM/xRAPM/mRAPM to every stored snapshot's joined table, then rescore."""
     from nba.clean.snapshot import read_joined, read_snapshot, snapshot_dates, write_joined
     from nba.config import load_rapm
     from nba.ingest.stints import load_stints
-    from nba.model.rapm import rapm_table
+    from nba.model.rapm import load_prev_prior, rapm_table
     from nba.pipeline import rescore
-
     stints = load_stints()
     cfg = load_rapm()
-    for d in snapshot_dates():
+    prev = load_prev_prior(cfg.prior_season)
+    dates = snapshot_dates()[-1:] if latest else snapshot_dates()
+    for d in dates:
         _, _, meta = read_snapshot(d)
         through = dt.date.fromisoformat(str(meta.get("stats_through", d - dt.timedelta(days=1))))
         if stints.filter(pl.col("game_date") <= through).height == 0:
@@ -159,8 +160,109 @@ def history() -> None:
         prior = None
         if "obpm" in pj.columns and pj["obpm"].null_count() < pj.height:
             prior = pj.select("player_id", "obpm", "dbpm").filter(pl.col("player_id").is_not_null())
-        table, _ = rapm_table(stints, cfg.lam, through=through, bpm_prior=prior, prior_scale=cfg.bpm_prior_scale)
-        pj = pj.drop([c for c in pj.columns if c.startswith(("rapm", "xrapm"))]).join(table, on="player_id", how="left")
+        table, _ = rapm_table(stints, cfg.lam, through=through, bpm_prior=prior, prior_scale=cfg.bpm_prior_scale,
+                              prev_prior=prev, prev_scale=cfg.prev_season_scale)
+        pj = pj.drop([c for c in pj.columns if c.startswith(("rapm", "xrapm", "mrapm"))]) \
+            .join(table, on="player_id", how="left")
         write_joined(d, pj, tj)
         rescore(d)
-    console.print(f"RAPM added to {len(snapshot_dates())} snapshots")
+    console.print(f"RAPM added to {len(dates)} snapshot(s)")
+
+
+def prior_path():
+    from nba import paths
+    return paths.data_dir() / "ref" / "rapm_prior.parquet"
+
+
+def prev_stints_path(season: str):
+    from nba import paths
+    return paths.data_dir() / "warehouse" / "rapm_prev" / f"{season}.parquet"
+
+
+@rapm_app.command("prior")
+def prior(season: str = typer.Option(None, help="Season to fit as the prior, e.g. 2025-26 (default rapm.yaml)."),
+          refit: bool = typer.Option(False, help="Refit from stints already built (no ESPN calls).")) -> None:
+    """Last season's RAPM from ESPN play-by-play -> data/ref/rapm_prior.parquet (the mRAPM prior). One-time:
+    ~1,400 cached ESPN calls (about 2.5 h the first time)."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", force=True)
+    from nba import paths
+    from nba.clean.join import load_overrides
+    from nba.config import load_rapm
+    from nba.ingest.espn_pbp import EspnStintSource
+    from nba.model.rapm import fit_rapm
+    from nba.pipeline import _player_ref
+    cfg = load_rapm()
+    season = season or cfg.prior_season
+    if not season:
+        console.print("[red]no prior_season in config/rapm.yaml[/red]")
+        raise typer.Exit(1)
+    out = prev_stints_path(season)
+    if refit and out.exists():
+        st = pl.read_parquet(out)
+    else:
+        y0 = int(season[:4])
+        src = EspnStintSource()
+        sched = src.season_schedule(dt.date(y0, 10, 1), dt.date(y0 + 1, 4, 30))
+        console.print(f"{season}: {sched.height} regular-season games on ESPN")
+        hist = paths.data_dir() / "warehouse" / "history" / season / "players.parquet"
+        ref = _player_ref(pl.DataFrame(schema={"player_id": pl.Int64, "name": pl.Utf8, "team": pl.Utf8}))
+        if hist.exists():
+            ref = pl.concat([pl.read_parquet(hist, columns=["player_id", "name", "team"])
+                             .with_columns(pl.col("player_id").cast(pl.Int64)), ref], how="vertical_relaxed")
+        st, failed = src.game_stints(sched, ref.unique("player_id", keep="first"), load_overrides())
+        console.print(f"stints: {st['game_id'].n_unique() if st.height else 0} games, {len(failed)} failed")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        st.write_parquet(out, compression="zstd")
+    fit = fit_rapm(st, cfg.lam)
+    t = fit.table.filter(pl.col("player_id") > 0).select(
+        "player_id", pl.col("rapm_o").alias("o"), pl.col("rapm_d").alias("d"), pl.col("rapm_off_poss").alias("poss"),
+        pl.lit(season).alias("season"))
+    unmatched = fit.table.filter(pl.col("player_id") < 0).height
+    t.sort("player_id").write_parquet(prior_path(), compression="zstd")
+    console.print(f"prior: {t.height} players ({unmatched} unmatched ESPN ids left out), {fit.n_games} games, "
+                  f"lambda={cfg.lam:g} -> {prior_path()}")
+
+
+@rapm_app.command("prior-test")
+def prior_test() -> None:
+    """Out-of-sample check of the multi-season prior (cut dates in rapm.yaml); writes reports/rapm_prior.md."""
+    from nba import paths
+    from nba.config import load_rapm
+    from nba.ingest.stints import load_stints
+    from nba.model.rapm import fit_rapm, load_prev_prior, prior_oos, prior_report
+    cfg = load_rapm()
+    prev = load_prev_prior(cfg.prior_season)
+    if prev is None:
+        console.print("[red]no prior: run `nba rapm prior` first[/red]")
+        raise typer.Exit(1)
+    st = load_stints()
+    last = st["game_date"].max()
+    per_cut, stab = {}, {}
+    full = fit_rapm(st, cfg.lam).table.filter(pl.col("rapm_off_poss") >= 250).select("player_id", "rapm")
+    for c in cfg.prior_test_cuts:
+        cut = dt.date.fromisoformat(c)
+        train = st.filter(pl.col("game_date") <= cut)
+        test = st.filter((pl.col("game_date") > cut)
+                         & (pl.col("game_date") <= cut + dt.timedelta(days=cfg.prior_test_horizon_days)))
+        if train.height == 0 or test.height == 0:
+            continue
+        per_cut[c] = prior_oos(train, test, cfg.lam, prev, cfg.prior_test_scales)
+        stab[c] = {}
+        for name, kw in [("RAPM (prior 0)", {})] + [(f"mRAPM, scale {s:g}", {"prior": prev, "prior_scale": s,
+                                                                            "prior_cols": ("o", "d")})
+                                                   for s in cfg.prior_test_scales]:
+            t = fit_rapm(train, cfg.lam, **kw).table.select("player_id", pl.col("rapm").alias("cut"))
+            j = full.join(t, on="player_id")
+            stab[c][name] = float(j.select(pl.corr("rapm", "cut")).item())
+    models = [m for m in next(iter(per_cut.values())) if m.startswith("mRAPM")]
+    pooled = {m: sum(v[m][0] for v in per_cut.values()) / sum(v[m][1] for v in per_cut.values()) for m in models}
+    # the scale must beat pure RAPM at every cut (robust), then the lowest pooled error; else the lowest pooled
+    steady = [m for m in models if all(v[m][0] / v[m][1] < v["RAPM (prior 0)"][0] / v["RAPM (prior 0)"][1]
+                                      for v in per_cut.values())]
+    best = min(steady or models, key=pooled.get)
+    md = prior_report(per_cut, stab, cfg.prior_season, cfg.lam, cfg.prior_test_horizon_days, prev.height, best)
+    md += f"\nStints through {last}.\n"
+    out = paths.root() / "reports" / "rapm_prior.md"
+    out.write_text(md, encoding="utf-8")
+    console.print(md)
+    console.print(f"→ {out}")
