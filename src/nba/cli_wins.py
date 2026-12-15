@@ -371,7 +371,7 @@ def wins_skills(date: str = typer.Option(None, help="Snapshot date for salaries 
     import yaml
 
     from nba.model.factor_value import SKILL_LABELS
-    vet, prices, with_pts, info = skills_table(dt.date.fromisoformat(date) if date else None)
+    _vet, prices, with_pts, info = skills_table(dt.date.fromisoformat(date) if date else None)
     avg = info["usd_per_win"]
     fit = prices["_fit"]
 

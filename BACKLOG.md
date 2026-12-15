@@ -113,6 +113,18 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   (reports/rapm_prior.md). Shown on player pages and in Explore; rankings unchanged.
   **Owner decision open:** use mRAPM instead of pure RAPM in the impact ensemble (15%) and DPOY (rapm_d)?
 
+- [x] **S15 · Win drivers + Moneyball rebuild** (owner 2026-12-15) — 2026-12-15
+  Result: net rating regressed on the eight league-relative four factors over 892 team-seasons (1996-97 to
+  2025-26, BBRef league pages, data/ref/team_seasons.parquet): R² 0.986, season-left-out RMSE 0.59 (Oliver's fixed
+  weights 0.81, gradient boosting 1.08), 2.51 wins per point. Shooting explains 36% of the spread, opponent shooting
+  32%. Players rated by the same prices (offense from the box store, defense = RAPM D); in a half-season test the
+  impact ensemble predicts slightly better (r 0.62 vs 0.59), so worth stays impact-based and factor ratings are the
+  skill profile. Hakes-Sauer test (263 veterans): the market pays for minutes and free throws and well under 20% of a
+  win's price for efficiency, ball security, offensive rebounds and defense (reports/skill_prices.md).
+  money.html adds: How Moneyball really worked, What wins, price by era, team factor split, market prices,
+  Moneyball shortlist (position-relative), top players' skill profiles. `nba wins pull|fit|value|skills`.
+  Follow-ups: refresh `nba wins pull` + `fit` each summer (not in the daily job); `wins skills` after salaries update.
+
 ## Later
 
 - [ ] Calibrate in-season MVP odds (the temperature flattening is a heuristic) once several seasons of daily snapshots exist

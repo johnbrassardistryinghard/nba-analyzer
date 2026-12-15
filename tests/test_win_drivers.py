@@ -139,3 +139,30 @@ def test_replacement_and_fwar() -> None:
     from nba.model.factor_value import replacement_level
     p = pl.DataFrame({"team": ["A"] * 3, "min": [300.0, 200.0, 100.0], "r": [2.0, 0.0, -3.0]})
     assert replacement_level(p, "r", top_n=1) == pytest.approx((0 * 200 - 3 * 100) / 300)
+
+
+def test_team_contributions_and_skill_wins():
+    from nba.model.factor_value import skill_wins_pace, team_contributions
+    from nba.model.win_drivers import WinDrivers
+    feats = ["efg_pct", "tov_pct", "orb_pct", "ftr", "opp_efg_pct", "opp_tov_pct", "drb_pct", "opp_ftr"]
+    coef = dict(zip(feats, [150.0, -140.0, 50.0, 30.0, -145.0, 130.0, 40.0, -30.0], strict=True))
+    m = WinDrivers(features=feats, intercept=0.0, coef=coef, se=dict.fromkeys(feats, 0.0), sd=dict.fromkeys(feats, 1.0),
+                   r2=1.0, wins_per_point=2.5, wins_intercept=41.0, seasons=(1, 2), n=2, extra={})
+    tf = pl.DataFrame({"team": ["A"], "d_efg_pct": [0.02], "d_opp_efg_pct": [0.01], "d_tov_pct": [-0.01],
+                       "d_opp_tov_pct": [0.0], "d_orb_pct": [0.0], "d_drb_pct": [0.05], "d_ftr": [0.1],
+                       "d_opp_ftr": [0.0]})
+    r = team_contributions(tf, m).row(0, named=True)
+    # shooting 150*.02 - 145*.01 = 1.55 ; turnovers -140*-.01 = 1.4 ; rebounding 40*.05 = 2 ; FT 30*.1 = 3
+    assert r["Shooting"] == pytest.approx(1.55) and r["Turnovers"] == pytest.approx(1.4)
+    assert r["Rebounding"] == pytest.approx(2.0) and r["Free throws"] == pytest.approx(3.0)
+    assert r["predicted"] == pytest.approx(7.95)
+    p = pl.DataFrame({"min": [960.0], "team_games": [20], "r_shooting": [2.0], "r_def": [-1.0]})
+    w = skill_wins_pace(p, m, ["shooting", "defense"]).row(0, named=True)
+    # 2.5 x 960/48 / 20 = 2.5 wins per point -> shooting 5.0, defense -2.5, sum 2.5
+    assert w["w_shooting"] == pytest.approx(5.0) and w["w_defense"] == pytest.approx(-2.5)
+    assert w["skills_wins"] == pytest.approx(2.5)
+    g = pl.DataFrame({"min": [960.0, 480.0, 960.0], "team_games": [20, 20, 20], "pos_group": ["C", "C", "G"],
+                      "r_off_rebounding": [3.0, 0.0, -1.0]})
+    w = skill_wins_pace(g, m, ["off_rebounding"], by="pos_group")
+    # C mean = (3*960 + 0*480)/1440 = 2 -> +1 and -2 ; G alone -> 0 ; k = 2.5*20/20 = 2.5 and 1.25
+    assert w["w_off_rebounding"].to_list() == pytest.approx([2.5, -2.5, 0.0])

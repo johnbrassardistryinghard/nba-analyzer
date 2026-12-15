@@ -144,3 +144,34 @@ def skill_prices(df: pl.DataFrame, skills: list[str], controls: list[str]) -> di
                "sd_wins": float(d[f"w_{s}"].std())} for i, s in enumerate(skills)}
     out["_fit"] = {"n": float(d.height), "r2": r2, "intercept": float(beta[0])}
     return out
+
+
+# ------------------------------------------------------------------ for the Moneyball page
+
+AREAS = {"Shooting": ("efg_pct", "opp_efg_pct"), "Turnovers": ("tov_pct", "opp_tov_pct"),
+         "Rebounding": ("orb_pct", "drb_pct"), "Free throws": ("ftr", "opp_ftr")}
+SKILL_COL = {"shooting": "r_shooting", "free_throws": "r_free_throws", "ball_security": "r_ball_security",
+             "off_rebounding": "r_off_rebounding", "defense": "r_def"}
+
+
+def team_contributions(tf: pl.DataFrame, m: WinDrivers) -> pl.DataFrame:
+    """Each team's net rating split into the four areas (both ends), in points per 100 possessions vs average:
+    price x (team factor - league average). Also `predicted` (the sum) and, when present, the real net rating."""
+    cols = [pl.sum_horizontal([pl.lit(m.coef[f]) * pl.col(f"d_{f}") for f in fs]).alias(area)
+            for area, fs in AREAS.items()]
+    out = tf.select("team", *cols).with_columns(predicted=pl.sum_horizontal(list(AREAS)))
+    return out.sort("predicted", descending=True)
+
+
+def skill_wins_pace(p: pl.DataFrame, m: WinDrivers, skills: list[str], by: str | None = None) -> pl.DataFrame:
+    """Full-season-pace wins above average from each skill (w_<skill>) and their sum over `skills`
+    (`skills_wins`). Needs r_* ratings, min and team_games (add_factor_value output). With `by` (e.g. pos_group),
+    each rating is first measured against the minutes-weighted average of its group in `p`, so a center's
+    rebounds and rim finishing are compared with other centers' (individual rebounds overlap with teammates')."""
+    cols = {s: c for s, c in SKILL_COL.items() if c in p.columns}
+    if by:
+        p = p.with_columns([(pl.col(c) - (pl.col(c) * pl.col("min")).sum().over(by) / pl.col("min").sum().over(by))
+                            .alias(c) for c in cols.values()])
+    k = pl.lit(m.wins_per_point) * pl.col("min") / 48 / pl.col("team_games").cast(pl.Float64)
+    p = p.with_columns([(k * pl.col(c)).alias(f"w_{s}") for s, c in cols.items()])
+    return p.with_columns(skills_wins=pl.sum_horizontal([f"w_{s}" for s in skills]) if skills else pl.lit(0.0))

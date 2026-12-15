@@ -45,6 +45,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba site [--partial]   # build docs/ only
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
+- uv run nba wins pull|fit|value|skills   # win drivers (four factors → net rating), player skill wins, salary prices
 - uv run nba box                # pull ESPN box scores + shot zones for finals missing from the stores (update does this too)
 - uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history [--latest]|migrate [--rebuild]|espn-compare|prior|prior-test ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
@@ -148,5 +149,12 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       beats pure RAPM at all 3 cuts, pooled MSE 5085.3 vs 5092.6 (intercept 5103.6): reports/rapm_prior.md.
 - [x] Daily refresh fix (2026-12-14): GitHub ran the twice-daily crons 15-19 h late, so they skipped; fallback.yml now
       hourly with a 5 AM-noon ET build window, rebase-before-push, and a run on any push that changes it.
+- [x] S15 Win drivers (2026-12-15): `nba wins pull` (BBRef league pages 1996-97+, cached forever →
+      data/ref/team_seasons.parquet + players_prev_season.parquet; run on a PC/Codespace, BBRef blocks some proxies),
+      `nba wins fit` → config/win_drivers.yaml (frozen prices, era, CV) + reports/win_drivers.md (model/win_drivers.py),
+      `nba wins value` → reports/factor_wins.md (model/factor_value.py: player four-factor ratings + RAPM D),
+      `nba wins skills` → reports/skill_prices.md + skill_prices in win_drivers.yaml (Hakes-Sauer salary test).
+      money.html sections from site/money_wins.py (box store + frozen yaml at build time; failure drops sections).
+      Worth/surplus stay impact-based (half-season test r 0.62 vs factor 0.59). Config season.yaml `win_drivers`.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

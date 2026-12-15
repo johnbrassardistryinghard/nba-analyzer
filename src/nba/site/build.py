@@ -432,6 +432,8 @@ def page_money(D) -> list[dict]:
         cards.append(card("Most efficient payroll", te["team"], te["team"],
                           f'{fmt(te["team_surplus"], "usd_signed")} of value over a {fmt(te["payroll"], "usd")} payroll'))
     secs = [section("", f'<div class="cards">{"".join(cards)}</div>', wide=True, bare=True)]
+    from nba.site import money_wins
+    secs += money_wins.sections(D, section, chart, table, fmt)
     cap = (f"Worth = the minimum salary plus wins above replacement at full-season pace × {fmt(rate, 'usd')} per win "
            "(WAR = our impact-ensemble VORP × 2.7). Salaries: Basketball-Reference, 2026-27. Qualified players only; "
            f"after {games} games the pace is still noisy.")
@@ -938,7 +940,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     updated = f"Thru {through_s}"
     kickers = {"index.html": f"Stats through {through_s} · 2026-27 season",
                "thisweek.html": f"Games {D['week']['span']}" if D["week"] else "Week over week",
-"value.html": "Who carries his team", "money.html": "Worth vs what they are paid",
+"value.html": "Who carries his team", "money.html": "What wins, and what the market pays for it",
                "roles.html": "The glue guys, clustered", "awards.html": f"Races as of {through_s}",
                "teams.html": "All 30 teams", "outlook.html": "10,000 simulated seasons",
                "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
