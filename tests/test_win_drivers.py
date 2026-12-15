@@ -105,3 +105,37 @@ def test_team_counts_from_box() -> None:
                         row("2", "AAA", False, 110, 112, [22] * 5), row("2", "BBB", True, 112, 110, [22] * 5)])
     c = wd.team_counts_from_box(box, 2027).row(0, named=True)
     assert (c["team"], c["g"], c["w"], c["l"], c["mp"], c["pts"], c["opp_pts"]) == ("AAA", 2, 1, 1, 505, 215, 212)
+
+
+def _model(**prices) -> wd.WinDrivers:
+    coef = {f: 0.0 for f in wd.FACTORS} | prices
+    return wd.WinDrivers(features=wd.FACTORS, intercept=0.0, coef=coef, se=dict.fromkeys(wd.FACTORS, 0.0),
+                         sd=dict.fromkeys(wd.FACTORS, 0.01), r2=1.0, wins_per_point=2.5, wins_intercept=41.0,
+                         seasons=(1, 2), n=2)
+
+
+def test_offense_ratings_by_hand() -> None:
+    from nba.model.factor_value import league_rates, offense_ratings
+    teams = pl.DataFrame({"g": [10.0], "fg": [400.0], "fg3": [100.0], "fga": [900.0], "ft": [150.0], "fta": [200.0],
+                          "orb": [100.0], "drb": [350.0], "tov": [140.0], "opp_drb": [300.0]})
+    lg = league_rates(teams)
+    assert lg["efg"] == pytest.approx(0.5)                      # (400 + 50) / 900
+    assert lg["fga_pg"] == pytest.approx(90)
+    assert lg["chances_pg"] == pytest.approx(40)                # (100 + 300) / 10
+    assert lg["orb"] == pytest.approx(0.25)
+    m = _model(efg_pct=150.0, ftr=30.0, tov_pct=-120.0, orb_pct=40.0)
+    p = pl.DataFrame({"min": [480.0, 480.0], "fg": [50.0, 60.0], "fg3": [0.0, 10.0], "fga": [100.0, 100.0],
+                      "ft": [15.0, 15.0], "fta": [20.0, 20.0], "tov": [10.0, 10.0], "orb": [20.0, 20.0]})
+    r = offense_ratings(p, lg, m)
+    # player 2: eFG makes 65 vs 0.5 x 100 = 50 expected -> 150 x 15 x 48 / (90 x 480) = 2.5 points per 100
+    assert r["r_shooting"].to_list() == pytest.approx([0.0, 2.5])
+    # ORB: expected 0.25 x 40 x 480 / 240 = 20 -> zero credit for 20 offensive rebounds
+    assert r["r_off_rebounding"].to_list() == pytest.approx([0.0, 0.0])
+    # FT: expected L_ftr x FGA = 150 / 900 x 100 = 16.67 -> 30 x (15 - 16.67) x 48 / (90 x 480) = -0.0556
+    assert r["r_free_throws"][0] == pytest.approx(30 * (15 - 100 / 6) * 48 / (90 * 480))
+
+
+def test_replacement_and_fwar() -> None:
+    from nba.model.factor_value import replacement_level
+    p = pl.DataFrame({"team": ["A"] * 3, "min": [300.0, 200.0, 100.0], "r": [2.0, 0.0, -3.0]})
+    assert replacement_level(p, "r", top_n=1) == pytest.approx((0 * 200 - 3 * 100) / 300)
