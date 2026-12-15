@@ -123,6 +123,15 @@ class Moneyball(BaseModel):
     war_per_vorp: float = Field(gt=0)
 
 
+class WinDriversCfg(BaseModel):
+    first_season: int = 1997          # BBRef season (the year it ends) of the first team-season in the fit
+    era_window: int = 5               # seasons per rolling-era price window
+    forward_min_train: int = 10       # forward-chaining CV: seasons of training before the first test season
+    replacement_rank: int = 9         # players outside a team's top N by minutes set replacement level
+    skills_min_minutes: float = 500   # last-season minutes needed for the salary-pricing study
+    rookie_scale_seasons: int = 4     # first-round picks this recent are on capped rookie deals (left out)
+
+
 class Lineups(BaseModel):
     min_minutes: dict[int, float]
     keep_per_team: dict[int, int]
@@ -195,6 +204,7 @@ class Season(BaseModel):
     awards: dict[str, dict]
     role_players: dict[str, float]
     moneyball: Moneyball | None = None
+    win_drivers: WinDriversCfg | None = None
     lineups: Lineups | None = None
     shot_quality: ShotQuality | None = None
     weekly: Weekly | None = None

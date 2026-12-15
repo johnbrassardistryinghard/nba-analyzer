@@ -29,6 +29,15 @@ moneyball:
   min_salary: 1357763
   war_per_vorp: 2.7   # BBRef convention: WAR = VORP x 2.7 (applied to our ensemble VORP)
 
+# Win drivers + Moneyball v2 (plans/win_drivers_moneyball.md; `nba wins pull|fit|skills`)
+win_drivers:
+  first_season: 1997        # 1996-97: BBRef season = the year it ends
+  era_window: 5             # rolling-era prices: seasons per window
+  forward_min_train: 10     # forward-chaining CV starts after 10 training seasons
+  replacement_rank: 9       # replacement level = minutes-weighted rating of players outside each team's top 9
+  skills_min_minutes: 500   # skill-pricing study: last-season minutes needed
+  rookie_scale_seasons: 4   # first-round picks drafted this recently are on capped rookie deals (left out)
+
 lineups:
   # units below these minutes together are not rated (net ratings of tiny samples are noise)
   min_minutes: {5: 30, 3: 60, 2: 100}

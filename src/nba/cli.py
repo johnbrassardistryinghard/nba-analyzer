@@ -34,6 +34,9 @@ from nba.cli_studio import studio_app  # noqa: E402
 
 app.add_typer(mvp_app, name="mvp")
 app.add_typer(studio_app, name="studio")
+from nba.cli_wins import wins_app  # noqa: E402
+
+app.add_typer(wins_app, name="wins")
 console = Console()
 TASK_NAME = "nba-update"
 

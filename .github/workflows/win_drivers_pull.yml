@@ -1,0 +1,40 @@
+# One-off data pull for the win-drivers work on its feature branch (plans/win_drivers_moneyball.md, W1).
+# Basketball-Reference is reachable from GitHub Actions but not from the Claude session that builds the model, so
+# this pulls the team-season history and commits it back to the same branch. Remove before merging to main.
+name: Win drivers history pull
+
+on:
+  push:
+    branches: [claude/project-thread-5egzu3]
+    paths: [.github/workflows/win_drivers_pull.yml]
+
+permissions: {}
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # commit data/ref/team_seasons.parquet to this branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Pull team seasons from Basketball-Reference
+        run: |
+          set -o pipefail
+          uv sync --locked
+          uv run nba wins pull 2>&1 | tee pull.log
+      - name: Commit to this branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "nba-analyzer-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/ref/team_seasons.parquet data/ref/players_prev_season.parquet
+          git commit -m "data: team-season history 1996-97..2025-26 + 2025-26 player per-game (BBRef)" || exit 0
+          for i in 1 2 3 4; do
+            git fetch origin "$BRANCH" && git rebase "origin/$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0
+            sleep 10
+          done
+          exit 1

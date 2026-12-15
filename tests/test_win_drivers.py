@@ -1,0 +1,107 @@
+"""Win drivers (plans/win_drivers_moneyball.md): hand-computed fixtures for the history parser, the factor
+definitions, the league-relative transform, OLS / Shapley R², and the player factor ratings."""
+
+from __future__ import annotations
+
+import numpy as np
+import polars as pl
+import pytest
+
+from nba.ingest.team_history import parse_league_season, validate_team_seasons
+from nba.model import win_drivers as wd
+
+COUNT_COLS = ["g", "mp", "fg", "fga", "fg3", "fg3a", "ft", "fta", "orb", "drb", "ast", "stl", "blk", "tov", "pf",
+              "pts"]
+
+
+def _tr(abbr: str, cells: dict, prefix: str = "") -> str:
+    tds = "".join(f'<td data-stat="{prefix}{k}">{v}</td>' for k, v in cells.items())
+    return f'<tr><td data-stat="team"><a href="/teams/{abbr}/1997.html">{abbr}</a></td>{tds}</tr>'
+
+
+def _page() -> str:
+    a = dict(g=82, mp=19780, fg=3000, fga=6600, fg3=500, fg3a=1400, ft=1500, fta=2000, orb=1000, drb=2600, ast=1900,
+             stl=600, blk=400, tov=1200, pf=1700, pts=8000)
+    b = dict(a, fg=2900, pts=7800, orb=900)
+    opp_a = {k: v for k, v in b.items() if k != "g"}
+    opp_b = {k: v for k, v in a.items() if k != "g"}
+    tm = _tr("AAA", a) + _tr("BBB", b)
+    op = _tr("AAA", opp_a, "opp_") + _tr("BBB", opp_b, "opp_")
+    adv = _tr("AAA", {"wins": 50, "losses": 32}) + _tr("BBB", {"wins": 32, "losses": 50})
+    league = '<tr><td data-stat="team">League Average</td><td data-stat="g">82</td></tr>'
+    # tables on BBRef sit inside HTML comments; the parser strips them
+    return (f'<table id="totals-team"><tbody>{tm}{league}</tbody></table><!--<table id="totals-opponent"><tbody>'
+            f'{op}</tbody></table>--><table id="advanced-team"><tbody>{adv}</tbody></table>')
+
+
+def test_parse_league_season() -> None:
+    df = parse_league_season(_page(), 1997)
+    assert df["team_bbref"].to_list() == ["AAA", "BBB"]
+    a = df.row(0, named=True)
+    assert (a["w"], a["l"], a["g"], a["fga"], a["opp_pts"], a["opp_orb"]) == (50, 32, 82, 6600, 7800, 900)
+    assert validate_team_seasons(df, min_teams=2) == []
+    bad = df.with_columns(pl.when(pl.col("team_bbref") == "AAA").then(51.0).otherwise(pl.col("w")).alias("w"))
+    assert any("wins" in p for p in validate_team_seasons(bad, min_teams=2))
+
+
+def test_team_factors_by_hand() -> None:
+    f = wd.team_factors(parse_league_season(_page(), 1997)).row(0, named=True)
+    # AAA: possessions 0.5 x ((6600 + 880 - 1000 + 1200) + (6600 + 880 - 900 + 1200)) = 7730
+    assert f["poss"] == pytest.approx(7730)
+    assert f["efg_pct"] == pytest.approx((3000 + 250) / 6600)
+    assert f["tov_pct"] == pytest.approx(1200 / (6600 + 880 + 1200))
+    assert f["orb_pct"] == pytest.approx(1000 / (1000 + 2600))
+    assert f["drb_pct"] == pytest.approx(2600 / (2600 + 900))
+    assert f["ftr"] == pytest.approx(1500 / 6600)
+    assert f["opp_efg_pct"] == pytest.approx((2900 + 250) / 6600)
+    assert f["net_rtg"] == pytest.approx(100 * 200 / 7730)
+    assert f["pace"] == pytest.approx(48 * 7730 / (19780 / 5))
+    assert f["wins82"] == pytest.approx(50)
+
+
+def test_league_relative() -> None:
+    df = pl.DataFrame({"season": [1, 1, 2, 2], "efg_pct": [0.50, 0.52, 0.53, 0.55]})
+    out = wd.league_relative(df, ["efg_pct"])
+    assert out["d_efg_pct"].to_list() == pytest.approx([-0.01, 0.01, -0.01, 0.01])
+
+
+def test_ols_and_shapley() -> None:
+    # y = 1 + 2 x1 - 3 x2 exactly (orthogonal, centered x): R² = 1, Shapley shares = variance shares 4:9
+    x1 = np.array([1.0, -1.0, 1.0, -1.0])
+    x2 = np.array([1.0, 1.0, -1.0, -1.0])
+    y = 1 + 2 * x1 - 3 * x2
+    X = np.column_stack([x1, x2])
+    beta, _, r2 = wd.ols(X, y)
+    assert beta == pytest.approx([1, 2, -3])
+    assert r2 == pytest.approx(1)
+    sh = wd.shapley_r2(X, y)
+    assert sh == pytest.approx([4 / 13, 9 / 13])
+    assert wd.vif(X) == pytest.approx([1, 1])
+
+
+def test_fit_recovers_prices_and_wins_line() -> None:
+    rng = np.random.default_rng(0)
+    n = 300
+    d = {f"d_{f}": rng.normal(0, 0.02, n) for f in wd.FACTORS}
+    true = dict(zip(wd.FACTORS, [160, -130, 50, 40, -160, 130, 50, -40], strict=True))
+    net = sum(true[f] * d[f"d_{f}"] for f in wd.FACTORS)
+    df = pl.DataFrame({"season": np.repeat(np.arange(10), 30), "net_rtg": net, "wins82": 41 + 2.7 * net, **d})
+    m = wd.fit(df)
+    for f in wd.FACTORS:
+        assert m.coef[f] == pytest.approx(true[f], rel=1e-6)
+    assert m.wins_per_point == pytest.approx(2.7)
+    assert m.wins_intercept == pytest.approx(41)
+    back = wd.from_config(wd.to_config(m))
+    assert back.predict(df) == pytest.approx(m.predict(df), abs=1e-2)
+    cv = wd.cross_validate(df, models=["zero", "ols"], forward_min_train=5)
+    assert cv["ols"]["loso_rmse"] < 1e-6 < cv["zero"]["loso_rmse"]
+
+
+def test_team_counts_from_box() -> None:
+    def row(gid, team, win, pts, opp_pts, q):
+        return dict(game_id=gid, team=team, win=win, pts=pts, opp_pts=opp_pts, q=q, fgm=40, fga=90, fg3m=10,
+                    fg3a=30, ftm=15, fta=20, oreb=10, dreb=35, ast=25, stl=8, blk=5, tov=14, pf=20)
+    box = pl.DataFrame([row("1", "AAA", True, 105, 100, [25] * 4), row("1", "BBB", False, 100, 105, [25] * 4),
+                        row("2", "AAA", False, 110, 112, [22] * 5), row("2", "BBB", True, 112, 110, [22] * 5)])
+    c = wd.team_counts_from_box(box, 2027).row(0, named=True)
+    assert (c["team"], c["g"], c["w"], c["l"], c["mp"], c["pts"], c["opp_pts"]) == ("AAA", 2, 1, 1, 505, 215, 212)
