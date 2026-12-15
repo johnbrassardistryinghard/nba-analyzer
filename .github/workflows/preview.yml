@@ -1,0 +1,95 @@
+name: Branch preview
+# A test copy of the site for every branch except main, so an idea can be tried before it goes live.
+# Push to a branch -> this builds the site from that branch's code with today's cloud-safe data (the same
+# sources as the Daily cloud refresh; nothing is committed) and publishes it on gh-pages under
+#   https://johnbrassardistryinghard.github.io/nba-analyzer/preview/<branch slug>/
+# (slug = branch name, lower case, "/" and other symbols -> "-"; list of previews at .../preview/).
+# Every page gets noindex + a yellow "Preview of branch ..." bar. Deleting the branch removes its preview,
+# and every run also drops previews whose branch is gone.
+#
+# Never touches the live site: only preview/ on gh-pages is written, never the root, and never main.
+# The live publishers (fallback.yml, scripts/publish_pages.ps1) force-push gh-pages as one commit and copy
+# preview/ over first, so previews survive the daily refresh. If a live publish lands in the same few
+# seconds as a preview push, that preview update can be lost: push again or re-run this workflow.
+# NEVER calls stats.nba.com (it blocks cloud IPs).
+
+on:
+  push:
+    branches-ignore: [main, gh-pages, "dependabot/**"]
+  delete:
+  workflow_dispatch:
+
+permissions: {}   # nothing by default; each job asks for exactly what it needs
+
+jobs:
+  build:
+    if: github.event_name != 'delete' && github.ref_name != 'main' && github.ref_name != 'gh-pages'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # push preview/<slug>/ to gh-pages
+    concurrency: { group: "preview-${{ github.ref_name }}", cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Build the site from this branch (today's cloud-safe data, not committed)
+        run: |
+          set -o pipefail
+          uv sync --locked
+          uv run nba update --cloud-safe-only --skip-freshness 2>&1 | tail -n 40
+          uv run nba site --partial
+          uv run python -m nba.site.preview mark docs --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"
+      - name: Publish to gh-pages preview/
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          SLUG=$(uv run python -m nba.site.preview slug "$BRANCH")
+          git config --global user.name "nba-analyzer-bot"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          URL="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          for i in 1 2 3 4; do
+            rm -rf _pages
+            git clone -q --depth 1 --branch gh-pages "$URL" _pages
+            rm -rf "_pages/preview/$SLUG"; mkdir -p _pages/preview
+            cp -r docs "_pages/preview/$SLUG"
+            uv run python -m nba.site.preview prune _pages/preview \
+              --keep $(git ls-remote --heads origin | sed 's|.*refs/heads/||')
+            uv run python -m nba.site.preview index _pages/preview
+            git -C _pages add -A preview
+            git -C _pages commit -q -m "preview $BRANCH @ ${GITHUB_SHA::7}" || { echo "no change"; pushed=1; break; }
+            if git -C _pages push -q origin HEAD:gh-pages; then pushed=1; break; fi
+            sleep $((i * 15))
+          done
+          [ "${pushed:-0}" = 1 ] || exit 1
+          echo "### Preview: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/preview/$SLUG/" >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Remove the deleted branch's preview
+        env:
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          SLUG=$(python3 -c 'import sys; sys.path.insert(0, "src"); from nba.site.preview import slug; print(slug(sys.argv[1]))' "$BRANCH")
+          git config --global user.name "nba-analyzer-bot"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          URL="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          for i in 1 2 3 4; do
+            rm -rf _pages
+            git clone -q --depth 1 --branch gh-pages "$URL" _pages
+            [ -d "_pages/preview/$SLUG" ] || { echo "no preview for $BRANCH"; exit 0; }
+            rm -rf "_pages/preview/$SLUG"
+            python3 -c 'import sys; sys.path.insert(0, "src"); from pathlib import Path; from nba.site.preview import index; index(Path("_pages/preview"))'
+            git -C _pages add -A preview
+            git -C _pages commit -q -m "remove preview $BRANCH"
+            if git -C _pages push -q origin HEAD:gh-pages; then exit 0; fi
+            sleep $((i * 15))
+          done
+          exit 1

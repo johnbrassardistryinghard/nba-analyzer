@@ -32,6 +32,12 @@ try {
         Invoke-Git @("checkout", "--orphan", "gh-pages-tmp") | Out-Null
         Invoke-Git @("rm", "-rf", "-q", ".") | Out-Null
         Copy-Item -Recurse -Force (Join-Path $root "docs\*") .
+        # Branch previews (.github/workflows/preview.yml) live in gh-pages' preview/ folder: carry them over.
+        & git fetch -q origin gh-pages 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            & git cat-file -e "FETCH_HEAD:preview" 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) { Invoke-Git @("checkout", "FETCH_HEAD", "--", "preview") | Out-Null }
+        }
         New-Item -ItemType File -Force ".nojekyll" | Out-Null
         Invoke-Git @("add", "-A") | Out-Null
         Invoke-Git @("commit", "-q", "-m", $Message) | Out-Null

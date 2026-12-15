@@ -96,6 +96,14 @@ jobs:
       - name: Build partial site
         if: steps.push.outputs.pushed == 'true'
         run: uv run nba site --partial
+      - name: Keep branch previews
+        # gh-pages is force-pushed as one commit below; carry its preview/ folder (preview.yml) over first.
+        if: steps.push.outputs.pushed == 'true'
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          if git cat-file -e FETCH_HEAD:preview 2>/dev/null; then
+            git archive FETCH_HEAD preview | tar -x -C docs && echo "kept $(ls docs/preview | wc -l) preview entries"
+          fi
       - name: Publish to gh-pages
         if: steps.push.outputs.pushed == 'true'
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0

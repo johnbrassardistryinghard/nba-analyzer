@@ -64,6 +64,9 @@ meanwhile (the local full run), else rebases (-X theirs) and pushes, 4 tries. A 
 upgrades the day to full.
 Manual: `gh workflow run fallback.yml` ignores the window; `-f force=true` rebuilds today's snapshot even if one exists (before tip-off;
 verified end to end on GitHub 2026-12-11, run 48910613448). Bot pushes (GITHUB_TOKEN) do not trigger build.yml. docs/ is NOT tracked on main.
+Branch previews: preview.yml builds every non-main branch on push (cloud-safe update, nothing committed) and
+publishes it to gh-pages `preview/<slug>/` (noindex + preview bar, src/nba/site/preview.py; index at /preview/).
+Branch deleted → preview removed. Both live publishers copy gh-pages' preview/ over before force-pushing.
 
 ## Status (update at the end of every session)
 The active work queue is **BACKLOG.md**; run `/next` to plan and build the top item.
