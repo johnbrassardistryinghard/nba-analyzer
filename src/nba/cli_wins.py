@@ -6,6 +6,7 @@ import datetime as dt
 
 import polars as pl
 import typer
+import yaml
 from rich.console import Console
 
 from nba import paths
@@ -48,6 +49,27 @@ def wins_pull(first: int = typer.Option(None, help="First season (year it ends; 
     players.write_parquet(prev_players_path())
     console.print(f"{teams['season'].n_unique()} seasons, {teams.height} team-seasons -> {team_seasons_path()}")
     console.print(f"{players.height} players ({last}) -> {prev_players_path()}")
+
+
+def player_seasons_path():
+    return paths.root() / "data" / "ref" / "player_seasons.parquet"
+
+
+@wins_app.command("pull-aging")
+def wins_pull_aging(first: int = typer.Option(None, help="First season (default season.yaml aging_first_season)."),
+                    last: int = typer.Option(None, help="Last completed season (default: last season).")) -> None:
+    """Player seasons (age, minutes, BPM) from BBRef advanced pages, cached forever -> data/ref/player_seasons.parquet
+    (feeds the age curve of `nba wins surplus`). Run on a PC or Codespace: BBRef blocks some proxies."""
+    from nba.config import load_season
+    from nba.ingest.team_history import pull_aging
+    cfg = load_season()
+    d = pull_aging(first or cfg.win_drivers.aging_first_season, last or cfg.bbref_year - 1)
+    if d.height < 1000:
+        console.print(f"[red]only {d.height} player seasons: not written[/red]")
+        raise typer.Exit(1)
+    player_seasons_path().parent.mkdir(parents=True, exist_ok=True)
+    d.write_parquet(player_seasons_path())
+    console.print(f"{d['season'].n_unique()} seasons, {d.height} player seasons -> {player_seasons_path()}")
 
 
 def load_history() -> pl.DataFrame:
@@ -196,6 +218,50 @@ def load_formula() -> dict | None:
     return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("player_formula") if p.exists() else None
 
 
+def load_surplus() -> dict | None:
+    p = win_drivers_cfg_path()
+    return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("surplus") if p.exists() else None
+
+
+def prev_season_table(f: dict) -> pl.DataFrame:
+    """Last season's formula rating per player (model/surplus.py::prev_ratings) from the committed ref files."""
+    from nba.model.surplus import prev_ratings, prev_totals
+    ref = paths.root() / "data" / "ref"
+    tot = prev_totals(pl.read_parquet(prev_players_path()), pl.read_parquet(ref / "crosswalk_bbref.parquet"))
+    rp = pl.read_parquet(ref / "rapm_prior.parquet") if (ref / "rapm_prior.parquet").exists() else None
+    return prev_ratings(tot, rp, f)
+
+
+def surplus_base(fi: dict, m, sv: dict | None) -> dict:
+    """Our model's parameters for model/surplus.py::value (season weights from season.yaml, k/r0/age curve frozen)."""
+    from nba.config import load_season
+    cfg = load_season()
+    wd = cfg.win_drivers
+    return {"w_cur": wd.surplus_season_weights[0], "w_prev": wd.surplus_season_weights[1],
+            "k": sv["k"] if sv else 0.0, "r0": sv["r0"] if sv else 0.0, "curve": (sv or {}).get("aging"),
+            "def_scale": 1.0, "wins_per_point": m.wins_per_point, "replacement": fi["replacement"],
+            "min_salary": cfg.moneyball.min_salary, "usd_per_win": fi["usd_per_win"]}
+
+
+def add_surplus(p: pl.DataFrame, f: dict, fi: dict, m, sv: dict) -> tuple[pl.DataFrame, dict]:
+    """Snapshot players + last season's rating, two-season age-adjusted value, deal type, wins each season."""
+    from nba.config import load_season
+    from nba.model.surplus import contract_type, season_wins, value
+    cfg = load_season()
+    wd = cfg.win_drivers
+    prev = prev_season_table(f)
+    p = p.drop(["min_prev", "off_prev", "def_prev"], strict=False).join(
+        prev, on="player_id", how="left") if "player_id" in p.columns else p
+    p = p.with_columns(pl.col("player_id").cast(pl.Int64))
+    base = surplus_base(fi, m, sv)
+    p = value(p, base)
+    p = season_wins(contract_type(p, cfg.bbref_year, wd.rookie_scale_seasons, wd.surplus_min_deal_max),
+                    m.wins_per_point, fi["replacement"], cfg.regular_season_games)
+    p = p.with_columns(sv_story=(pl.col("min").fill_null(0) + pl.col("min_prev").fill_null(0))
+                       >= wd.surplus_story_min_minutes)
+    return p, {"base": base, "fit": sv}
+
+
 def _box_through(d: dt.date):
     from nba.ingest.boxscores import load_box
     return load_box(d)
@@ -239,6 +305,9 @@ def current_value(date: dt.date | None = None):
             rate_f = market_rate(sal, pace, cfg.moneyball)
             p = price_players(p, cfg.moneyball.min_salary, rate_f)
             info["formula"]["usd_per_win"] = rate_f
+            sv = load_surplus()
+            if sv is not None:
+                p, info["surplus"] = add_surplus(p, f, info["formula"], m, sv)
     tf = league_relative(team_factors(counts.with_columns(pl.lit(0).alias("season"))))
     return p, tf, info | {"model": m, "date": d}
 
@@ -528,6 +597,91 @@ def wins_formula() -> None:
     out.write_text("\n".join(lines), encoding="utf-8")
     console.print("\n".join(lines))
     console.print(f"→ {out}\n→ {cfgp}")
+
+
+def surplus_pairs(p: pl.DataFrame, prev: pl.DataFrame) -> pl.DataFrame:
+    """Players with a rating both seasons: r_cur, m_cur, r_prev, m_prev, age (this season)."""
+    return p.select(pl.col("player_id").cast(pl.Int64), pl.col("pf_rating").alias("r_cur"),
+                    pl.col("min").alias("m_cur"), "age").join(
+        prev.select("player_id", (pl.col("off_prev") + pl.col("def_prev")).alias("r_prev"),
+                    pl.col("min_prev").alias("m_prev")), on="player_id").drop_nulls(
+        ["r_cur", "m_cur", "r_prev", "m_prev"]).filter((pl.col("m_cur") > 0) & (pl.col("m_prev") > 0))
+
+
+@wins_app.command("surplus")
+def wins_surplus() -> None:
+    """Fit the two-season value's pull toward a typical player (k, r0) and the age curve -> config/win_drivers.yaml
+    (surplus) + reports/surplus.md, with the most underpaid players and the robustness grid."""
+    import numpy as np
+
+    from nba.model.surplus import bpm_deltas, fit_aging, fit_shrink, pair_deltas, robustness
+    wd = load_season_cfg().win_drivers
+    cfgp = win_drivers_cfg_path()
+    conf = yaml.safe_load(cfgp.read_text(encoding="utf-8"))
+    conf.pop("surplus", None)
+    cfgp.write_text("# Frozen by `nba wins fit|skills|formula|surplus` (do not edit by hand); see reports/\n"
+                    + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
+    p, _, info = current_value()
+    f = info["formula"]["fit"]
+    pairs = surplus_pairs(p, prev_season_table(f))
+    sh = fit_shrink(pairs, [round(float(k)) for k in np.geomspace(100, 10000, 41)])
+    if player_seasons_path().exists():
+        seasons = pl.read_parquet(player_seasons_path())
+        curve = fit_aging(bpm_deltas(seasons, wd.aging_min_minutes), tuple(wd.aging_age_range))
+        curve["source"] = (f"BBRef BPM, back-to-back seasons {int(seasons['season'].min())}-"
+                           f"{int(seasons['season'].max())}")
+    else:  # one partial season against one full one cannot measure aging: report it, adjust nothing yet
+        curve = fit_aging(pair_deltas(pairs, sh["k"], sh["r0"]), tuple(wd.aging_age_range))
+        curve["source"] = ("NOT USED (no age adjustment yet): this season vs last only, mostly noise; run "
+                           "`nba wins pull-aging` on a PC or Codespace, then `nba wins surplus`")
+    sv = {"k": sh["k"], "r0": round(sh["r0"], 4), "mse": round(sh["mse"], 4), "n": sh["n"],
+          "aging": curve if player_seasons_path().exists() else None, "fit_date": today().isoformat()}
+    conf["surplus"] = sv
+    cfgp.write_text("# Frozen by `nba wins fit|skills|formula|surplus` (do not edit by hand); see reports/\n"
+                    + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
+    p, _, info = current_value()
+    base = info["surplus"]["base"]
+    elig = pl.col("qualified") & pl.col("sv_story") & (pl.col("sv_deal") == "veteran")
+    hero, grid = robustness(p, base, elig)
+
+    def usd(v):
+        return "—" if v is None else f"{'-' if v < 0 else ''}${abs(v) / 1e6:.1f}M"
+    g0 = next(g for g in sh["grid"] if g["k"] == sh["k"])
+    lines = [f"# Most underpaid players: two seasons, age-adjusted ({info['date']})", "",
+             "Owner choices 2026-12-16: this season and last (a minute this season counts "
+             f"{base['w_cur']:g}x, last season {base['w_prev']:g}x), rookie-scale and minimum deals in their own list, "
+             "age-adjusted. Ratings are the player formula's (net points per 100 possessions); model/surplus.py.", "",
+             "## Pull toward a typical player", "",
+             f"Last season's rating, shrunk toward r0 with k minutes, predicting this season's ({sh['n']} players, "
+             f"weights = this season's minutes): best **k = {sh['k']:.0f} minutes**, **r0 = {sh['r0']:+.2f}**, "
+             f"weighted MSE {g0['mse']:.3f} (no shrinkage, k = 100: {sh['grid'][0]['mse']:.3f}).", "",
+             "## Age curve", "", f"Source: {curve['source']} ({curve['n']} pairs). "
+             f"g(a) = {curve['coef'][0]:+.3f} {curve['coef'][1]:+.4f} (a - 27) {curve['coef'][2]:+.5f} (a - 27)^2, "
+             f"flat outside {curve['range'][0]:g}-{curve['range'][1]:g}.", "", "| Age | Mean change | Curve |",
+             "|---:|---:|---:|"]
+    c0, c1, c2 = curve["coef"]
+    for a, v in curve["by_age"].items():
+        x = min(max(a, curve["range"][0]), curve["range"][1]) - 27
+        lines.append(f"| {a} | {v:+.2f} | {c0 + c1 * x + c2 * x * x:+.2f} |")
+    head = ["| Player | Team | Age | Talent | Age adj | Wins pace | Worth | Salary | Surplus |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+
+    def rows(df):
+        return [f"| {x['name']} | {x['team']} | {x['age']:.0f} | {x['sv_talent']:+.2f} | {x['sv_age_adj']:+.2f} | "
+                f"{x['sv_wins']:.1f} | {usd(x['sv_worth'])} | {usd(x['salary'])} | {usd(x['sv_surplus'])} |"
+                for x in df.iter_rows(named=True)]
+    q = p.filter(pl.col("qualified") & pl.col("sv_story") & pl.col("sv_surplus").is_not_null())
+    lines += ["", "## Most underpaid, veteran contracts", "", *head,
+              *rows(q.filter(pl.col("sv_deal") == "veteran").sort("sv_surplus", descending=True).head(15)), "",
+              "## Rookie-scale and minimum deals", "", *head,
+              *rows(q.filter(pl.col("sv_deal") != "veteran").sort("sv_surplus", descending=True).head(15)), "",
+              "## Robustness: change one choice at a time", "",
+              "| Version | Our #1's rank | Our #1's surplus | Our top 10 still in top 10 |", "|---|---:|---:|---:|"]
+    lines += [f"| {g['label']} | {g['hero_rank']} | {usd(g['hero_surplus'])} | {g['kept']} |" for g in grid]
+    out = paths.root() / "reports" / "surplus.md"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    console.print("\n".join(lines))
+    console.print(f"hero {hero} -> {out}\n-> {cfgp}")
 
 
 def _lc(s: str) -> str:

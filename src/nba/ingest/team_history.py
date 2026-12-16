@@ -114,3 +114,22 @@ def pull(first: int, last: int, fetcher: Fetcher | None = None) -> tuple[pl.Data
     url = f"{BASE}/leagues/NBA_{last}_per_game.html"
     page = f.cached("per_game", {"url": url}, FOREVER, lambda: f.get(url).text, kind="text", immutable=True)
     return pl.concat(frames), parse_prev_players(page, last)
+
+
+AGING_COLS = {"age": "age", "games": "g", "mp": "mp", "bpm": "bpm", "obpm": "obpm", "dbpm": "dbpm"}
+
+
+def pull_aging(first: int, last: int, fetcher: Fetcher | None = None) -> pl.DataFrame:
+    """Player seasons first..last from BBRef's advanced pages (cached forever): bbref_id, season, age, games,
+    total minutes and BPM (total, offense, defense). Feeds the age curve (model/surplus.py::fit_aging).
+    Traded players: the season-total row."""
+    from nba.ingest.bbref import parse_advanced
+    f = fetcher or Fetcher("bbref")
+    frames = []
+    for s in range(first, last + 1):
+        url = f"{BASE}/leagues/NBA_{s}_advanced.html"
+        page = f.cached("advanced", {"url": url}, FOREVER, lambda u=url: f.get(u).text, kind="text", immutable=True)
+        df = parse_advanced(page).select("bbref_id", "name", *[pl.col(k).alias(v) for k, v in AGING_COLS.items()])
+        log.info("aging season %s: %d players", s, df.height)
+        frames.append(df.with_columns(season=pl.lit(s, pl.Int64)))
+    return pl.concat(frames)

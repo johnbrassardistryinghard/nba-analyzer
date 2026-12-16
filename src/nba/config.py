@@ -135,6 +135,12 @@ class WinDriversCfg(BaseModel):
     formula_bootstrap: int = 200      # resamples for the formula weights' standard errors
     formula_replace_stars: int = 60   # money.html replace-a-star: highest-paid qualified players with wins > 0
     formula_small_minutes: float = 100.0  # team evaluation fades players under this many minutes
+    aging_first_season: int = 2005    # age curve (`nba wins pull-aging`): first BBRef season pulled
+    aging_min_minutes: float = 250    # ... both seasons of a pair need this many minutes
+    aging_age_range: tuple[float, float] = (20.0, 36.0)  # the curve is held flat outside these ages
+    surplus_season_weights: tuple[float, float] = (2.0, 1.0)  # a minute this season vs last (owner: this season more)
+    surplus_min_deal_max: float = 3_900_000  # salary at or under this = a minimum contract (own list)
+    surplus_story_min_minutes: float = 500   # the story's rankings: minutes needed over the two seasons
 
 
 class Lineups(BaseModel):

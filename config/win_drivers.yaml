@@ -1,4 +1,4 @@
-# Frozen by `nba wins fit` / `nba wins skills` / `nba wins formula` (do not edit by hand); see reports/
+# Frozen by `nba wins fit|skills|formula|surplus` (do not edit by hand); see reports/
 seasons:
 - 1997
 - 2026
@@ -404,4 +404,11 @@ player_formula:
   cv_r: 0.61
   lam: 5.0
   min_minutes: 250.0
+  fit_date: '2026-12-16'
+surplus:
+  k: 1995.0
+  r0: 0.0704
+  mse: 2.7365
+  n: 425
+  aging: null
   fit_date: '2026-12-16'

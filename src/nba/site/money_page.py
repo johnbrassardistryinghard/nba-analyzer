@@ -212,8 +212,8 @@ def team_section(tw: pl.DataFrame, teams: pl.DataFrame) -> str:
     return TEAM_HTML % {"data": _js(data)}
 
 
-JUMP = ('<p class="mbjumps">Jump to: <a href="#mb-board">Player board</a> · <a href="#mb-replace">Replace a star</a>'
-        ' · <a href="#mb-team">Team evaluation</a></p>')
+JUMP = ('<p class="mbjumps">Jump to: <a href="#mb-list">Most underpaid</a> · <a href="#mb-board">Player board</a>'
+        ' · <a href="#mb-replace">Replace a star</a> · <a href="#mb-team">Team evaluation</a></p>')
 
 
 def sections(D, section, chart, table, fmt) -> list[dict]:
@@ -236,8 +236,18 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
     wpp = m.wins_per_point
     p = player_drivers(stat_wins(p, wpp, fi["replacement"]))
     wd = load_season().win_drivers
-    secs = [section("", overview(p, f, fi, cfg, fmt) + JUMP, wide=True, bare=True),
-            section("How this page works", HOW_TEXT.format(wpp=wpp, rate=fmt(fi["usd_per_win"], "usd")), wide=True)]
+    from nba.site.money_story import story
+    try:
+        st = story(p, info, chart)
+    except Exception as e:  # the story is optional: the tools below still build
+        print(f"  money: story skipped ({type(e).__name__}: {e})")
+        st = None
+    if st:
+        secs = [section("", st + JUMP, wide=True, bare=True)]
+    else:
+        secs = [section("", overview(p, f, fi, cfg, fmt) + JUMP, wide=True, bare=True),
+                section("How this page works", HOW_TEXT.format(wpp=wpp, rate=fmt(fi["usd_per_win"], "usd")),
+                        wide=True)]
     try:
         bt = backtest_half(info["date"])
     except Exception:

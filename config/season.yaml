@@ -42,6 +42,13 @@ win_drivers:
   formula_bootstrap: 200    # ... resamples for each weight's standard error
   formula_replace_stars: 60 # money.html 'Replace a star': the highest-paid qualified players with positive wins
   formula_small_minutes: 100 # team evaluation fades players under this many minutes (ratings mostly noise)
+  # Two-season, age-adjusted value (`nba wins surplus`, model/surplus.py; owner choices 2026-12-16)
+  aging_first_season: 2005   # age curve: BBRef advanced pages from this season on (`nba wins pull-aging`)
+  aging_min_minutes: 250     # ... both seasons of a pair need this many minutes
+  aging_age_range: [20, 36]  # ... held flat outside these ages (few players, noisy)
+  surplus_season_weights: [2.0, 1.0]  # a minute this season counts twice a minute last season
+  surplus_min_deal_max: 3900000       # at or under this = minimum contract (10+ year veteran minimum, 2026-27)
+  surplus_story_min_minutes: 500      # the story's rankings need this many minutes over the two seasons
 
 lineups:
   # units below these minutes together are not rated (net ratings of tiny samples are noise)
