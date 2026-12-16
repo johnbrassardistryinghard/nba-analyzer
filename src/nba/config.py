@@ -133,6 +133,8 @@ class WinDriversCfg(BaseModel):
     formula_lambda: float = 5.0       # player formula ridge penalty (model/player_formula.py)
     formula_min_minutes: float = 250  # last-season minutes needed to train the player formula
     formula_bootstrap: int = 200      # resamples for the formula weights' standard errors
+    formula_replace_stars: int = 60   # money.html replace-a-star: highest-paid qualified players with wins > 0
+    formula_small_minutes: float = 100.0  # team evaluation fades players under this many minutes
 
 
 class Lineups(BaseModel):

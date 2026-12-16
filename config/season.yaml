@@ -40,6 +40,8 @@ win_drivers:
   formula_lambda: 5         # player formula (`nba wins formula`): ridge penalty, chosen by 10-fold CV on last season
   formula_min_minutes: 250  # ... last-season minutes needed to train it
   formula_bootstrap: 200    # ... resamples for each weight's standard error
+  formula_replace_stars: 60 # money.html 'Replace a star': the highest-paid qualified players with positive wins
+  formula_small_minutes: 100 # team evaluation fades players under this many minutes (ratings mostly noise)
 
 lineups:
   # units below these minutes together are not rated (net ratings of tiny samples are noise)

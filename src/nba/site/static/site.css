@@ -395,3 +395,19 @@ table.data.box td:nth-child(2),table.data.tstats td:nth-child(2){text-align:righ
 table.data.glog th.r{text-align:right}
 .rc{scroll-margin-top:84px}
 table.data.box tr.dnp td:nth-child(2){text-align:left}
+/* Moneyball page (moneyball.js): pickers, replace-a-star options, team evaluation bars */
+.mbx select{font-size:16px;max-width:100%;min-width:220px}
+.mbjumps{margin:14px 0 0;font-size:14px}.mbjumps a{color:var(--blue-hi)}
+.mbjump{margin:0 0 12px}.mbjump a{color:var(--blue-hi);font-weight:600}
+.mbline{margin:4px 0 12px}
+.mbreps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.mbrep .v{font-size:17px;line-height:1.35}.mbrep .v a{color:var(--text)}
+.mbt-list{display:flex;flex-direction:column;gap:6px}
+.mbt-row{display:grid;grid-template-columns:minmax(0,42%) 1fr 48px;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.mbt-row.small{opacity:.55}
+.mbt-name a{color:var(--text);font-weight:600}.mbt-name .muted{margin:2px 0 0;font-size:12px}
+.mbt-bar{position:relative;height:22px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--line-2) calc(50% - 1px),var(--line-2) calc(50% + 1px),transparent calc(50% + 1px))}
+.mbt-bar i{position:absolute;top:4px;bottom:4px;border-radius:3px}
+.mbt-bar i.up{background:var(--good)}.mbt-bar i.down{background:var(--bad)}
+.mbt-val{text-align:right;font-size:13px}
+@media (max-width:600px){.mbt-row{grid-template-columns:1fr 48px}.mbt-name{grid-column:1 / -1}.mbx select{min-width:0;width:100%}}

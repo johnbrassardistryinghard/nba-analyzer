@@ -104,3 +104,13 @@ def test_replace_star_cheapest_combos() -> None:
     # E alone is too expensive; teammate F (team X) is left out; pairs reaching 10 wins: A+B $11M, A+C $10M
     assert [o["names"] for o in out] == [["A", "C"], ["A", "B"]]
     assert out[0]["wins"] == pytest.approx(10.0) and out[0]["salary"] == pytest.approx(10e6)
+
+
+def test_player_drivers() -> None:
+    zero = {f"w_{c}": [0.0, 0.0] for c in pf.FEATURES}
+    p = pl.DataFrame({**zero, "w_defense": [0.0, 0.0]}).with_columns(
+        w_ast36=pl.Series([1.5, 0.2]), w_tov36=pl.Series([-0.4, 0.0]), w_defense=pl.Series([-1.0, 0.1]))
+    d = pf.player_drivers(p)
+    a, b = d.row(0, named=True), d.row(1, named=True)
+    assert (a["best_piece"], a["best_w"]) == ("ast36", 1.5) and (a["worst_piece"], a["worst_w"]) == ("defense", -1.0)
+    assert b["best_piece"] == "ast36" and b["worst_piece"] is None and b["worst_w"] is None

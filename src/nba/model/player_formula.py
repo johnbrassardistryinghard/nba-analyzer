@@ -136,6 +136,20 @@ def stat_wins(p: pl.DataFrame, wins_per_point: float, replacement: float) -> pl.
                           w_minutes=k * (pl.col("pf_base") - replacement))
 
 
+def player_drivers(p: pl.DataFrame) -> pl.DataFrame:
+    """The piece that adds the most wins and the one that costs the most (stats and defense, from stat_wins), so a
+    team page can say why each player helps or hurts: best_piece/best_w and worst_piece/worst_w. A player with no
+    piece below zero gets worst_piece null (and no piece above zero gets best_piece null)."""
+    pieces = [*FEATURES, "defense"]
+    m = p.select(pl.concat_list([pl.col(f"w_{c}").fill_null(0.0) for c in pieces]).alias("_w"))["_w"]
+    best = [(pieces[int(np.argmax(w))], float(max(w))) if max(w) > 0 else (None, None) for w in m.to_list()]
+    worst = [(pieces[int(np.argmin(w))], float(min(w))) if min(w) < 0 else (None, None) for w in m.to_list()]
+    return p.with_columns(best_piece=pl.Series([b[0] for b in best], dtype=pl.Utf8),
+                          best_w=pl.Series([b[1] for b in best], dtype=pl.Float64),
+                          worst_piece=pl.Series([b[0] for b in worst], dtype=pl.Utf8),
+                          worst_w=pl.Series([b[1] for b in worst], dtype=pl.Float64))
+
+
 def team_wins_check(p: pl.DataFrame, teams: pl.DataFrame, wins_per_point: float, wins_intercept: float,
                     games: int = 82) -> tuple[pl.DataFrame, float]:
     """Team net rating from its players: sum of (rating - league average) x on-court share (shares sum to 5),

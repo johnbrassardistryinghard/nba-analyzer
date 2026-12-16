@@ -14,7 +14,7 @@ import json
 import plotly.graph_objects as go
 import polars as pl
 
-from nba.model.player_formula import FEATURES, LABELS, replace_star, stat_wins, team_wins_check
+from nba.model.player_formula import FEATURES, LABELS, player_drivers, replace_star, stat_wins, team_wins_check
 from nba.site import brand, theme
 
 UNITS = {"scoring": "pts", "volume": "att", "ast36": "ast", "tov36": "tov", "orb36": "reb", "fg3a36": "3pa"}
@@ -93,6 +93,7 @@ def formula_table(f: dict, fi: dict, wpp: float, fmt) -> str:
 def board_data(p: pl.DataFrame) -> list[dict]:
     keep = ["player_id", "name", "team", "min", "gp", "team_games", "salary", "pf_base", "pf_off", "pf_def",
             "pf_rating", "pf_wins_pace", "pf_worth", "pf_surplus", "player_key", "w_minutes", "w_defense",
+            "qualified", "best_piece", "worst_piece",
             *FEATURES, *[f"pf_{c}" for c in FEATURES], *[f"w_{c}" for c in FEATURES]]
     out = []
     for r in p.select([c for c in keep if c in p.columns]).iter_rows(named=True):
@@ -102,20 +103,23 @@ def board_data(p: pl.DataFrame) -> list[dict]:
                     "w": {c: _r(r[f"w_{c}"]) for c in [*FEATURES, "defense", "minutes"]},
                     "base": _r(r["pf_base"]), "off": _r(r["pf_off"]), "def": _r(r["pf_def"]),
                     "rt": _r(r["pf_rating"]), "wins": _r(r["pf_wins_pace"]), "worth": _r(r.get("pf_worth"), 0),
-                    "sur": _r(r.get("pf_surplus"), 0)})
+                    "sur": _r(r.get("pf_surplus"), 0), "q": bool(r.get("qualified")), "min": _r(r["min"], 0),
+                    "bp": r.get("best_piece"), "wp": r.get("worst_piece")})
     return out
 
 
-BOARD_HTML = """<div class="controls"><label>Player <select id="mbp"></select></label></div>
+BOARD_HTML = """<div id="mb-board"></div>
+<div class="controls mbx"><label>Player <select id="mbp"></select></label></div>
 <div id="mbcard"></div>
 <script src="moneyball.js"></script>
-<script>MB.board(%(data)s, %(meta)s);</script>"""
+<script>MB.init(%(data)s, %(meta)s); MB.board();</script>"""
 
 
-def board_section(p: pl.DataFrame, f: dict, fi: dict, min_salary: float) -> str:
-    q = p.filter(pl.col("qualified") & pl.col("pf_wins_pace").is_not_null())
+def board_section(p: pl.DataFrame, f: dict, fi: dict, min_salary: float, small_minutes: float) -> str:
+    """The data for every player goes out once here; the replace and team sections reuse it."""
+    q = p.filter(pl.col("pf_wins_pace").is_not_null())
     meta = {"feats": FEATURES, "labels": LABELS, "w": f["weights"], "league": fi["league"],
-            "repl": fi["replacement"], "rate": fi["usd_per_win"], "minsal": min_salary}
+            "repl": fi["replacement"], "rate": fi["usd_per_win"], "minsal": min_salary, "small": small_minutes}
     return BOARD_HTML % {"data": _js(board_data(q)), "meta": _js(meta)}
 
 
@@ -175,17 +179,36 @@ def team_check_chart(t: pl.DataFrame) -> go.Figure:
     return theme.apply(fig, 560)
 
 
-REPLACE_HTML = """<div class="controls"><label>Star <select id="mbs"></select></label></div>
+REPLACE_HTML = """<div id="mb-replace"></div>
+<div class="controls mbx"><label>Star <select id="mbs"></select></label></div>
 <div id="mbrep"></div>
 <script>MB.replace(%(data)s);</script>"""
 
 
-def replace_section(p: pl.DataFrame, min_salary: float, n_stars: int = 30) -> str:
+def replace_section(p: pl.DataFrame, n_stars: int) -> str:
     q = p.filter(pl.col("qualified") & pl.col("salary").is_not_null() & pl.col("pf_wins_pace").is_not_null())
     stars = q.filter(pl.col("pf_wins_pace") > 0).sort("salary", descending=True).head(n_stars)
-    data = [{"n": r["name"], "t": r["team"], "sal": r["salary"], "wins": r["pf_wins_pace"],
-             "combos": replace_star(q, r["player_id"], n=3)} for r in stars.iter_rows(named=True)]
+    data = [{"id": r["player_id"], "n": r["name"], "t": r["team"], "sal": r["salary"], "wins": _r(r["pf_wins_pace"]),
+             "combos": [c | {"wins": _r(c["wins"])} for c in replace_star(q, r["player_id"], n=3)]}
+            for r in stars.iter_rows(named=True)]
     return REPLACE_HTML % {"data": _js(data)}
+
+
+TEAM_HTML = """<div id="mb-team"></div>
+<div class="controls mbx"><label>Team <select id="mbt"></select></label></div>
+<div id="mbteam"></div>
+<script>MB.team(%(data)s);</script>"""
+
+
+def team_section(tw: pl.DataFrame, teams: pl.DataFrame) -> str:
+    t = tw.join(teams.select("team", "name", "w", "l"), on="team", how="left")
+    data = {r["team"]: {"name": r["name"] or r["team"], "w": r["w"], "l": r["l"], "pred": _r(r["pred_wins"], 1),
+                        "actual": _r(r["actual_wins"], 1)} for r in t.iter_rows(named=True)}
+    return TEAM_HTML % {"data": _js(data)}
+
+
+JUMP = ('<p class="mbjumps">Jump to: <a href="#mb-board">Player board</a> · <a href="#mb-replace">Replace a star</a>'
+        ' · <a href="#mb-team">Team evaluation</a></p>')
 
 
 def sections(D, section, chart, table, fmt) -> list[dict]:
@@ -206,8 +229,9 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
         return []
     f, m = fi["fit"], info["model"]
     wpp = m.wins_per_point
-    p = stat_wins(p, wpp, fi["replacement"])
-    secs = [section("", overview(p, f, fi, cfg, fmt), wide=True, bare=True),
+    p = player_drivers(stat_wins(p, wpp, fi["replacement"]))
+    wd = load_season().win_drivers
+    secs = [section("", overview(p, f, fi, cfg, fmt) + JUMP, wide=True, bare=True),
             section("How this page works", HOW_TEXT.format(wpp=wpp, rate=fmt(fi["usd_per_win"], "usd")), wide=True)]
     try:
         bt = backtest_half(info["date"])
@@ -217,6 +241,22 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
             f"second-half margin, the formula scored r = {bt['formula']:.2f}, against {bt['impact']:.2f} for the "
             f"site's impact model and {bt['margin']:.2f} for the teams' own first-half margins."
             if bt and bt.get("formula") is not None else "")
+    board = board_section(p, f, fi, mb.min_salary, wd.formula_small_minutes)
+    secs.append(section("Player board: the formula, player by player", board,
+                        "Choose a player to see each stat against the league average, the points it adds, and the "
+                        "wins and dollars that follow. Players are ordered by wins added.", wide=True))
+    secs.append(section("Replace a star cheaply", replace_section(p, wd.formula_replace_stars),
+                        "The film's 'replace him in the aggregate' idea: the cheapest one or two players on other "
+                        "teams whose wins add up to the star's. Wins over bench players add up, so this works if "
+                        "their minutes come from the bench, not from each other. Ignores fit, position and "
+                        "whether the trade is possible. Tap a name to see that player's formula.", wide=True))
+    tw, r = team_wins_check(p, D["teams"], wpp, m.wins_intercept)
+    if tw.height > 2:
+        secs.append(section("Team evaluation: who adds wins and who costs them", team_section(tw, D["teams"]),
+                            "Pick a team. Each bar is a player's wins at full-season pace against a bench player "
+                            "playing the same minutes: green adds wins, red costs them (a bench-level player would do "
+                            "better). Under each name: the stat that helps him most and the one that hurts most. "
+                            "Players with few minutes are faded, because their numbers are mostly noise.", wide=True))
     secs.append(section("The player formula", formula_table(f, fi, wpp, fmt),
                         f"Weights come from regressing last season's on-court offense (RAPM) of {f['n']} players on "
                         f"their box-score stats per 36 minutes. A weight is the points per 100 possessions a player "
@@ -224,9 +264,6 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
                         f"and every weight is more than twice its error. The formula tracks last season's on-court "
                         f"offense with r = {f['cv_r']:.2f} on players it had not seen.{test} The last two columns show "
                         f"a season of +1 for a player on {STARTER_MPG} minutes a night.", wide=True))
-    secs.append(section("Player board: the formula, player by player", board_section(p, f, fi, mb.min_salary),
-                        "Choose a player to see each stat against the league average, the points it adds, and the "
-                        "wins and dollars that follow. Players are ordered by wins added.", wide=True))
     q = p.filter(pl.col("qualified") & pl.col("pf_wins_pace").is_not_null())
     cols = [("name", "Player", ""), ("team", "Tm", ""), ("pf_off", "Offense", "signed"),
             ("pf_def", "Defense", "signed"), ("pf_rating", "Rating", "signed"), ("pf_wins_pace", "Wins", "signed"),
@@ -240,7 +277,6 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
                         "Each bar is a team's wins added over bench players, split by player, biggest first (the "
                         "name is the top contributor; hover for the rest). Long bars with one big piece lean on a "
                         "star; even stripes mean depth.", wide=True))
-    tw, r = team_wins_check(p, D["teams"], wpp, m.wins_intercept)
     if tw.height > 2:
         secs.append(section("Team wins: formula vs actual", chart(team_check_chart(tw)),
                             f"Each team's expected wins from adding up its players' ratings (weighted by minutes), "
@@ -248,11 +284,6 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
                             "players' numbers suggest (close games, luck); teams below win less. Defense is measured "
                             "on these same games, so this check flatters the formula; the half-season test above is "
                             "the fair one.", wide=True))
-    secs.append(section("Replace a star cheaply", replace_section(p, mb.min_salary),
-                        "The film's 'replace him in the aggregate' idea: the cheapest one or two players on other "
-                        "teams whose wins add up to the star's. Wins over bench players add up, so this works if "
-                        "their minutes come from the bench, not from each other. Ignores fit, position and "
-                        "whether the trade is possible.", wide=True))
     s0, s1 = cfg["seasons"]
     secs.append(section("Background: what wins NBA games", chart(prices_chart(cfg)),
                         f"The team-level version behind the formula: {cfg['n_team_seasons']} team-seasons "
