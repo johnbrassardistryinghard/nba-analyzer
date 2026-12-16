@@ -168,7 +168,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       Story (owner video plan): `nba wins surplus` (model/surplus.py, win_drivers.yaml `surplus`, reports/surplus.md):
       two seasons (a minute now counts 2x last season's), pulled toward a typical player by k minutes (fitted 1995),
       deal type (rookie scale / minimum = own list), robustness grid; site/money_story.py scenes top money.html.
-      Age curve OFF until `nba wins pull-aging` (BBRef advanced pages 2005+ → data/ref/player_seasons.parquet; BBRef
-      blocks the cloud proxy: run on a PC/Codespace) then `nba wins surplus` again.
+      Age curve ON (2026-12-16): BBRef BPM back-to-back seasons 2005-2026 (6,837 pairs) → data/ref/player_seasons.parquet,
+      pulled by ref-data.yml (non-main branches only; push a change to .github/ref-request; it commits the parquet,
+      win_drivers.yaml and reports/surplus.md back to the branch, then push anything to rebuild the preview).
+      Locally: `nba wins pull-aging` then `nba wins surplus` (BBRef blocks some proxies).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

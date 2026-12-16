@@ -139,7 +139,7 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Owner follow-up (video, choices: two seasons, rookie/minimum deals in their own list, age-adjusted): the story at
   the top of money.html (site/money_story.py; bench zero, two seasons, pull toward typical, age, price of a win,
   worth = minimum + wins × price, own list, reveal, per-season check, robustness grid, top 10). `nba wins surplus`
-  (model/surplus.py, tests/test_surplus.py). Open: age curve needs `nba wins pull-aging` run where BBRef is reachable.
+  (model/surplus.py, tests/test_surplus.py). Age curve on since 2026-12-16 (ref-data.yml pulled 2005-2026); #1 is now Dyson Daniels, #1 in 9 of 11 versions.
 
 ## Later
 
