@@ -177,12 +177,12 @@ def story(p: pl.DataFrame, info: dict, chart) -> str | None:
     top5 = sum(g["hero_rank"] is not None and g["hero_rank"] <= 5 for g in grid)
     trs = "".join(f'<tr><td>{html.escape(g["label"])}</td><td class="{"good" if g["hero_rank"] == 1 else ""}">'
                   f'{"#" + str(g["hero_rank"]) if g["hero_rank"] else "—"}</td><td>{_m(g["hero_surplus"])}</td>'
-                  f'<td>{g["kept"]} of 10</td></tr>'
+                  f'<td>{g["kept"]}/10</td></tr>'
                   for g in grid)
     scenes.append(_scene("Check 2", "We tried to break it",
                          f"<p>Change one choice at a time and rank again. {html.escape(r['name'])} is #1 in {top1} "
                          f"of {len(grid)} versions and top 5 in {top5}.</p>",
                          '<div class="tablewrap"><table class="data"><thead><tr><th>Version</th><th>Rank</th>'
-                         f'<th>Surplus</th><th>Our top 10 kept</th></tr></thead><tbody>{trs}</tbody></table></div>'))
+                         f'<th>Surplus</th><th>Top 10 kept</th></tr></thead><tbody>{trs}</tbody></table></div>'))
     scenes.append(_scene("The list", "Most underpaid, veteran contracts", rank_list(main, 10), sid="mb-list"))
     return f'<div class="mbs-story">{"".join(scenes)}</div>'

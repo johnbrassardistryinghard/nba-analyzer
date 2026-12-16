@@ -451,4 +451,6 @@ table.data.box tr.dnp td:nth-child(2){text-align:left}
 .mbs-list .v{font:600 17px/1 var(--display);color:#fff;text-align:right}
 .mbs-list .sub{grid-column:2/4;font-size:12.5px;color:var(--text-2)}
 .mbs td.good{color:#3ddc84;font-weight:600}
-@media (max-width:600px){.mbs{padding:20px 16px 16px}.mbs-bar{grid-template-columns:44px 1fr 62px}}
+@media (max-width:600px){.mbs{padding:20px 16px 16px}.mbs-bar{grid-template-columns:44px 1fr 62px}
+  .mbs table.data{font-size:13px}.mbs table.data th,.mbs table.data td{padding:7px 6px}
+  .mbs table.data td:first-child{white-space:normal}}
