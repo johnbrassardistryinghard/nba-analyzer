@@ -37,6 +37,8 @@ win_drivers:
   replacement_rank: 9       # replacement level = minutes-weighted rating of players outside each team's top 9
   skills_min_minutes: 500   # skill-pricing study: last-season minutes needed
   rookie_scale_seasons: 4   # first-round picks drafted this recently are on capped rookie deals (left out)
+  formula_lambda: 5         # player formula (`nba wins formula`): ridge penalty, chosen by 10-fold CV on last season
+  formula_min_minutes: 250  # ... last-season minutes needed to train it
 
 lineups:
   # units below these minutes together are not rated (net ratings of tiny samples are noise)

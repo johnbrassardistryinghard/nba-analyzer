@@ -172,6 +172,9 @@ def wins_fit() -> None:
     md, conf = fit_report(h, cfg.win_drivers, chk)
     out = paths.root() / "reports" / "win_drivers.md"
     out.write_text(md, encoding="utf-8")
+    if win_drivers_cfg_path().exists():  # keep what `nba wins skills` / `nba wins formula` froze
+        old = yaml.safe_load(win_drivers_cfg_path().read_text(encoding="utf-8")) or {}
+        conf |= {k: old[k] for k in ("skill_prices", "player_formula") if k in old}
     win_drivers_cfg_path().write_text("# Frozen by `nba wins fit` (do not edit by hand); see reports/win_drivers.md\n"
                                       + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
     console.print(md)
@@ -184,6 +187,13 @@ def load_model():
     from nba.model.win_drivers import from_config
     p = win_drivers_cfg_path()
     return from_config(yaml.safe_load(p.read_text(encoding="utf-8"))) if p.exists() else None
+
+
+def load_formula() -> dict | None:
+    """The frozen player formula (config/win_drivers.yaml `player_formula`), or None before `nba wins formula`."""
+    import yaml
+    p = win_drivers_cfg_path()
+    return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("player_formula") if p.exists() else None
 
 
 def _box_through(d: dt.date):
@@ -219,6 +229,16 @@ def current_value(date: dt.date | None = None):
         p = p.with_columns(pl.Series("factor_worth", worth).fill_nan(None),
                            pl.Series("factor_surplus", worth - sal).fill_nan(None))
         info["usd_per_win"] = rate
+    f = load_formula()
+    if f is not None:
+        from nba.model.player_formula import add_formula_value, price_players
+        p, finfo = add_formula_value(p, bp, f, m.wins_per_point, cfg.win_drivers.replacement_rank)
+        info["formula"] = finfo | {"fit": f}
+        if sal is not None and cfg.moneyball:
+            pace = p["pf_wins_pace"].cast(pl.Float64).fill_null(np.nan).to_numpy()
+            rate_f = market_rate(sal, pace, cfg.moneyball)
+            p = price_players(p, cfg.moneyball.min_salary, rate_f)
+            info["formula"]["usd_per_win"] = rate_f
     tf = league_relative(team_factors(counts.with_columns(pl.lit(0).alias("season"))))
     return p, tf, info | {"model": m, "date": d}
 
@@ -311,22 +331,33 @@ def backtest_half(through: dt.date) -> dict | None:
     bp1, bt1 = bp.filter(pl.col("game_date") <= split), bt.filter(pl.col("game_date") <= split)
     p1, info = add_factor_value(players, bp1, team_counts_from_box(bt1, 0), m, cfg.win_drivers.replacement_rank,
                                 teams=teams)
+    f = load_formula()
+    if f is not None:
+        from nba.model.player_formula import add_formula_value
+        p1, finfo = add_formula_value(p1, bp1, f, m.wins_per_point, cfg.win_drivers.replacement_rank)
+    else:
+        p1, finfo = p1.with_columns(pf_rating=pl.lit(None, pl.Float64)), {"replacement": 0.0}
+    rep_f = finfo["replacement"]
     rep_i = replacement_level(p1.with_columns(pl.col("min")), "impact_ensemble", cfg.win_drivers.replacement_rank)
     bp2 = bp.filter((pl.col("game_date") > split) & ~pl.col("dnp").fill_null(True) & pl.col("player_id").is_not_null())
     g2 = bt.filter(pl.col("game_date") > split).group_by("team").agg(
         pl.len().alias("g2"), (pl.col("pts") - pl.col("opp_pts")).mean().alias("m2"))
     g1 = bt1.group_by("team").agg((pl.col("pts") - pl.col("opp_pts")).mean().alias("m1"))
     min2 = bp2.group_by("player_id", "team").agg(pl.col("min").cast(pl.Float64).sum().alias("min2"))
-    j = min2.join(p1.select("player_id", "r_factor", "impact_ensemble"), on="player_id", how="left").with_columns(
-        pl.col("r_factor").fill_null(info["replacement"]), pl.col("impact_ensemble").fill_null(rep_i))
+    j = min2.join(p1.select("player_id", "r_factor", "impact_ensemble", "pf_rating"), on="player_id",
+                  how="left").with_columns(pl.col("r_factor").fill_null(info["replacement"]),
+                                           pl.col("impact_ensemble").fill_null(rep_i),
+                                           pl.col("pf_rating").fill_null(rep_f))
     s = j.join(g2, on="team").group_by("team").agg(
         ((pl.col("r_factor") - info["replacement"]) * pl.col("min2") / (48 * pl.col("g2"))).sum().alias("s_f"),
-        ((pl.col("impact_ensemble") - rep_i) * pl.col("min2") / (48 * pl.col("g2"))).sum().alias("s_i"))
+        ((pl.col("impact_ensemble") - rep_i) * pl.col("min2") / (48 * pl.col("g2"))).sum().alias("s_i"),
+        ((pl.col("pf_rating") - rep_f) * pl.col("min2") / (48 * pl.col("g2"))).sum().alias("s_p"))
     t = s.join(g2, on="team").join(g1, on="team")
 
     def r(a):
         return float(np.corrcoef(t[a].to_numpy(), t["m2"].to_numpy())[0, 1])
-    return {"split": str(split), "teams": t.height, "factor": r("s_f"), "impact": r("s_i"), "margin": r("m1")}
+    return {"split": str(split), "teams": t.height, "factor": r("s_f"), "impact": r("s_i"), "margin": r("m1"),
+            "formula": r("s_p") if f is not None else None}
 
 
 def skills_table(date: dt.date | None = None) -> tuple[pl.DataFrame, dict, dict, dict]:
@@ -416,6 +447,86 @@ def wins_skills(date: str = typer.Option(None, help="Snapshot date for salaries 
                     + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
     console.print("\n".join(lines))
     console.print(f"→ {out}")
+
+
+def formula_training() -> pl.DataFrame:
+    """Last season's totals (BBRef per-game x games) joined to last season's RAPM (o, poss) by NBA id."""
+    def c(x):
+        return pl.col(x).cast(pl.Float64)
+    prev = pl.read_parquet(prev_players_path())
+    xw = pl.read_parquet(paths.root() / "data" / "ref" / "crosswalk_bbref.parquet").select(
+        "bbref_id", pl.col("player_id").cast(pl.Int64))
+    rp = pl.read_parquet(paths.root() / "data" / "ref" / "rapm_prior.parquet").with_columns(
+        pl.col("player_id").cast(pl.Int64))
+    tot = prev.with_columns(min=c("mp_pg") * c("g"), fga=c("fga_pg") * c("g"), fta=c("fta_pg") * c("g"),
+                            pts=c("pts_pg") * c("g"), ast=c("ast_pg") * c("g"), tov=c("tov_pg") * c("g"),
+                            orb=c("orb_pg") * c("g"), fg3a=c("fg3a_pg") * c("g"))
+    return tot.join(xw, on="bbref_id").join(rp.select("player_id", "o", "poss"), on="player_id")
+
+
+@wins_app.command("formula")
+def wins_formula() -> None:
+    """Fit the Moneyball player formula (box stats -> RAPM offense) -> config/win_drivers.yaml + reports/."""
+    import yaml
+
+    from nba.model.player_formula import FEATURES, LABELS, fit_formula
+    cfg = load_season_cfg().win_drivers
+    f = fit_formula(formula_training(), cfg.formula_lambda, cfg.formula_min_minutes)
+    f["fit_date"] = today().isoformat()
+    cfgp = win_drivers_cfg_path()
+    conf = yaml.safe_load(cfgp.read_text(encoding="utf-8"))
+    conf["player_formula"] = f
+    cfgp.write_text("# Frozen by `nba wins fit` / `nba wins skills` / `nba wins formula` (do not edit by hand); "
+                    "see reports/\n" + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
+    p, _, info = current_value()
+    fi = info["formula"]
+    bt = backtest_half(info["date"])
+
+    def usd(v):
+        return "—" if v is None else f"{'-' if v < 0 else ''}${abs(v) / 1e6:.1f}M"
+    lg = fi["league"]
+    lines = [f"# The Moneyball player formula ({info['date']})", "",
+             f"Each stat's weight comes from regressing last season's RAPM offense on last season's box score "
+             f"({f['n']} players with {f['min_minutes']:.0f}+ minutes, ridge penalty {f['lam']}). Weights are net "
+             "points per 100 possessions per extra 1 of the stat per 36 minutes. Defense is RAPM D (on-court "
+             "results; owner choice 2026-12-16).", "",
+             f"- 10-fold cross-validated r with RAPM offense, last season: **{f['cv_r']:.2f}**.",
+             f"- A player who is league average in every stat rates {lg['base']:+.2f} on offense this season.",
+             f"- Replacement level: {fi['replacement']:+.2f}. Price of a win on this scale: "
+             f"{usd(fi.get('usd_per_win'))}.", "",
+             "| Stat (per 36 min) | Weight | League average this season |", "|---|---:|---:|"]
+    for k in FEATURES:
+        lines.append(f"| {LABELS[k]} | {f['weights'][k]:+.3f} | {lg[k]:.2f} |")
+    lines.append("")
+    if bt and bt.get("formula") is not None:
+        lines += ["## Out of sample: first-half ratings, second-half minutes -> second-half margin", "",
+                  f"Ratings frozen at {bt['split']}; correlation with second-half margin per game "
+                  f"({bt['teams']} teams):", "",
+                  f"- player formula (box-score offense + RAPM D): r = {bt['formula']:.2f}",
+                  f"- impact ensemble (today's WAR basis): r = {bt['impact']:.2f}",
+                  f"- four-factor ratings + RAPM D: r = {bt['factor']:.2f}",
+                  f"- first-half margin per game (no players): r = {bt['margin']:.2f}", ""]
+    q = p.filter(pl.col("qualified") & pl.col("pf_wins_pace").is_not_null())
+    head = ["| Player | Team | Offense | Defense | Rating | Wins pace | Worth | Salary |",
+            "|---|---|---:|---:|---:|---:|---:|---:|"]
+
+    def rows(df):
+        return [f"| {x['name']} | {x['team']} | {x['pf_off']:+.1f} | {x['pf_def']:+.1f} | {x['pf_rating']:+.1f} | "
+                f"{x['pf_wins_pace']:.1f} | {usd(x.get('pf_worth'))} | {usd(x.get('salary'))} |"
+                for x in df.iter_rows(named=True)]
+    lines += ["## Top 15 by wins pace", "", *head, *rows(q.sort("pf_wins_pace", descending=True).head(15)), ""]
+    if "pf_surplus" in q.columns:
+        qs = q.filter(pl.col("pf_surplus").is_not_null())
+        lines += ["## Top 10 bargains (worth - salary)", "", *head,
+                  *rows(qs.sort("pf_surplus", descending=True).head(10)), "",
+                  "## Top 10 overpays", "", *head, *rows(qs.sort("pf_surplus").head(10)), ""]
+    lines += ["**Honest limits.** The box score cannot see screens, spacing or shots created without an assist, "
+              "so the formula explains about a third of RAPM offense's spread; RAPM D is shrunk toward zero and "
+              "noisy over a partial season. Wins are at full-season pace.", ""]
+    out = paths.root() / "reports" / "player_formula.md"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    console.print("\n".join(lines))
+    console.print(f"→ {out}\n→ {cfgp}")
 
 
 def _lc(s: str) -> str:

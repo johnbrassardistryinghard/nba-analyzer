@@ -130,6 +130,8 @@ class WinDriversCfg(BaseModel):
     replacement_rank: int = 9         # players outside a team's top N by minutes set replacement level
     skills_min_minutes: float = 500   # last-season minutes needed for the salary-pricing study
     rookie_scale_seasons: int = 4     # first-round picks this recent are on capped rookie deals (left out)
+    formula_lambda: float = 5.0       # player formula ridge penalty (model/player_formula.py)
+    formula_min_minutes: float = 250  # last-season minutes needed to train the player formula
 
 
 class Lineups(BaseModel):

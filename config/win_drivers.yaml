@@ -1,4 +1,4 @@
-# Frozen by `nba wins fit` / `nba wins skills` (do not edit by hand); see reports/
+# Frozen by `nba wins fit` / `nba wins skills` / `nba wins formula` (do not edit by hand); see reports/
 seasons:
 - 1997
 - 2026
@@ -376,3 +376,25 @@ skill_prices:
   minutes:
     usd_per_win: 14107483
     se: 3525549
+player_formula:
+  weights:
+    scoring: 0.4695
+    volume: 0.175
+    ast36: 0.3843
+    tov36: -0.7638
+    orb36: 0.2689
+    fg3a36: 0.131
+  train_means:
+    scoring: 0.0016
+    volume: 15.1063
+    ast36: 4.0445
+    tov36: 2.0747
+    orb36: 1.6817
+    fg3a36: 5.5505
+  base: 0.5198
+  lg_ts: 0.5841
+  n: 386
+  cv_r: 0.61
+  lam: 5.0
+  min_minutes: 250.0
+  fit_date: '2026-12-16'
