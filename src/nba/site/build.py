@@ -7,6 +7,7 @@ works when opened straight from disk.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import html
 import json
 import shutil
@@ -912,6 +913,8 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     persist_r = persistence(D["hist_p"], D["hist_t"], wcfg.window_days, wcfg.pool_rank)["r_players"] \
         if wcfg and D["week"] else None
     env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]))
+    # a changed stylesheet gets a new URL, so a phone never mixes a cached old site.css with a new page
+    env.globals["css_ver"] = hashlib.sha1((HERE / "static" / "site.css").read_bytes()).hexdigest()[:8]
     if out.exists():
         shutil.rmtree(out)
     (out / "data").mkdir(parents=True)

@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
 <link rel="preconnect" href="https://cdn.nba.com">
-<link rel="stylesheet" href="{{ root }}site.css">
+<link rel="stylesheet" href="{{ root }}site.css{% if css_ver %}?v={{ css_ver }}{% endif %}">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 </head>
 <body>
