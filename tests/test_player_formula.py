@@ -69,3 +69,38 @@ def test_add_formula_value_wins_and_worth() -> None:
     q = pf.price_players(p, 1e6, 10e6).row(0, named=True)
     assert q["pf_worth"] == pytest.approx(1e6 + a["pf_wins_pace"] * 10e6)
     assert q["pf_surplus"] == pytest.approx(q["pf_worth"] - 5e6)
+
+
+def test_stat_wins_sum_to_wins_pace() -> None:
+    box = pl.DataFrame([_box(1, "AAA", 360.0, pts=14.0, ast=4.0), _box(2, "AAA", 180.0)])
+    players = pl.DataFrame({"player_id": [1, 2], "team": ["AAA", "AAA"], "team_games": [10, 10],
+                            "rapm_d": [1.0, -0.5]})
+    f = {"weights": {k: 0.5 for k in pf.FEATURES}, "train_means": {k: 0.0 for k in pf.FEATURES}, "base": 0.2}
+    p, info = pf.add_formula_value(players, box, f, wins_per_point=2.5, top_n=1)
+    p = pf.stat_wins(p, 2.5, info["replacement"])
+    a = p.row(0, named=True)
+    parts = sum(a[f"w_{k}"] for k in [*pf.FEATURES, "defense", "minutes"])
+    assert parts == pytest.approx(a["pf_wins_pace"])
+    assert a["w_defense"] == pytest.approx(2.5 * 1.0 * 360 / 480)  # wins per point x rating x on-court share
+
+
+def test_team_wins_check() -> None:
+    # league-average rating (minutes-weighted) = (2 x 480 + 0 x 480 + -2 x 480 + 0 x 480) / 1920 = 0
+    p = pl.DataFrame({"team": ["A", "A", "B", "B"], "pf_rating": [2.0, 0.0, -2.0, 0.0],
+                      "min": [480.0] * 4, "team_games": [10] * 4})
+    teams = pl.DataFrame({"team": ["A", "B"], "win_pct": [0.6, 0.4]})
+    t, _ = pf.team_wins_check(p, teams, wins_per_point=2.5, wins_intercept=41.0)
+    a = t.filter(pl.col("team") == "A").row(0, named=True)
+    assert a["pred_net"] == pytest.approx(2.0 * 480 / 480)  # share 1 (a full game) x rating 2
+    assert a["pred_wins"] == pytest.approx(41 + 2.5 * 2) and a["actual_wins"] == pytest.approx(0.6 * 82)
+
+
+def test_replace_star_cheapest_combos() -> None:
+    p = pl.DataFrame({"player_id": [1, 2, 3, 4, 5, 6], "name": list("SABCDE"),
+                      "team": ["X", "Y", "Y", "Z", "Z", "X"],
+                      "pf_wins_pace": [10.0, 6.0, 5.0, 4.0, 11.0, 9.0],
+                      "salary": [40e6, 8e6, 3e6, 2e6, 45e6, 1e6]})
+    out = pf.replace_star(p, 1, n=3)
+    # E alone is too expensive; teammate F (team X) is left out; pairs reaching 10 wins: A+B $11M, A+C $10M
+    assert [o["names"] for o in out] == [["A", "C"], ["A", "B"]]
+    assert out[0]["wins"] == pytest.approx(10.0) and out[0]["salary"] == pytest.approx(10e6)

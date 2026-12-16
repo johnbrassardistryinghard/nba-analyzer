@@ -6,14 +6,14 @@ Each stat's weight comes from regressing last season's RAPM offense on last seas
 - A player who is league average in every stat rates +0.37 on offense this season.
 - Replacement level: -0.55. Price of a win on this scale: $10.8M.
 
-| Stat (per 36 min) | Weight | League average this season |
-|---|---:|---:|
-| Points above league-average shooting | +0.469 | 0.00 |
-| Shot attempts | +0.175 | 14.64 |
-| Assists | +0.384 | 3.92 |
-| Turnovers | -0.764 | 2.14 |
-| Offensive rebounds | +0.269 | 1.77 |
-| 3-point attempts | +0.131 | 5.61 |
+| Stat (per 36 min) | Weight | ± 1 SE (bootstrap) | League average this season |
+|---|---:|---:|---:|
+| Points above league-average shooting | +0.469 | 0.051 | 0.00 |
+| Shot attempts | +0.175 | 0.028 | 14.64 |
+| Assists | +0.384 | 0.061 | 3.92 |
+| Turnovers | -0.764 | 0.149 | 2.14 |
+| Offensive rebounds | +0.269 | 0.086 | 1.77 |
+| 3-point attempts | +0.131 | 0.039 | 5.61 |
 
 ## Out of sample: first-half ratings, second-half minutes -> second-half margin
 

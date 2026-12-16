@@ -431,8 +431,11 @@ def page_money(D) -> list[dict]:
         te = t.sort("team_surplus", descending=True, nulls_last=True).row(0, named=True)
         cards.append(card("Most efficient payroll", te["team"], te["team"],
                           f'{fmt(te["team_surplus"], "usd_signed")} of value over a {fmt(te["payroll"], "usd")} payroll'))
+    from nba.site import money_page, money_wins
+    v3 = money_page.sections(D, section, chart, table, fmt)
+    if v3:  # players-first page (player formula); payroll vs wins kept at the end
+        return v3[:-1] + payroll_vs_wins(t, section) + v3[-1:]
     secs = [section("", f'<div class="cards">{"".join(cards)}</div>', wide=True, bare=True)]
-    from nba.site import money_wins
     secs += money_wins.sections(D, section, chart, table, fmt)
     cap = (f"Worth = the minimum salary plus wins above replacement at full-season pace × {fmt(rate, 'usd')} per win "
            "(WAR = our impact-ensemble VORP × 2.7). Salaries: Basketball-Reference, 2026-27. Qualified players only; "
@@ -443,14 +446,7 @@ def page_money(D) -> list[dict]:
                                           link=True), "Same scale. Long injuries show up here: a max salary with "
                                                       "few games played is worth little so far.", wide=True))
     if "team_surplus" in t.columns:
-        tm = t.with_columns((pl.col("payroll") / 1e6).alias("payroll_m"))
-        logos = {x: brand.logo_url(x) for x in tm["team"].to_list() if brand.logo_url(x)}
-        fig = quadrant(tm, "payroll_m", "win_pct", label="team", annotate_top=30, hover=["w", "l"], logos=logos,
-                       height=600, x_title="Payroll ($M)", y_title="Win %",
-                       quadrant_labels=("Paying and winning", "Paying, losing", "Winning on a budget",
-                                        "Cheap and losing"))
-        secs.append(section("Payroll vs wins", chart(fig), "Lines are league medians. Top-left teams win "
-                            "without spending; bottom-right teams spend without winning.", wide=True))
+        secs += payroll_vs_wins(t, section)
         secs.append(section("Team payroll efficiency", table(t.sort("team_surplus", descending=True, nulls_last=True), [
             ("surplus_rank", "#", "int"), ("team", "Team", ""), ("w", "W", "int"), ("l", "L", "int"),
             ("payroll", "Payroll", "usd"), ("team_value", "Value produced", "usd"),
@@ -460,6 +456,19 @@ def page_money(D) -> list[dict]:
             "players who have not played, so injured salary counts against the team. Payroll per win = payroll "
             "spent so far ÷ wins. Traded players count for their current team.", wide=True))
     return secs
+
+
+def payroll_vs_wins(t: pl.DataFrame, section) -> list[dict]:
+    if "payroll" not in t.columns or t["payroll"].drop_nulls().len() == 0:
+        return []
+    tm = t.with_columns((pl.col("payroll") / 1e6).alias("payroll_m"))
+    logos = {x: brand.logo_url(x) for x in tm["team"].to_list() if brand.logo_url(x)}
+    fig = quadrant(tm, "payroll_m", "win_pct", label="team", annotate_top=30, hover=["w", "l"], logos=logos,
+                   height=600, x_title="Payroll ($M)", y_title="Win %",
+                   quadrant_labels=("Paying and winning", "Paying, losing", "Winning on a budget",
+                                    "Cheap and losing"))
+    return [section("Payroll vs wins", chart(fig), "Lines are league medians. Top-left teams win without spending; "
+                    "bottom-right teams spend without winning.", wide=True)]
 
 
 def page_teams(D) -> list[dict]:

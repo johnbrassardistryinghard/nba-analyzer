@@ -384,6 +384,13 @@ player_formula:
     tov36: -0.7638
     orb36: 0.2689
     fg3a36: 0.131
+  se:
+    scoring: 0.051
+    volume: 0.0284
+    ast36: 0.0606
+    tov36: 0.1487
+    orb36: 0.0864
+    fg3a36: 0.0391
   train_means:
     scoring: 0.0016
     volume: 15.1063

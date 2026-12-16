@@ -132,6 +132,7 @@ class WinDriversCfg(BaseModel):
     rookie_scale_seasons: int = 4     # first-round picks this recent are on capped rookie deals (left out)
     formula_lambda: float = 5.0       # player formula ridge penalty (model/player_formula.py)
     formula_min_minutes: float = 250  # last-season minutes needed to train the player formula
+    formula_bootstrap: int = 200      # resamples for the formula weights' standard errors
 
 
 class Lineups(BaseModel):

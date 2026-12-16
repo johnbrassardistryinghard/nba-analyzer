@@ -471,7 +471,7 @@ def wins_formula() -> None:
 
     from nba.model.player_formula import FEATURES, LABELS, fit_formula
     cfg = load_season_cfg().win_drivers
-    f = fit_formula(formula_training(), cfg.formula_lambda, cfg.formula_min_minutes)
+    f = fit_formula(formula_training(), cfg.formula_lambda, cfg.formula_min_minutes, boot=cfg.formula_bootstrap)
     f["fit_date"] = today().isoformat()
     cfgp = win_drivers_cfg_path()
     conf = yaml.safe_load(cfgp.read_text(encoding="utf-8"))
@@ -494,9 +494,10 @@ def wins_formula() -> None:
              f"- A player who is league average in every stat rates {lg['base']:+.2f} on offense this season.",
              f"- Replacement level: {fi['replacement']:+.2f}. Price of a win on this scale: "
              f"{usd(fi.get('usd_per_win'))}.", "",
-             "| Stat (per 36 min) | Weight | League average this season |", "|---|---:|---:|"]
+             "| Stat (per 36 min) | Weight | ± 1 SE (bootstrap) | League average this season |",
+             "|---|---:|---:|---:|"]
     for k in FEATURES:
-        lines.append(f"| {LABELS[k]} | {f['weights'][k]:+.3f} | {lg[k]:.2f} |")
+        lines.append(f"| {LABELS[k]} | {f['weights'][k]:+.3f} | {f['se'][k]:.3f} | {lg[k]:.2f} |")
     lines.append("")
     if bt and bt.get("formula") is not None:
         lines += ["## Out of sample: first-half ratings, second-half minutes -> second-half margin", "",

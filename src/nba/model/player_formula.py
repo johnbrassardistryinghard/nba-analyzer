@@ -53,8 +53,10 @@ def ridge(X: np.ndarray, y: np.ndarray, w: np.ndarray, lam: float) -> tuple[np.n
     return b, ym - float(xm @ b), xm
 
 
-def fit_formula(train: pl.DataFrame, lam: float, min_minutes: float, folds: int = 10, seed: int = 0) -> dict:
-    """train: season totals (TOTALS) + `o` (RAPM offense) + `poss`. Returns the frozen formula (see module doc)."""
+def fit_formula(train: pl.DataFrame, lam: float, min_minutes: float, folds: int = 10, seed: int = 0,
+                boot: int = 200) -> dict:
+    """train: season totals (TOTALS) + `o` (RAPM offense) + `poss`. Returns the frozen formula (see module doc);
+    `se` = bootstrap standard error of each weight (players resampled `boot` times)."""
     lg = league_ts(train)
     d = per36(train, lg).filter(pl.col("min") >= min_minutes).drop_nulls([*FEATURES, "o", "poss"])
     X, y, w = d.select(FEATURES).to_numpy(), d["o"].to_numpy(), d["poss"].cast(pl.Float64).to_numpy()
@@ -65,7 +67,10 @@ def fit_formula(train: pl.DataFrame, lam: float, min_minutes: float, folds: int 
         b, a, _ = ridge(X[tr], y[tr], w[tr], lam)
         pred[f] = a + X[f] @ b
     b, a, xm = ridge(X, y, w, lam)
+    rng = np.random.default_rng(seed + 1)
+    bs = np.array([ridge(X[i], y[i], w[i], lam)[0] for i in (rng.integers(0, len(y), len(y)) for _ in range(boot))])
     return {"weights": {f: round(float(v), 4) for f, v in zip(FEATURES, b, strict=True)},
+            "se": {f: round(float(v), 4) for f, v in zip(FEATURES, bs.std(axis=0, ddof=1), strict=True)},
             "train_means": {f: round(float(v), 4) for f, v in zip(FEATURES, xm, strict=True)},
             "base": round(float(a + xm @ b), 4), "lg_ts": round(lg, 4), "n": len(y),
             "cv_r": round(float(np.corrcoef(pred, y)[0, 1]), 3), "lam": lam, "min_minutes": min_minutes}
@@ -120,3 +125,50 @@ def price_players(p: pl.DataFrame, min_salary: float, usd_per_win: float) -> pl.
     worth = min_salary + pl.col("pf_wins_pace").clip(lower_bound=0) * usd_per_win
     return p.with_columns(pf_worth=worth).with_columns(
         pf_surplus=pl.col("pf_worth") - pl.col("salary").cast(pl.Float64))
+
+
+def stat_wins(p: pl.DataFrame, wins_per_point: float, replacement: float) -> pl.DataFrame:
+    """Splits pf_wins_pace into the wins each piece adds at full-season pace (they sum to pf_wins_pace):
+    w_<feature> and w_defense against a league-average player, w_minutes = what a league-average player adds over
+    replacement just by playing these minutes. Needs pf_* columns, min and team_games."""
+    k = wins_per_point * pl.col("min") / (48 * pl.col("team_games").cast(pl.Float64))
+    return p.with_columns(**{f"w_{f}": k * pl.col(f"pf_{f}") for f in FEATURES}, w_defense=k * pl.col("pf_def"),
+                          w_minutes=k * (pl.col("pf_base") - replacement))
+
+
+def team_wins_check(p: pl.DataFrame, teams: pl.DataFrame, wins_per_point: float, wins_intercept: float,
+                    games: int = 82) -> tuple[pl.DataFrame, float]:
+    """Team net rating from its players: sum of (rating - league average) x on-court share (shares sum to 5),
+    turned into wins at full-season pace, against the team's real win pace. Returns (table, r)."""
+    q = p.drop_nulls(["pf_rating", "min", "team_games"]).filter(pl.col("min") > 0)
+    lg = float((q["pf_rating"] * q["min"]).sum() / q["min"].sum())
+    t = q.group_by("team").agg(
+        ((pl.col("pf_rating") - lg) * pl.col("min") / (48 * pl.col("team_games").cast(pl.Float64))).sum()
+        .alias("pred_net"))
+    t = t.with_columns(pred_wins=wins_intercept + wins_per_point * pl.col("pred_net")).join(
+        teams.select("team", (pl.col("win_pct").cast(pl.Float64) * games).alias("actual_wins")), on="team")
+    r = float(np.corrcoef(t["pred_wins"].to_numpy(), t["actual_wins"].to_numpy())[0, 1]) if t.height > 2 else np.nan
+    return t.sort("pred_wins", descending=True), r
+
+
+def replace_star(p: pl.DataFrame, star_id: int, n: int = 3) -> list[dict]:
+    """The movie's 'replace him in the aggregate': the cheapest one or two players (not on the star's team, both
+    with salary and positive wins pace) whose wins above replacement add up to at least the star's, for less
+    money. Wins above replacement add, so two 5-win players replace a 10-win star if their minutes come from the
+    bench. Returns up to n combos, cheapest first: {"ids", "names", "teams", "wins", "salary"}."""
+    s = p.filter(pl.col("player_id") == star_id).row(0, named=True)
+    w0, s0 = s["pf_wins_pace"], s["salary"]
+    c = p.filter((pl.col("player_id") != star_id) & (pl.col("team") != s["team"]) & pl.col("salary").is_not_null()
+                 & (pl.col("pf_wins_pace") > 0)).select("player_id", "name", "team", "pf_wins_pace",
+                                                         pl.col("salary").cast(pl.Float64))
+    if w0 is None or s0 is None or c.is_empty():
+        return []
+    ids, w, sal = c["player_id"].to_numpy(), c["pf_wins_pace"].to_numpy(), c["salary"].to_numpy()
+    out = [((sal[i],), (i,)) for i in np.flatnonzero((w >= w0) & (sal < s0))]
+    i, j = np.triu_indices(len(w), 1)
+    ok = (w[i] + w[j] >= w0) & (sal[i] + sal[j] < s0)
+    out += [((sal[a] + sal[b],), (a, b)) for a, b in zip(i[ok], j[ok], strict=True)]
+    out.sort(key=lambda x: x[0][0])
+    names, teams = c["name"].to_list(), c["team"].to_list()
+    return [{"ids": [int(ids[k]) for k in ks], "names": [names[k] for k in ks], "teams": [teams[k] for k in ks],
+             "wins": float(sum(w[k] for k in ks)), "salary": float(tot[0])} for tot, ks in out[:n]]
