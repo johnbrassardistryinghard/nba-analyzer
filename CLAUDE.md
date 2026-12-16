@@ -159,7 +159,7 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       `nba wins skills` → reports/skill_prices.md + skill_prices in win_drivers.yaml (Hakes-Sauer salary test).
       money.html sections from site/money_wins.py (box store + frozen yaml at build time; failure drops sections).
       Worth/surplus stay impact-based (half-season test r 0.62 vs factor 0.59). Config season.yaml `win_drivers`.
-- [x] S15b (2026-12-16, branch claude/project-thread-5egzu3, not on main until owner yes): player formula
+- [x] S15b (2026-12-16, merged to main on owner yes 2026-12-16): player formula
       (`nba wins formula`, model/player_formula.py, win_drivers.yaml `player_formula`; box-score offense fitted to
       RAPM O + RAPM D) and Moneyball page v3 (site/money_page.py + static/moneyball.js; falls back to the S15 page if
       the formula is missing). Team evaluation (`money.html#t=<ABBR>`: who adds and costs wins, best/worst stat) and
