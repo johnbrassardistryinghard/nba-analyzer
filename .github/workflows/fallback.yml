@@ -3,21 +3,22 @@ name: Daily cloud refresh
 # cdn.nba.com when it answers, else the ESPN schedule mapped onto data/ref/schedule_ids.parquet) -> a "partial"
 # snapshot and site. NEVER calls stats.nba.com (it blocks cloud IPs).
 #
-# Why hourly: GitHub fired this repo's scheduled runs 15-19 hours late (Dec 10-14 2026: an 11:00 UTC slot ran at
-# ~02:30 UTC the next day), so a 6 AM run landed the evening before, found that day's snapshot and skipped.
-# A slot every hour (off the top of the hour, when GitHub is busiest) keeps runs arriving whatever the delay;
-# each one builds only inside the morning window (env below, New York time) and only if today's snapshot is
-# missing, so all but one exit in seconds. Before 5 AM last night's late games may still be going; after noon
-# today's early games may have tipped, and the Games page freezes its predictions before tip-off.
-# A push that changes this file runs it once (same rules), so a fix is verified at once.
+# Why so many slots: GitHub fires this repo's scheduled runs late or not at all. Dec 10-14 2026 the 11:00 UTC
+# slot ran ~15 h late (landing the evening before, so it skipped); Dec 14-16 an hourly cron fired twice in 48 h.
+# So the schedule is only a backup: slots every 15 min (off the top of the hour, when GitHub is busiest), each
+# building only inside the morning window (env below, New York time) and only if today's snapshot is missing,
+# so all but one exit in seconds. Before 5 AM last night's late games may still be going; after noon today's
+# early games may have tipped, and the Games page freezes its predictions before tip-off.
+# The reliable trigger is a push to main that changes .github/refresh-request (a daily outside trigger writes
+# the time into it) or this file (so a fix is verified at once); same rules as the schedule.
 # Manual runs (workflow_dispatch) ignore the window; force=true also rebuilds an existing snapshot.
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7,22,37,52 * * * *"
   push:
     branches: [main]
-    paths: [.github/workflows/fallback.yml]
+    paths: [.github/workflows/fallback.yml, .github/refresh-request]
   workflow_dispatch:
     inputs:
       force:
@@ -96,6 +97,14 @@ jobs:
       - name: Build partial site
         if: steps.push.outputs.pushed == 'true'
         run: uv run nba site --partial
+      - name: Keep branch previews
+        # gh-pages is force-pushed as one commit below; carry its preview/ folder (preview.yml) over first.
+        if: steps.push.outputs.pushed == 'true'
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          if git cat-file -e FETCH_HEAD:preview 2>/dev/null; then
+            git archive FETCH_HEAD preview | tar -x -C docs && echo "kept $(ls docs/preview | wc -l) preview entries"
+          fi
       - name: Publish to gh-pages
         if: steps.push.outputs.pushed == 'true'
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0

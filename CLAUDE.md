@@ -57,9 +57,10 @@ scripts/daily_update.ps1 (Task Scheduler "nba-update", 07:00): update → check 
 (if remote) pull --rebase -X theirs, push, scripts/publish_pages.ps1 (docs/ → gh-pages, single force-pushed commit).
 GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = "Daily cloud refresh",
 the MAIN daily update since 2026-12-11 (owner: no PC needed). GitHub fired its 11:00/13:30 UTC crons 15-19 h late
-(they landed the evening before and skipped), so since 2026-12-14 it is scheduled hourly at :17 and builds only
-5 AM-noon New York time (workflow env WINDOW_*) when today's snapshot is missing; other runs exit in seconds.
-A push that changes fallback.yml runs it once. The commit step fetches, keeps a snapshot that reached main
+(they landed the evening before and skipped), and an hourly cron then fired twice in 48 h, so the schedule is
+only a backup: slots every 15 min, building only 5 AM-noon New York time (workflow env WINDOW_*) when today's
+snapshot is missing; other runs exit in seconds. The reliable trigger is a push to main that changes
+.github/refresh-request (a daily outside trigger writes the time into it) or fallback.yml. It keeps gh-pages' preview/. The commit step fetches, keeps a snapshot that reached main
 meanwhile (the local full run), else rebases (-X theirs) and pushes, 4 tries. A local run is optional and
 upgrades the day to full.
 Manual: `gh workflow run fallback.yml` ignores the window; `-f force=true` rebuilds today's snapshot even if one exists (before tip-off;
@@ -149,6 +150,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       beats pure RAPM at all 3 cuts, pooled MSE 5085.3 vs 5092.6 (intercept 5103.6): reports/rapm_prior.md.
 - [x] Daily refresh fix (2026-12-14): GitHub ran the twice-daily crons 15-19 h late, so they skipped; fallback.yml now
       hourly with a 5 AM-noon ET build window, rebase-before-push, and a run on any push that changes it.
+- [x] Refresh fix 2 (2026-12-16): the hourly cron fired twice in 48 h; slots every 15 min + push trigger on
+      .github/refresh-request for an outside daily trigger; the refresh keeps gh-pages preview/ (branch previews).
 - [x] S15 Win drivers (2026-12-15): `nba wins pull` (BBRef league pages 1996-97+, cached forever →
       data/ref/team_seasons.parquet + players_prev_season.parquet; run on a PC/Codespace, BBRef blocks some proxies),
       `nba wins fit` → config/win_drivers.yaml (frozen prices, era, CV) + reports/win_drivers.md (model/win_drivers.py),
