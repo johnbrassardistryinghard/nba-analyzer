@@ -125,6 +125,16 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   Moneyball shortlist (position-relative), top players' skill profiles. `nba wins pull|fit|value|skills`.
   Follow-ups: refresh `nba wins pull` + `fit` each summer (not in the daily job); `wins skills` after salaries update.
 
+- [x] **S15b · Moneyball page v3: the player formula** (owner 2026-12-16, on branch claude/project-thread-5egzu3,
+  preview only until the owner says yes to main) — 2026-12-16
+  Owner: the page should explain players like the movie's formula. `nba wins formula` fits last season's RAPM
+  offense on per-36 box stats (weighted ridge λ 5, min 250, n 386, 10-fold CV r 0.61; every weight > 2 bootstrap SE)
+  → config/win_drivers.yaml `player_formula`, reports/player_formula.md (model/player_formula.py). Rating = formula
+  offense + RAPM D; wins = 2.51 × (rating − replacement) × minutes share; worth at $ per win. Half-season test r 0.63
+  (impact 0.62). money.html (site/money_page.py + static/moneyball.js): overview cards, the formula table, player
+  whiteboard (`money.html#p=<id>`), sortable board, stat leaders in wins, team wins built from players, formula vs
+  actual team wins, replace a star cheaply; older win-driver sections kept as background.
+
 ## Later
 
 - [ ] Calibrate in-season MVP odds (the temperature flattening is a heuristic) once several seasons of daily snapshots exist
