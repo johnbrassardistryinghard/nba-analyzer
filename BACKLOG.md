@@ -136,6 +136,10 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   actual team wins, replace a star cheaply; older win-driver sections kept as background. Owner follow-up: team
   evaluation (`#t=<ABBR>`; green/red wins bars, best and worst stat per player, faded under
   `formula_small_minutes`) and replace-a-star moved under the board with links both ways (60 stars, `#s=<id>`).
+  Owner follow-up (video, choices: two seasons, rookie/minimum deals in their own list, age-adjusted): the story at
+  the top of money.html (site/money_story.py; bench zero, two seasons, pull toward typical, age, price of a win,
+  worth = minimum + wins × price, own list, reveal, per-season check, robustness grid, top 10). `nba wins surplus`
+  (model/surplus.py, tests/test_surplus.py). Open: age curve needs `nba wins pull-aging` run where BBRef is reachable.
 
 ## Later
 

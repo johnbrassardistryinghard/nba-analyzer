@@ -45,7 +45,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba site [--partial]   # build docs/ only
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
-- uv run nba wins pull|fit|value|skills   # win drivers (four factors → net rating), player skill wins, salary prices
+- uv run nba wins pull|fit|value|skills|formula|surplus|pull-aging   # win drivers (four factors → net rating), player skill wins, salary prices
 - uv run nba box                # pull ESPN box scores + shot zones for finals missing from the stores (update does this too)
 - uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history [--latest]|migrate [--rebuild]|espn-compare|prior|prior-test ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
@@ -165,5 +165,10 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       the formula is missing). Team evaluation (`money.html#t=<ABBR>`: who adds and costs wins, best/worst stat) and
       replace-a-star (`#s=<id>`, season.yaml `formula_replace_stars`) sit under the board. site.css and moneyball.js
       load with ?v=<hash> (Pages caches 10 min). The branch also carries the preview workflow (preview.yml, site/preview.py).
+      Story (owner video plan): `nba wins surplus` (model/surplus.py, win_drivers.yaml `surplus`, reports/surplus.md):
+      two seasons (a minute now counts 2x last season's), pulled toward a typical player by k minutes (fitted 1995),
+      deal type (rookie scale / minimum = own list), robustness grid; site/money_story.py scenes top money.html.
+      Age curve OFF until `nba wins pull-aging` (BBRef advanced pages 2005+ → data/ref/player_seasons.parquet; BBRef
+      blocks the cloud proxy: run on a PC/Codespace) then `nba wins surplus` again.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped
