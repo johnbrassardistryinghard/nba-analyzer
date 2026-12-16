@@ -8,8 +8,10 @@ committed box-score store; any missing piece drops its section instead of breaki
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import html
 import json
+from pathlib import Path
 
 import plotly.graph_objects as go
 import polars as pl
@@ -112,7 +114,7 @@ def board_data(p: pl.DataFrame) -> list[dict]:
 BOARD_HTML = """<div id="mb-board"></div>
 <div class="controls mbx"><label>Player <select id="mbp"></select></label></div>
 <div id="mbcard"></div>
-<script src="moneyball.js"></script>
+<script src="moneyball.js?v=%(ver)s"></script>
 <script>MB.init(%(data)s, %(meta)s); MB.board();</script>"""
 
 
@@ -121,7 +123,9 @@ def board_section(p: pl.DataFrame, f: dict, fi: dict, min_salary: float, small_m
     q = p.filter(pl.col("pf_wins_pace").is_not_null())
     meta = {"feats": FEATURES, "labels": LABELS, "w": f["weights"], "league": fi["league"],
             "repl": fi["replacement"], "rate": fi["usd_per_win"], "minsal": min_salary, "small": small_minutes}
-    return BOARD_HTML % {"data": _js(board_data(q)), "meta": _js(meta)}
+    # versioned so a browser never runs a cached moneyball.js against newer page data
+    ver = hashlib.sha1((Path(__file__).parent / "static" / "moneyball.js").read_bytes()).hexdigest()[:8]
+    return BOARD_HTML % {"data": _js(board_data(q)), "meta": _js(meta), "ver": ver}
 
 
 def leaders_table(p: pl.DataFrame, n: int = 5) -> str:
