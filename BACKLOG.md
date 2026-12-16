@@ -133,7 +133,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   offense + RAPM D; wins = 2.51 × (rating − replacement) × minutes share; worth at $ per win. Half-season test r 0.63
   (impact 0.62). money.html (site/money_page.py + static/moneyball.js): overview cards, the formula table, player
   whiteboard (`money.html#p=<id>`), sortable board, stat leaders in wins, team wins built from players, formula vs
-  actual team wins, replace a star cheaply; older win-driver sections kept as background.
+  actual team wins, replace a star cheaply; older win-driver sections kept as background. Owner follow-up: team
+  evaluation (`#t=<ABBR>`; green/red wins bars, best and worst stat per player, faded under
+  `formula_small_minutes`) and replace-a-star moved under the board with links both ways (60 stars, `#s=<id>`).
 
 ## Later
 

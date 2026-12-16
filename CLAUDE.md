@@ -162,6 +162,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] S15b (2026-12-16, branch claude/project-thread-5egzu3, not on main until owner yes): player formula
       (`nba wins formula`, model/player_formula.py, win_drivers.yaml `player_formula`; box-score offense fitted to
       RAPM O + RAPM D) and Moneyball page v3 (site/money_page.py + static/moneyball.js; falls back to the S15 page if
-      the formula is missing). The branch also carries the preview workflow (preview.yml, site/preview.py).
+      the formula is missing). Team evaluation (`money.html#t=<ABBR>`: who adds and costs wins, best/worst stat) and
+      replace-a-star (`#s=<id>`, season.yaml `formula_replace_stars`) sit under the board. site.css and moneyball.js
+      load with ?v=<hash> (Pages caches 10 min). The branch also carries the preview workflow (preview.yml, site/preview.py).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped
