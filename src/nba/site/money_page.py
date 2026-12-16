@@ -51,8 +51,9 @@ def overview(p: pl.DataFrame, f: dict, fi: dict, cfg: dict, fmt) -> str:
                   f"{w['tov36']:+.2f}")]
     if sk:
         cards.append(card("Most underpaid skill", None, SKILL_LABELS[sk[0][0]],
-                          f"the market pays {fmt(sk[0][1], 'usd')} per win of it, against "
-                          f"{fmt(sp['usd_per_win_league'], 'usd')} for a win in general"))
+                          (f"teams pay {fmt(sk[0][1], 'usd')} per win it brings" if sk[0][1] > 0 else
+                           "teams pay nothing extra for the wins it brings")
+                          + f", against {fmt(sp['usd_per_win_league'], 'usd')} for a win in general"))
     cards.append(card("Best bargain", bb["team"], bb["name"],
                       f"worth {fmt(bb['pf_worth'], 'usd')} by the formula, paid {fmt(bb['salary'], 'usd')}"))
     return f'<div class="cards">{"".join(cards)}</div>'
