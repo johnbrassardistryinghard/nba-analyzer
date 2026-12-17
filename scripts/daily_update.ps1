@@ -1,5 +1,5 @@
 # Daily local job (run by Task Scheduler at 7:00 AM ET and at logon, via `nba schedule install`).
-# nba update -> nba check -> commit slim snapshot -> build site -> push + publish gh-pages (if a remote exists).
+# pull -> nba update -> nba check -> commit slim snapshot -> pull + push -> build site -> publish gh-pages.
 # Already done today (full snapshot committed, nothing unpushed) -> exit 0 at once, so the logon trigger is cheap.
 # Exit code != 0 makes Task Scheduler retry (3x, 15 min apart).
 
@@ -32,6 +32,20 @@ if (Test-Path $meta) {
 }
 
 Write-Log "=== daily update start ($date)"
+
+# Start from the newest main, so today's update and site run the code that is live on GitHub. Without this
+# the job ran yesterday's code and published yesterday's site over the cloud build (2026-12-17: the new
+# Moneyball page was replaced by the old one). Skipped when there are local edits, which must never be lost.
+if (git remote) {
+    $edits = git status --porcelain --untracked-files=no
+    if ($edits) {
+        Write-Log "local edits present; not pulling first (this run uses the local code)"
+    } else {
+        $rc = Invoke-Step "git pull --rebase -X theirs"
+        if ($rc -ne 0) { Write-Log "early git pull FAILED (exit $rc); going on with the local code"; git rebase --abort 2>&1 | Out-Null }
+    }
+}
+
 $rc = Invoke-Step "uv run nba update"
 if ($rc -ne 0) { Write-Log "nba update FAILED (exit $rc)"; exit $rc }
 
@@ -48,9 +62,6 @@ if ($LASTEXITCODE -ne 0) {
     Write-Log "nothing new to commit"
 }
 
-$rc = Invoke-Step "uv run nba site"
-if ($rc -ne 0) { Write-Log "site build FAILED (exit $rc)" }
-
 if (git remote) {
     # If the cloud fallback already pushed a partial snapshot today, replay our commit on top;
     # on conflict our (full, local) snapshot wins: during a rebase "theirs" = the commit being replayed.
@@ -58,9 +69,18 @@ if (git remote) {
     if ($rc -ne 0) { Write-Log "git pull --rebase FAILED (exit $rc)"; git rebase --abort 2>&1 | Out-Null; exit $rc }
     $rc = Invoke-Step "git push"
     if ($rc -ne 0) { Write-Log "git push FAILED (exit $rc)"; exit $rc }
-    $rc = Invoke-Step "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish_pages.ps1"
-    if ($rc -ne 0) { Write-Log "gh-pages publish FAILED (exit $rc)" }
+    # Build the site only now, from what is on main after the pull, so it never publishes older code.
+    $rc = Invoke-Step "uv run nba site"
+    if ($rc -ne 0) {
+        # A failed build leaves an old docs/ behind: publishing it would replace the cloud's newer site.
+        Write-Log "site build FAILED (exit $rc); gh-pages left as it is"
+    } else {
+        $rc = Invoke-Step "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish_pages.ps1"
+        if ($rc -ne 0) { Write-Log "gh-pages publish FAILED (exit $rc)" }
+    }
 } else {
+    $rc = Invoke-Step "uv run nba site"
+    if ($rc -ne 0) { Write-Log "site build FAILED (exit $rc)" }
     Write-Log "no git remote configured; skipping push and site publish (site built locally in docs/)"
 }
 Write-Log "=== done"

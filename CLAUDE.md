@@ -53,8 +53,10 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - Claude: /update /h2h /quadrant /rebuild /check ; agents data-validator, model-reviewer
 
 ## Daily automation
-scripts/daily_update.ps1 (Task Scheduler "nba-update", 07:00): update → check → commit snapshot → nba site →
-(if remote) pull --rebase -X theirs, push, scripts/publish_pages.ps1 (docs/ → gh-pages, single force-pushed commit).
+scripts/daily_update.ps1 (Task Scheduler "nba-update", 07:00): pull (clean tree only) → update → check → commit snapshot →
+(if remote) pull --rebase -X theirs, push → nba site → scripts/publish_pages.ps1 (docs/ → gh-pages, single force-pushed
+commit; skipped if the site build fails). Building after the pull matters: without it the PC built from
+yesterday's code and published it over the cloud site (Dec 17: old Moneyball page went live again).
 GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = "Daily cloud refresh",
 the MAIN daily update since 2026-12-11 (owner: no PC needed). GitHub fired its 11:00/13:30 UTC crons 15-19 h late
 (they landed the evening before and skipped), and an hourly cron then fired twice in 48 h, so the schedule is
