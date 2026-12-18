@@ -235,6 +235,7 @@ These are percentiles among the 30 teams.
 | **Roles** | Role players grouped into archetypes (Rim-Protecting Big, Energy Big, 3&D Wing, Floor Spacer, Defensive Stopper, Connector, Slasher, Impact Glue Guy) with each player's 3 most distinctive traits | [5.10](#510-role-players) |
 | **Awards** | MVP, DPOY, ROY, Sixth Man, Most Improved, Clutch races, plus an MVP "how voters will actually vote" model | [Section 6](#6-awards) |
 | **Teams** | All 30 teams: Offense, Defense, Power scores, SRS, net rating, shot profile | Team model |
+| **Standings** | Both conferences with games back, the play-in line, home / away / conference / division / last-10 records, streak, point differential, sim odds (top 6, play-in, playoffs, #1 seed), magic and elimination numbers, today's tiebreaks, remaining schedule strength. Every page also has a header search (players, teams, pages; press `/`) | model/standings.py |
 | **Outlook** | Projected wins (with a 10th–90th percentile range), playoff %, top-6 %, play-in %, Finals %, title %, average seed, seed distribution | [5.4](#54-season-simulation-outlook) |
 | **Trade** | Build a 2- or 3-team trade, check salaries, re-simulate the season before and after | [5.7](#57-trade-machine) |
 | **Quadrants** | Two stats plotted against each other, split into four stories (e.g. "efficient high-volume scorers") | Ready-made charts |

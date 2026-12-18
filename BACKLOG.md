@@ -32,7 +32,11 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   record" (Brier 0.228 vs 0.233); the 50–60% favourite bin won 44.8% vs 54.1% predicted.
   Done when: walk-forward over every final game reports Brier, log loss, picks right and calibration vs the current
   model, "better record" and the stored DraftKings lines (since 12-10); it goes live only if it wins.
-- [ ] **S18 · F1 Search + Playoff picture**
+- [x] **S18 · F1 Search + Playoff picture** (2026-12-17). standings.html (model/standings.py from the box store:
+  records, NBA tiebreakers without the vs-playoff-teams steps, GB, play-in lines, conservative magic / elimination
+  numbers, sim odds, today's ties, remaining SOS chart); team pages "Rest of the schedule" (standing, games left,
+  opponent strength rank, next 5); header search on every page (data/search.js 54 KB on first use, search_core.js,
+  accent-insensitive, `/` to focus). Remaining schedule fetched once per build. Cloud-safe.
   Goal: header search (players + teams); standings.html with conference tables, games back, play-in line, magic and
   elimination numbers, basic tiebreakers from the box store, clinch odds from the sim; remaining strength of
   schedule on team pages (`remaining_schedule()`). All cloud-safe.

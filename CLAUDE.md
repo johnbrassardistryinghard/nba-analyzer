@@ -190,5 +190,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
 - [x] S17 M1 game ratings (2026-12-17, live): model/ratings.py ridge on box-store margins (opponent + recency adjusted,
       last season's rating as fading prior; season.yaml `game_ratings`) → teams `game_rtg`, used by sim, Games, props,
       trade. Sim win prob = Φ(margin/12) (sim_core.js mirrors). OOS 2026-27 log loss 0.643 vs 0.649 (reports/game_ratings.md).
+- [x] S18 F1 (2026-12-17): standings.html (model/standings.py: box-store records, basic NBA tiebreakers, GB, magic and
+      elimination numbers, remaining SOS; site/standings_page.py), team-page "Rest of the schedule", header search on
+      every page (build.search_js → data/search.js; static/search_core.js ranks, node-tested; site.js UI).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

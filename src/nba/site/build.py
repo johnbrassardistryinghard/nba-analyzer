@@ -28,7 +28,7 @@ from nba.site.charts.catalog import player_charts, team_charts
 from nba.site.charts.quadrant import quadrant
 
 HERE = Path(__file__).parent
-NAV = [("index.html", "Dashboard"), ("thisweek.html", "This Week"), ("games.html", "Games"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
+NAV = [("index.html", "Dashboard"), ("thisweek.html", "This Week"), ("games.html", "Games"), ("standings.html", "Standings"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
        ("roles.html", "Roles"), ("awards.html", "Awards"), ("teams.html", "Teams"),
        ("outlook.html", "Outlook"), ("trade.html", "Trade"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
        ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
@@ -729,6 +729,28 @@ def players_js(D) -> str:
     return f"window.PLAYERS={json.dumps(recs, separators=(',', ':'))};window.META={json.dumps(meta)};"
 
 
+def _standings(D) -> list[dict]:
+    from nba.site.standings_page import page_standings
+    return page_standings(D)
+
+
+def search_js(D) -> str:
+    """data/search.js: players, teams and pages for the header search (loaded on first focus)."""
+    t = D["teams"]
+    items = [{"k": "t", "n": r.get("name") or r["team"], "a": r["team"], "u": f'teams/{r["team"]}.html'}
+             for r in t.sort("team").iter_rows(named=True)]
+    p = D["players"].sort("best_player", descending=True, nulls_last=True)
+    items += [{"k": "p", "n": r["name"], "a": r.get("team") or "", "u": f'players/{r["player_key"]}.html',
+               "i": r.get("player_id"), "s": r.get("tier") or ""}
+              for r in p.iter_rows(named=True) if r.get("player_key") and r.get("name")]
+    items += [{"k": "g", "n": label, "a": "", "u": href} for href, label in NAV]
+    for it in items:   # drop empty fields: the file is fetched on every first search
+        for k in [k for k, v in it.items() if v in ("", None)]:
+            del it[k]
+    colors = {tm: [brand.team_color(tm), brand.logo_url(tm)] for tm in brand.TEAM_ID}
+    return f"window.SEARCH={json.dumps({'items': items, 'teams': colors}, separators=(',', ':'), ensure_ascii=False)};"
+
+
 def remaining_schedule(D) -> pl.DataFrame | None:
     """Unplayed games as of this snapshot (cdn.nba.com schedule: cloud-safe, cached for the day)."""
     from nba.ingest.http import Fetcher
@@ -749,7 +771,7 @@ def trade_payload(D) -> dict | None:
     sim = D["sim"]
     if cfg is None or sim.height == 0 or "sim_rating" not in sim.columns:
         return None
-    sched = remaining_schedule(D)
+    sched = D["remaining"] if "remaining" in D else remaining_schedule(D)
     if sched is None:
         return None
     t = sim.select("team", "conference", "sim_rating", "sim_rating_sd").join(
@@ -939,6 +961,8 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     (out / ".nojekyll").write_text("", encoding="utf-8")
     (out / "data" / "players.js").write_text(players_js(D), encoding="utf-8")
     (out / "data" / "studio.js").write_text(studio_js(D), encoding="utf-8")
+    (out / "data" / "search.js").write_text(search_js(D), encoding="utf-8")
+    D["remaining"] = remaining_schedule(D)   # one fetch: trade machine, standings and team pages
     trade = trade_payload(D)
     (out / "data" / "trade.js").write_text(
         f"window.TRADE={json.dumps(trade, separators=(',', ':')) if trade else 'null'};", encoding="utf-8")
@@ -975,7 +999,8 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                "players.html": "Every player, ranked", "explore.html": "Build your own chart",
                "h2h.html": "Pick any two players", "weights.html": "Build your own ranking",
                "trade.html": "Make a deal, re-simulate the season",
-               "games.html": "Odds, spreads and player props"}
+               "games.html": "Odds, spreads and player props",
+               "standings.html": "Conference tables, magic numbers, tiebreakers"}
     banner = cloud_banner(D["meta"]) if partial or coverage == "partial" else ""
 
     pages = {"index.html": ("Dashboard", page_dashboard),
@@ -983,6 +1008,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
 "value.html": ("Most Valuable", page_value), "money.html": ("Moneyball", page_money),
              "roles.html": ("Role Players", page_roles), "awards.html": ("Award Races", page_awards),
              "teams.html": ("Teams", page_teams), "outlook.html": ("Team Outlook", page_outlook),
+             "standings.html": ("Standings", lambda D: _standings(D)),
              "quadrants.html": ("Quadrants", page_quadrants), "methodology.html": ("Methodology", page_methodology)}
     for fname, (title, fn) in pages.items():
         (out / fname).write_text(env.get_template("page.html").render(

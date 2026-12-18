@@ -9,10 +9,15 @@
 <link rel="stylesheet" href="{{ root }}site.css{% if css_ver %}?v={{ css_ver }}{% endif %}">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 </head>
-<body>
+<body data-root="{{ root }}">
 <header class="top">
   <a class="brand" href="{{ root }}index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
   <nav>{% for href, label in nav %}<a href="{{ root }}{{ href }}" class="{{ 'on' if active == href else '' }}">{{ label }}</a>{% endfor %}</nav>
+  <div class="search" role="search">
+    <button class="sbtn" type="button" aria-label="Search players and teams"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <input type="search" placeholder="Search players, teams" autocomplete="off" spellcheck="false" aria-label="Search players, teams and pages"><kbd>/</kbd>
+    <ul class="sres" hidden></ul>
+  </div>
   {% if updated %}<span class="live"><i></i>{{ updated }}</span>{% endif %}
 </header>
 {% if banner %}<div class="banner">{{ banner }}</div>{% endif %}
@@ -22,6 +27,7 @@
 </main>
 <footer>{{ footer }} · <a href="{{ root }}methodology.html">Methodology</a>
 <span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="{{ root }}search_core.js"></script>
 <script src="{{ root }}site.js"></script>
 {% block scripts %}{% endblock %}
 </body>

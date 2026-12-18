@@ -316,6 +316,48 @@ def box_sections(D, team: str) -> list[dict]:
     return out
 
 
+def rest_of_schedule(D, team: str) -> str:
+    """Standing, games left, home share, remaining opponent strength (and rank), next five opponents."""
+    from nba.model.standings import next_games
+    from nba.site.standings_page import standings_data
+    st = standings_data(D)
+    sched = D.get("remaining")
+    if st is None:
+        return ""
+    tc = brand.team_color(team)
+    cards = []
+    for conf, t in st["conf"].items():
+        if team in t["team"]:
+            r = t.filter(pl.col("team") == team).row(0, named=True)
+            gb = "leads the conference" if r["gb"] == 0 else f'{fmt(r["gb"])} games back'
+            cards.append(("Standing", f'{ordinal(r["seed"])} in the {conf}', gb))
+    sos = st["sos"]
+    if sos is not None and team in sos["team"]:
+        s = sos.filter(pl.col("team") == team).row(0, named=True)
+        cards += [("Games left", str(s["games_left"]),
+                   f'{s["home_left"]} at home, {s["games_left"] - s["home_left"]} away'),
+                  ("Opponent strength", fmt(s["opp_rtg"], "signed"), f'{ordinal(s["sos_rank"])} hardest of 30')]
+    t_row = D["teams"].filter(pl.col("team") == team)
+    if "sos" in t_row.columns and t_row["sos"][0] is not None:
+        cards.append(("Schedule so far", fmt(t_row["sos"][0], "signed"), "opponents' SRS (Basketball-Reference)"))
+    body = ('<div class="cards" style="margin-bottom:12px">' + "".join(
+        f'<div class="card" style="--tc:{tc}"><div class="k">{k}</div><div class="n">{v}</div>'
+        f'<div class="s">{s}</div></div>' for k, v, s in cards) + "</div>") if cards else ""
+    if sched is not None:
+        rating = dict(zip(D["sim"]["team"], D["sim"]["sim_rating"], strict=True)) if D["sim"].height else {}
+        nxt = next_games(sched, team, 5)
+        if nxt:
+            items = "".join(
+                f'<li><span class="d">{g["date"]:%a %b} {g["date"].day}</span>'
+                f'<span class="o">{"vs" if g["home"] else "@"} <a class="tm" href="{g["opp"]}.html">'
+                + (f'<img src="{brand.logo_url(g["opp"])}" alt="" loading="lazy" onerror="this.remove()">'
+                   if brand.logo_url(g["opp"]) else "")
+                + f'{html.escape(g["opp"])}</a></span>'
+                f'<span class="r">{fmt(rating.get(g["opp"]), "signed")}</span></li>' for g in nxt)
+            body += f'<h3 class="sub">Next {len(nxt)}</h3><ul class="nextg">{items}</ul>'
+    return body
+
+
 def team_sections(D, team: str) -> tuple[str, list[dict]]:
     t, p = D["teams"], D["players"]
     t_row = t.filter(pl.col("team") == team).row(0, named=True)
@@ -379,6 +421,12 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
         secs.append(section("Season outlook", odds + chart(s),
                             f'10,000 simulated seasons: {sim_row["proj_w"]:.1f} projected wins '
                             f'(80% range {sim_row["w_p10"]:.0f}-{sim_row["w_p90"]:.0f}).'))
+    rest = rest_of_schedule(D, team)
+    if rest:
+        rest += f'<p class="cap"><a href="{ROOT}standings.html">Standings, magic numbers and tiebreakers →</a></p>'
+        secs.append(section("Rest of the schedule", rest,
+                            "Opponent strength = average Outlook rating (points per 100 vs an average team) of the "
+                            "teams still to play; rank 1 = hardest remaining schedule."))
     trends = trend_charts(D["hist_t"].filter(pl.col("power_rank").is_not_null())
                           if D["hist_t"].height else D["hist_t"], team)
     if trends:

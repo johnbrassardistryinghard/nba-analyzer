@@ -743,3 +743,66 @@
     readHash(); panel(); presets(); render();
   };
 })();
+
+/* ---- header search: players, teams, pages. data/search.js loads on first use; ranking in search_core.js.
+   "/" focuses it; #q=<text> pre-fills it (used by the screenshot check). */
+(function () {
+  const box = document.querySelector("header .search");
+  if (!box || !window.SearchCore) return;
+  const input = box.querySelector("input"), list = box.querySelector(".sres"), btn = box.querySelector(".sbtn");
+  const root = document.body.dataset.root || "";
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const ini = n => String(n || "").replace(/\./g, "").split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  let data = null, pending = null, hits = [], sel = -1;
+  const load = () => pending || (pending = new Promise(res => {
+    if (window.SEARCH) return res();
+    const s = document.createElement("script");
+    s.src = root + "data/search.js"; s.onload = s.onerror = () => res();
+    document.head.appendChild(s);
+  }).then(() => { data = window.SEARCH || null; }));
+  const icon = it => {
+    const tm = (data && data.teams) || {};
+    if (it.k === "p") {
+      const img = it.i ? `<img src="https://cdn.nba.com/headshots/nba/latest/260x190/${it.i}.png" alt="" loading="lazy" onerror="this.remove()">` : "";
+      return `<span class="av sm" style="--tc:${(tm[it.a] || ["#2a3757"])[0]}"><span class="ini">${esc(ini(it.n))}</span>${img}</span>`;
+    }
+    if (it.k === "t") {
+      const lg = (tm[it.a] || [])[1];
+      return `<span class="lgx">${lg ? `<img src="${lg}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
+    }
+    return `<span class="lgx pg">›</span>`;
+  };
+  const sub = it => it.k === "p" ? esc(it.a) + (it.s ? " · " + esc(it.s) : "") : it.k === "t" ? "Team" : "Page";
+  function render() {
+    const q = input.value.trim();
+    list.innerHTML = hits.length
+      ? hits.map((it, i) => `<li class="${i === sel ? "on" : ""}"><a href="${root}${it.u}">${icon(it)}<span><b>${esc(it.n)}</b><small>${sub(it)}</small></span></a></li>`).join("")
+      : (q ? `<li class="none">${data ? "No player, team or page matches" : "Search is unavailable"}</li>` : "");
+    list.hidden = !q;
+  }
+  const update = () => load().then(() => {
+    hits = data ? window.SearchCore.rank(data.items, input.value, 8) : [];
+    sel = hits.length ? 0 : -1; render();
+  });
+  const open = () => { box.classList.add("open"); input.focus(); };
+  const close = () => { box.classList.remove("open"); list.hidden = true; };
+  input.addEventListener("input", update);
+  input.addEventListener("focus", () => { load(); if (input.value.trim()) update(); });
+  input.addEventListener("keydown", e => {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && hits.length) {
+      e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; render();
+    } else if (e.key === "Enter" && hits[sel]) {
+      location.href = root + hits[sel].u;
+    } else if (e.key === "Escape") {
+      input.value = ""; hits = []; render(); input.blur(); close();
+    }
+  });
+  btn.addEventListener("click", () => box.classList.contains("open") && !input.value ? close() : open());
+  document.addEventListener("keydown", e => {
+    const tag = (document.activeElement || {}).tagName || "";
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(tag)) { e.preventDefault(); open(); }
+  });
+  document.addEventListener("click", e => { if (!box.contains(e.target)) close(); });
+  const m = location.hash.match(/[#&]q=([^&]+)/);
+  if (m) { input.value = decodeURIComponent(m[1]); box.classList.add("open"); update(); }
+})();
