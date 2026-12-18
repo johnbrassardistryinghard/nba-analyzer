@@ -181,6 +181,16 @@ class Boxscores(BaseModel):
     check_grace_days: int = Field(2, ge=0)          # Model Check: a game missing its box score this long fails
 
 
+class SiteCheck(BaseModel):
+    """`nba site` refuses to call docs/ publishable unless it passes these (site/validate.py)."""
+    min_team_pages: int = 30
+    min_player_page_share: float = Field(0.95, ge=0, le=1)  # player pages / players in the snapshot
+    min_page_bytes: int = 2000                               # every nav page at least this big
+    min_total_mb: float = 5.0
+    required_files: list[str] = ["site.css", "site.js", "data/players.js", "data/studio.js"]
+    max_pages_age_hours: float = 20.0                        # `nba watchdog`: gh-pages older than this alarms
+
+
 class Trade(BaseModel):
     impact_col: str = "impact_ensemble"   # per-100 player impact summed into team strength
     replacement_impact: float             # impact of the minutes a trade frees / absorbs (from `nba trade fit`)
@@ -221,6 +231,7 @@ class Season(BaseModel):
     shot_quality: ShotQuality | None = None
     weekly: Weekly | None = None
     boxscores: Boxscores | None = None
+    site_check: SiteCheck = SiteCheck()
     trade: Trade | None = None
     games: Games | None = None
     cloud_carry_forward: dict[str, list[str]] = {}

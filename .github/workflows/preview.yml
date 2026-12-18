@@ -25,6 +25,7 @@ jobs:
   build:
     if: github.event_name != 'delete' && github.ref_name != 'main' && github.ref_name != 'gh-pages'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write   # push preview/<slug>/ to gh-pages
     concurrency: { group: "preview-${{ github.ref_name }}", cancel-in-progress: true }
@@ -37,7 +38,9 @@ jobs:
         run: |
           set -o pipefail
           uv sync --locked
-          uv run nba update --cloud-safe-only --skip-freshness 2>&1 | tail -n 40
+          # --allow-downgrade: this build is thrown away (never committed), so replacing main's full snapshot
+          # in the runner is harmless; the daily refresh never passes it.
+          uv run nba update --cloud-safe-only --skip-freshness --allow-downgrade 2>&1 | tail -n 40
           uv run nba site --partial
           uv run python -m nba.site.preview mark docs --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"
       - name: Publish to gh-pages preview/
@@ -67,6 +70,7 @@ jobs:
   cleanup:
     if: github.event_name == 'delete' && github.event.ref_type == 'branch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

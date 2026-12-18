@@ -19,6 +19,7 @@ jobs:
   pull:
     if: github.ref_name != 'main' && github.ref_name != 'gh-pages'
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write   # commit the reference files back to this branch
     concurrency: { group: "ref-data-${{ github.ref_name }}", cancel-in-progress: false }

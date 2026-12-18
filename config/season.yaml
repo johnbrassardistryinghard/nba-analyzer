@@ -90,6 +90,14 @@ boxscores:            # ESPN box scores (data/boxscores/): Games results, team s
   recent_games: [5, 10]   # "last N games" averages shown next to the season line
   check_grace_days: 2     # Model Check fails when a final game older than this has no box score (newer: warning)
 
+site_check:            # docs/ must pass this before anything is published (src/nba/site/validate.py)
+  min_team_pages: 30
+  min_player_page_share: 0.95   # player pages vs players in the snapshot (499 of 499 on 2026-12-17)
+  min_page_bytes: 2000          # every nav page
+  min_total_mb: 5.0             # whole site (about 24 MB on 2026-12-17)
+  required_files: [site.css, site.js, data/players.js, data/studio.js]
+  max_pages_age_hours: 20       # `nba watchdog` (watchdog.yml): a game day with an older gh-pages publish alarms
+
 trade:
   impact_col: impact_ensemble
   replacement_impact: -0.98  # `nba trade fit` 2026-12-09: minutes-weighted impact outside each top 9

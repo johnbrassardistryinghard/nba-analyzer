@@ -350,10 +350,12 @@ def write_games(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, table
 
 
 def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_only: bool = False,
-               offline: bool = False, skip_freshness: bool = False) -> RunSummary:
+               offline: bool = False, skip_freshness: bool = False, allow_downgrade: bool = False) -> RunSummary:
     t0 = time.time()
     started = dt.datetime.now()
     backfill = date_to is not None
+    if backfill or cloud_safe_only:   # known up front: fail before any network call
+        snapshot.guard_downgrade(run_date, "backfill" if backfill else "partial", allow=allow_downgrade)
     ing = ingest(run_date, date_to=date_to, cloud_safe_only=cloud_safe_only, offline=offline)
 
     players_j, unmatched, xw = build_players(ing.tables, prior_xw=_prior_crosswalk())
@@ -406,16 +408,17 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     }
     if carried is not None:
         meta["carried_forward"] = carried
+    snapshot.guard_downgrade(run_date, coverage, allow=allow_downgrade)   # before the warehouse is touched
     snapshot.write_joined(run_date, players_j, teams_j)
-    snapshot.write_snapshot(run_date, players, teams, meta)
+    snapshot.write_snapshot(run_date, players, teams, meta, allow_downgrade=allow_downgrade)
     if "schedule" in ing.tables:          # sim first: the MVP voter model uses projected records
         meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"])
         meta["lineups"] = write_lineups(run_date, players, ing.tables["schedule"], through)
     meta["awards"] = write_awards(run_date, players, teams)
-    snapshot.write_snapshot(run_date, players, teams, meta)
+    snapshot.write_snapshot(run_date, players, teams, meta, allow_downgrade=allow_downgrade)
     if not backfill:
         meta["games"] = write_games(run_date, players, teams, ing.tables, allow_network=not cloud_safe_only)
-        snapshot.write_snapshot(run_date, players, teams, meta)
+        snapshot.write_snapshot(run_date, players, teams, meta, allow_downgrade=allow_downgrade)
         from nba.site.posts import monday_post
         # Monday: write this week's post once (kept as published afterwards)
         if (post := monday_post(run_date, allow_network=not cloud_safe_only)) is not None:

@@ -11,7 +11,10 @@ name: Daily cloud refresh
 # early games may have tipped, and the Games page freezes its predictions before tip-off.
 # The reliable trigger is a push to main that changes .github/refresh-request (a daily outside trigger writes
 # the time into it) or this file (so a fix is verified at once); same rules as the schedule.
-# Manual runs (workflow_dispatch) ignore the window; force=true also rebuilds an existing snapshot.
+# Manual runs (workflow_dispatch) ignore the window; force=true also rebuilds an existing PARTIAL snapshot. A full
+# (local) snapshot is never replaced: this file keeps it and `nba update` refuses (SnapshotDowngrade); 2026-12-13 a
+# forced run did replace one. Order: update + check -> build and check the site -> commit -> publish, so a broken
+# build commits nothing (the next slot retries) and never goes live.
 
 on:
   schedule:
@@ -22,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "Run even if today's snapshot already exists (rebuilds it from cloud-safe sources)"
+        description: "Run even if today's partial snapshot exists (a full one is always kept)"
         type: boolean
         default: false
 
@@ -37,6 +40,7 @@ concurrency: { group: daily-data, cancel-in-progress: false }
 jobs:
   fallback:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write   # commit the partial snapshot to main + publish gh-pages
       issues: write     # open an issue on failure
@@ -52,7 +56,13 @@ jobs:
           H=$((10#$(TZ=America/New_York date +%H)))
           echo "date=$D" >> "$GITHUB_OUTPUT"
           skip=false
-          if [ "$FORCE" != "true" ] && [ -f "data/snapshots/$D/players.parquet" ]; then
+          cov=""
+          if [ -f "data/snapshots/$D/meta.json" ]; then
+            cov=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("coverage", ""))' "data/snapshots/$D/meta.json" || true)
+          fi
+          if [ "$cov" = "full" ]; then
+            echo "a full snapshot for $D is on main: keeping the full snapshot (force cannot replace it)"; skip=true
+          elif [ "$FORCE" != "true" ] && [ -f "data/snapshots/$D/players.parquet" ]; then
             echo "snapshot for $D already on main"; skip=true
           elif [ "$EVENT" != "workflow_dispatch" ] && { [ "$H" -lt "$WINDOW_START_HOUR" ] || [ "$H" -ge "$WINDOW_END_HOUR" ]; }; then
             echo "outside the ${WINDOW_START_HOUR}:00-${WINDOW_END_HOUR}:00 New York window (now ${H}h); nothing to do"; skip=true
@@ -68,6 +78,12 @@ jobs:
           set -o pipefail
           uv sync --locked
           { uv run nba update --cloud-safe-only --date ${{ steps.have.outputs.date }} && uv run nba check; } 2>&1 | tee fallback.log
+      - name: Build and check partial site
+        # Before the commit: if the site is broken nothing is committed, so the next slot tries again.
+        if: steps.have.outputs.skip == 'false'
+        run: |
+          set -o pipefail
+          uv run nba site --partial 2>&1 | tee -a fallback.log
       - name: Commit partial snapshot
         id: push
         if: steps.have.outputs.skip == 'false'
@@ -84,9 +100,12 @@ jobs:
           # The local PC job or the owner may have pushed while we ran: replay our commit on top, retrying.
           for i in 1 2 3 4; do
             git fetch origin "$BRANCH"
-            if [ "$FORCE" != "true" ] && git cat-file -e "origin/$BRANCH:data/snapshots/$D/players.parquet" 2>/dev/null; then
-              echo "a snapshot for $D reached $BRANCH while this ran (likely the full local run); keeping that one"
-              echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0
+            if git cat-file -e "origin/$BRANCH:data/snapshots/$D/players.parquet" 2>/dev/null; then
+              cov=$(git show "origin/$BRANCH:data/snapshots/$D/meta.json" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("coverage", ""))' || true)
+              if [ "$FORCE" != "true" ] || [ "$cov" = "full" ]; then
+                echo "a $cov snapshot for $D reached $BRANCH while this ran (likely the full local run); keeping that one"
+                echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0
+              fi
             fi
             # During a rebase "theirs" = our commit, so on a conflict (e.g. data/runs.parquet) ours wins.
             git rebase -X theirs "origin/$BRANCH" || { git rebase --abort; exit 1; }
@@ -94,9 +113,6 @@ jobs:
             sleep $((i * 20))
           done
           exit 1
-      - name: Build partial site
-        if: steps.push.outputs.pushed == 'true'
-        run: uv run nba site --partial
       - name: Keep branch previews
         # gh-pages is force-pushed as one commit below; carry its preview/ folder (preview.yml) over first.
         if: steps.push.outputs.pushed == 'true'

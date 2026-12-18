@@ -1,0 +1,46 @@
+name: Stale-site alarm
+# Did today's refresh happen? GitHub has fired the refresh crons hours late or not at all, and a run that never
+# starts can't open its own failure issue. After the 5 AM-noon New York build window this checks, read-only,
+# that a game day has a snapshot on main and a fresh gh-pages publish (`nba watchdog`), and opens one issue
+# per day if not. It never writes data. Schedules can be late too: two slots, plus a manual run.
+
+on:
+  schedule:
+    - cron: "34 17 * * *"   # 12:34 New York (EST): just after the window closes
+    - cron: "34 20 * * *"   # 15:34 New York: second chance if the first slot ran late or not at all
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read    # read main and gh-pages
+      issues: write     # open the alarm issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Check today's snapshot and site
+        id: check
+        run: |
+          set -o pipefail
+          # enough history to reach the last full publish under any branch-preview commits
+          git fetch -q --depth 50 origin gh-pages:refs/remotes/origin/gh-pages
+          uv sync --locked
+          uv run nba watchdog 2>&1 | tee watchdog.log
+      - name: Open an issue (once a day)
+        if: failure() && steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="Site is stale $(TZ=America/New_York date +%F)"
+          if gh issue list --state open --search "\"$T\" in:title" --json number -q '.[0].number' | grep -q .; then
+            echo "issue already open: $T"; exit 0
+          fi
+          { echo "The daily refresh has not landed. \`nba watchdog\` says:"; echo; echo '```'; cat watchdog.log; echo '```';
+            echo; echo "Fix: \`gh workflow run fallback.yml\` (or run scripts/daily_update.ps1 on the PC)."; } > body.md
+          gh issue create --title "$T" --body-file body.md

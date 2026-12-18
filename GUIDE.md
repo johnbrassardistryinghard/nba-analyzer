@@ -274,7 +274,7 @@ The output for each player:
 - O-RAPM and D-RAPM, plus their sum (RAPM).
 - A standard error.
 - xRAPM, the same regression but starting from 0.5 × BPM instead of 0.
-- mRAPM (multi-season), the same regression but starting from 0.5 × last season's RAPM (built from ESPN play-by-play of all 1,226 games of 2025-26). Fit as of Nov 1, Nov 15 and Dec 1 and scored on the following two weeks, it predicted better than pure RAPM at every cut, most clearly early in the season (reports/rapm_prior.md). It is shown for comparison only; the rankings still use pure RAPM.
+- mRAPM (multi-season), the same regression but starting from 0.5 × last season's RAPM (built from ESPN play-by-play of all 1,226 games of 2025-26). Fit as of Nov 1, Nov 15 and Dec 1 and scored on the following two weeks, it predicted better than pure RAPM at every cut, most clearly early in the season (reports/rapm_prior.md). Since 2026-12-17 it is the RAPM used in the rankings (the impact ensemble and DPOY), with pure RAPM standing in on any day without last season's prior.
 
 ### 5.3 Impact ensemble
 
@@ -439,16 +439,17 @@ The zones come from stats.nba.com shot locations on local runs. On cloud runs th
 | **LEBRON / EPM** | Optional subscription impact metrics | Never published; used inside the ensemble only if the owner supplies a file. Not currently supplied. |
 
 **Daily cycle (runs on GitHub, no PC needed).**
-1. At 6:00 AM ET (11:00 UTC) GitHub Actions runs "Daily cloud refresh": `nba update --cloud-safe-only` pulls Basketball-Reference, pbpstats, DARKO and ESPN, runs every model and the simulation, freezes today's game slate, and saves a *snapshot*. A retry runs at 8:30 AM ET (13:30 UTC) if the first run produced nothing.
+1. Between 5 AM and noon New York time GitHub Actions runs "Daily cloud refresh" (an outside daily trigger, with 15-minute backup slots because GitHub's own schedule fires late): `nba update --cloud-safe-only` pulls Basketball-Reference, pbpstats, DARKO and ESPN, runs every model and the simulation, freezes today's game slate, and saves a *snapshot*.
 2. The Model Check runs ([8](#8-quality-assurance)); a failure stops the run and opens a GitHub Issue.
-3. The snapshot is committed to GitHub.
-4. The site is rebuilt and published to GitHub Pages.
+3. The site is rebuilt and checked (every page present, 30 team pages, a page for each player). A broken build stops here: nothing is committed, and the next slot tries again.
+4. The snapshot is committed to GitHub and the site is published to GitHub Pages.
+5. At 12:34 and 3:34 PM New York time a separate "Stale-site alarm" checks that a game day got its snapshot and a fresh site, and opens an Issue if not.
 
 **What the cloud run cannot do.** stats.nba.com blocks cloud servers, so a cloud day is labelled *partial*. RAPM and lineups *are* refitted every day from ESPN play-by-play, shot quality is recomputed from ESPN's shot locations, and This Week's game lines and the player props come from the stored box scores. Clutch and positions are not recomputed (they carry forward from the newest full snapshot). The banner at the top of the site names exactly what was carried.
 
 **Optional local run.** The owner's PC can also run `nba update` (Task Scheduler, 7:00 AM, or at logon). It uses stats.nba.com too and upgrades the day to *full*. It is optional: the site updates every day without it.
 
-**Manual run.** In GitHub, Actions → "Daily cloud refresh" → Run workflow. Tick *force* to rebuild today's snapshot even if one exists (do it before tip-off, so tonight's frozen game predictions stay pre-game).
+**Manual run.** In GitHub, Actions → "Daily cloud refresh" → Run workflow. Tick *force* to rebuild today's cloud (partial) snapshot even if one exists (do it before tip-off, so tonight's frozen game predictions stay pre-game). A full snapshot from the PC is never replaced, even with *force*.
 
 **Snapshots.** Every day's scored tables are kept (150–300 KB a day). That history powers This Week, the Best-Player-by-day charts and the track records.
 

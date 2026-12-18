@@ -76,6 +76,16 @@ class FetchStats:
     errors: list[str] = field(default_factory=list)
 
 
+RETRYABLE_4XX = (408, 429)   # request timeout, rate limited: worth another try
+
+
+def retryable(exc: Exception) -> bool:
+    """False for client errors (403 blocked, 404 missing...): retrying only wastes the run's time.
+    Timeouts, connection errors, 5xx, 408 and 429 are retried."""
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    return not (isinstance(status, int) and 400 <= status < 500 and status not in RETRYABLE_4XX)
+
+
 class Fetcher:
     """One per source. `kind` decides the on-disk format: 'parquet' (fn returns a
     polars DataFrame), 'json' (any JSON-able object) or 'text'."""
@@ -147,7 +157,7 @@ class Fetcher:
             try:
                 return fn()
             except Exception as exc:
-                if i == attempts - 1:
+                if i == attempts - 1 or not retryable(exc):
                     self.stats.errors.append(f"{endpoint}: {exc}")
                     raise
                 wait = min(60.0, 2.0 * 2**i) + random.uniform(0, 1.5)

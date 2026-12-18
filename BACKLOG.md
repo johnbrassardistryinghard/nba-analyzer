@@ -5,7 +5,58 @@ Run **`/next`** in Claude Code to plan and build the top open item. Add ideas un
 
 Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
 
-## Now (approved plan v3, 2026-12-09)
+## Now (program v4: models, features, reliability; owner 2026-12-17)
+
+From a three-part review (models, features, code & reliability). Owner choices: interleave the tracks, reliability
+first; a rebuilt model goes live when it beats the current one out of sample (log loss / Brier on held-out games,
+numbers in reports/), but a fitted value replacing a weights.yaml setting is still proposed to the owner first.
+
+- [x] **S16 · R1 Run guards and alarms** (2026-12-17)
+  Result: a partial or backfill run can no longer replace a full snapshot (`SnapshotDowngrade`, checked before the
+  warehouse is touched; fallback.yml keeps a full snapshot even with force=true; `--allow-downgrade` for throwaway
+  preview builds only). `nba site` checks docs/ (site/validate.py, season.yaml `site_check`) and exits 4 if broken;
+  the cloud refresh builds and checks the site BEFORE committing, publish_pages.ps1 runs `nba site-check` before its
+  force-push, and daily_update.ps1 exits non-zero (and retries the publish) when the build or publish fails.
+  403/404 are no longer retried (408/429/5xx still are). Stale-site alarm: `nba watchdog` + watchdog.yml (12:34 and
+  15:34 New York) opens one issue a day when a game day has no snapshot or gh-pages is older than 20 h.
+  Timeouts on every workflow job. Also this session: rankings switched to mRAPM (see S14).
+- [ ] **S17 · M1 Game ratings v2**
+  Goal: one team rating for games.py and sim.py: ridge on box-store margins adjusted for opponents and recency
+  (fitted half-life), fitted home edge and rest buckets; the sim switches to Φ(margin/SD) like the Games page.
+  Why: ratings are raw net rating × g/(g+20) + 15% last-10; test half picks right 57.1% vs 61.0% for "better
+  record" (Brier 0.228 vs 0.233); the 50–60% favourite bin won 44.8% vs 54.1% predicted.
+  Done when: walk-forward over every final game reports Brier, log loss, picks right and calibration vs the current
+  model, "better record" and the stored DraftKings lines (since 12-10); it goes live only if it wins.
+- [ ] **S18 · F1 Search + Playoff picture**
+  Goal: header search (players + teams); standings.html with conference tables, games back, play-in line, magic and
+  elimination numbers, basic tiebreakers from the box store, clinch odds from the sim; remaining strength of
+  schedule on team pages (`remaining_schedule()`). All cloud-safe.
+- [ ] **S19 · M2 Player-based team strength**
+  Goal: team rating = Σ(impact − replacement) × projected minutes from each date's snapshot (mRAPM / DARKO);
+  absences from the box-score `dnp` in the backtest, ESPN injuries live; blended with M1 (weight fitted out of
+  sample). Also revisit lineups / trade / Moneyball inputs that still read pure RAPM.
+- [ ] **S20 · F2 Game previews + report card**
+  Goal: games/<id>.html (pick vs market, who's out and what it costs, form, season series, props); props and
+  picks graded against box scores (hit rate, MAE, calibration); RSS feed for posts and previews.
+- [ ] **S21 · R2 Code split**
+  Goal: win-driver logic out of cli_wins.py into model/ (the site imports it today); build.py into components /
+  data / payloads / pages; site.js per page; dedupe helpers (usd, signed, _wcorr, replacement_level); an offline
+  end-to-end fixture test of `run_update` + `site.build`.
+- [ ] **S22 · M3 Season sim v2**
+  Goal: sim on the M2 ratings with injury return dates, rating drift and a preseason prior (roster + age curve);
+  backtest from every daily snapshot (it has never been backtested).
+- [ ] **S23 · F3 Shot charts**
+  Goal: committed per-shot store data/shots_xy/ (backfill from the local ESPN cache); half-court chart on player
+  pages and in box scores.
+- [ ] **S24 · M4 Totals and props minutes**
+  Goal: totals from recency ratings with a bias intercept (now −2.4) and shot-selection eFG; props redistribute
+  minutes and usage when teammates sit, recalibrated tails (low overs hit 40% vs 30% predicted).
+- [ ] **S25 · F4 Player trends and career**
+  Goal: multi-stat history from snapshots, splits (home/away, last N, clutch), games missed and record without the
+  player, career pages from data/ref/player_seasons.
+- [ ] **S26 · M5 DPOY voter model** (like MVP): winner hit rate is 0.11 today.
+
+## Done (plan v3, 2026-12-09)
 
 - [x] **S1 · Rankings show the sort stat** (2026-12-09)
   Sorting Player Rankings by any stat adds that stat as a highlighted column; `#` follows the current sort;
@@ -111,7 +162,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done (date)
   data/ref/rapm_prior.parquet). Out of sample (fit through Nov 1 / Nov 15 / Dec 1, score the next 14 days): beats
   pure RAPM at every cut, pooled MSE 5085.3 vs 5092.6 (intercept 5103.6), clearest early in the season
   (reports/rapm_prior.md). Shown on player pages and in Explore; rankings unchanged.
-  **Owner decision open:** use mRAPM instead of pure RAPM in the impact ensemble (15%) and DPOY (rapm_d)?
+  **Owner decision 2026-12-17: yes.** mRAPM replaced pure RAPM in the impact ensemble (15%) and DPOY. Today's
+  rescore: Best Player top 12 unchanged in order, mean move 0.85, max 6.0 (low-minute bench players); DPOY #2
+  Ausar Thompson (was #5). Past snapshots keep their published scores.
 
 - [x] **S15 · Win drivers + Moneyball rebuild** (owner 2026-12-15) — 2026-12-15
   Result: net rating regressed on the eight league-relative four factors over 892 team-seasons (1996-97 to

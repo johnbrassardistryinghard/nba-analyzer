@@ -108,13 +108,20 @@ def update(date: str = typer.Option(None, help="Run date YYYY-MM-DD (default tod
            cloud_safe_only: bool = typer.Option(False, "--cloud-safe-only", help="Skip stats.nba.com."),
            offline: bool = typer.Option(False, help="Use cache only; fail on cache miss."),
            skip_freshness: bool = typer.Option(False, help="Don't fail on stale data."),
+           allow_downgrade: bool = typer.Option(False, "--allow-downgrade",
+                                                help="Let a partial run replace today's full snapshot."),
            verbose: bool = False) -> None:
     """Ingest all sources, run models, write today's snapshot."""
     run_date = _date(date)
     _setup_logging(verbose, paths.logs_dir() / f"update-{run_date}.log")
+    from nba.clean.snapshot import SnapshotDowngrade
     from nba.pipeline import PipelineError, run_update
     try:
-        res = run_update(run_date, cloud_safe_only=cloud_safe_only, offline=offline, skip_freshness=skip_freshness)
+        res = run_update(run_date, cloud_safe_only=cloud_safe_only, offline=offline, skip_freshness=skip_freshness,
+                         allow_downgrade=allow_downgrade)
+    except SnapshotDowngrade as exc:
+        logging.getLogger("nba").error("UPDATE REFUSED: %s", exc)
+        raise typer.Exit(3) from exc
     except PipelineError as exc:
         logging.getLogger("nba").error("UPDATE FAILED: %s", exc)
         raise typer.Exit(2) from exc
@@ -187,13 +194,57 @@ def _build_site(partial: bool = False) -> None:
     out = build_site(partial=partial)
     n = len(list((out / "players").glob("*.html")))
     console.print(f"site → {out} ({n} player pages, {time.time() - t:.0f}s)")
+    _check_site(out)
+
+
+def _check_site(docs: Path) -> None:
+    """Exit 4 unless docs/ passes site/validate.py (nothing broken gets published)."""
+    from nba.clean.snapshot import read_snapshot
+    from nba.config import load_season
+    from nba.site.build import NAV
+    from nba.site.validate import check_docs
+    try:
+        n_players = read_snapshot(None)[0].height
+    except Exception:
+        n_players = 0
+    problems = check_docs(docs, [page for page, _ in NAV], n_players, load_season().site_check)
+    if problems:
+        for msg in problems:
+            console.print(f"[red]site check: {msg}")
+        raise typer.Exit(4)
+    console.print("site check: ok")
 
 
 @app.command()
 def site(partial: bool = typer.Option(False, help="Show the 'partial refresh' banner.")) -> None:
-    """Build only the static site from the latest snapshot → docs/."""
+    """Build only the static site from the latest snapshot → docs/ (then check it; exit 4 if broken)."""
     _setup_logging(False)
     _build_site(partial)
+
+
+@app.command(name="site-check")
+def site_check(docs: Path = typer.Option(None, help="Built site folder (default docs/).")) -> None:
+    """Check an already-built site without rebuilding it (publish_pages.ps1 runs this before pushing)."""
+    _check_site(docs or paths.root() / "docs")
+
+
+@app.command()
+def watchdog(date: str = typer.Option(None, help="Day to check (default: today in New York)."),
+             max_pages_age: float = typer.Option(None, help="Hours since the last gh-pages publish before alarming "
+                                                 "(default season.yaml site_check.max_pages_age_hours)."),
+             ) -> None:
+    """Exit 1 if today's refresh is missing (no snapshot on a game day, or a stale gh-pages). Read-only."""
+    from zoneinfo import ZoneInfo
+
+    from nba.validate.watchdog import check_today
+    day = _date(date) if date else dt.datetime.now(ZoneInfo("America/New_York")).date()
+    from nba.config import load_season
+    reasons = check_today(day, max_pages_age or load_season().site_check.max_pages_age_hours)
+    for r in reasons:
+        console.print(f"[red]stale: {r}")
+    if reasons:
+        raise typer.Exit(1)
+    console.print(f"watchdog {day}: ok")
 
 
 @app.command(name="import")

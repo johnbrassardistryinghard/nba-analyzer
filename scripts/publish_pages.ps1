@@ -8,6 +8,10 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 if (-not (git remote)) { Write-Output "no git remote; skipping publish"; exit 0 }
 if (-not (Test-Path "docs/index.html")) { Write-Output "docs/ not built"; exit 1 }
+# gh-pages is replaced wholesale, so never push a broken build (src/nba/site/validate.py).
+$env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
+& uv run nba site-check
+if ($LASTEXITCODE -ne 0) { Write-Output "site check FAILED (exit $LASTEXITCODE); gh-pages left as it is"; exit 1 }
 
 function Invoke-Git([string[]]$GitArgs) {
     $out = & git @GitArgs 2>&1 | ForEach-Object { "$_" }

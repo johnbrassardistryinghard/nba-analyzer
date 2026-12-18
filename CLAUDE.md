@@ -42,7 +42,8 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba update --cloud-safe-only
 - uv run nba backfill --start YYYY-MM-DD --end YYYY-MM-DD
 - uv run nba build [--all] [--no-site]   # rescore snapshot(s) (awards, sim too), then build docs/
-- uv run nba site [--partial]   # build docs/ only
+- uv run nba site [--partial]   # build docs/ only, then check it (site/validate.py; exit 4 if broken)
+- uv run nba site-check ; uv run nba watchdog   # check a built docs/ ; stale-site alarm (read-only, exit 1 if stale)
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
 - uv run nba wins pull|fit|value|skills|formula|surplus|pull-aging   # win drivers (four factors → net rating), player skill wins, salary prices
@@ -65,8 +66,13 @@ snapshot is missing; other runs exit in seconds. The reliable trigger is a push 
 .github/refresh-request (a daily outside trigger writes the time into it) or fallback.yml. It keeps gh-pages' preview/. The commit step fetches, keeps a snapshot that reached main
 meanwhile (the local full run), else rebases (-X theirs) and pushes, 4 tries. A local run is optional and
 upgrades the day to full.
-Manual: `gh workflow run fallback.yml` ignores the window; `-f force=true` rebuilds today's snapshot even if one exists (before tip-off;
-verified end to end on GitHub 2026-12-11, run 48910613448). Bot pushes (GITHUB_TOKEN) do not trigger build.yml. docs/ is NOT tracked on main.
+Manual: `gh workflow run fallback.yml` ignores the window; `-f force=true` rebuilds today's PARTIAL snapshot (before tip-off;
+verified end to end on GitHub 2026-12-11, run 48910613448). Guards (R1, 2026-12-17): a partial/backfill run never replaces a
+full snapshot (`SnapshotDowngrade` before the warehouse is touched; fallback.yml keeps it even with force; only preview.yml
+passes `--allow-downgrade`); the cloud job builds and checks the site BEFORE committing, so a broken build commits nothing and
+the next slot retries; publish_pages.ps1 runs `nba site-check` before its force-push; daily_update.ps1 exits non-zero (Task
+Scheduler retries the publish via logs/published-<date>). watchdog.yml (12:34 + 15:34 New York) opens one issue a day when a
+game day has no snapshot or gh-pages is > 20 h old. Every workflow job has timeout-minutes. Bot pushes (GITHUB_TOKEN) do not trigger build.yml. docs/ is NOT tracked on main.
 
 ## Status (update at the end of every session)
 The active work queue is **BACKLOG.md**; run `/next` to plan and build the top item.
@@ -148,7 +154,7 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       stats.nba.com game log: `nba games fit --compare-box` → reports/props_box.md). Model Check "box score for every
       final game" (fails past season.yaml `boxscores.check_grace_days`, warns on newer gaps).
 - [x] S14 (2026-12-13): mRAPM = RAPM with last season's RAPM as prior (scale 0.5, rapm.yaml `prev_season_scale`;
-      2025-26 from 1,226 ESPN games). Shown next to RAPM only; rankings unchanged (owner decides). Out of sample it
+      2025-26 from 1,226 ESPN games). Owner 2026-12-17: rankings now use mRAPM. Out of sample it
       beats pure RAPM at all 3 cuts, pooled MSE 5085.3 vs 5092.6 (intercept 5103.6): reports/rapm_prior.md.
 - [x] Daily refresh fix (2026-12-14): GitHub ran the twice-daily crons 15-19 h late, so they skipped; fallback.yml now
       hourly with a 5 AM-noon ET build window, rebase-before-push, and a run on any push that changes it.
@@ -174,5 +180,10 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       pulled by ref-data.yml (non-main branches only; push a change to .github/ref-request; it commits the parquet,
       win_drivers.yaml and reports/surplus.md back to the branch, then push anything to rebuild the preview).
       Locally: `nba wins pull-aging` then `nba wins surplus` (BBRef blocks some proxies).
+- [x] Program v4 (2026-12-17, owner): models / features / reliability, interleaved, reliability first (BACKLOG S16-S26).
+      A rebuilt model goes live when it beats the current one out of sample; fitted values replacing weights.yaml settings
+      are still proposed first. mRAPM now feeds rankings (ensemble `fallback: rapm` on days without it; DPOY mrapm_d).
+- [x] S16 R1 run guards and alarms (2026-12-17): snapshot downgrade guard, site check before publish, no 4xx retries,
+      `nba watchdog` + watchdog.yml, job timeouts.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

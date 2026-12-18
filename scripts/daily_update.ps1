@@ -1,7 +1,8 @@
 # Daily local job (run by Task Scheduler at 7:00 AM ET and at logon, via `nba schedule install`).
 # pull -> nba update -> nba check -> commit slim snapshot -> pull + push -> build site -> publish gh-pages.
-# Already done today (full snapshot committed, nothing unpushed) -> exit 0 at once, so the logon trigger is cheap.
-# Exit code != 0 makes Task Scheduler retry (3x, 15 min apart).
+# Already done today (full snapshot committed, nothing unpushed, site published) -> exit 0 at once, so the logon
+# trigger is cheap. Snapshot done but site not published -> straight to build + publish.
+# Exit code != 0 makes Task Scheduler retry (3x, 15 min apart): that includes a failed site build or publish.
 
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
@@ -18,6 +19,21 @@ function Invoke-Step([string]$cmd) {
     cmd /c "$cmd >> `"$log`" 2>&1"
     return $LASTEXITCODE
 }
+$published = Join-Path $root "logs\published-$date"   # written after a successful gh-pages publish
+
+# Build the site from what is on main now, check it (nba site exits non-zero if broken) and publish it.
+function Publish-Site {
+    $rc = Invoke-Step "uv run nba site"
+    if ($rc -ne 0) {
+        # A failed build leaves an old docs/ behind: publishing it would replace the cloud's newer site.
+        Write-Log "site build FAILED (exit $rc); gh-pages left as it is"
+        return $rc
+    }
+    $rc = Invoke-Step "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish_pages.ps1"
+    if ($rc -ne 0) { Write-Log "gh-pages publish FAILED (exit $rc)"; return $rc }
+    New-Item -ItemType File -Force $published | Out-Null
+    return 0
+}
 
 # Idempotent guard: the logon trigger fires on every sign-in.
 $meta = Join-Path $root "data\snapshots\$date\meta.json"
@@ -26,8 +42,14 @@ if (Test-Path $meta) {
     $dirty = git status --porcelain -- "data/snapshots/$date"
     $ahead = if (git remote) { git rev-list --count "@{u}..HEAD" 2>$null } else { "0" }
     if ($coverage -eq "full" -and -not $dirty -and "$ahead" -eq "0") {
-        Write-Log "today's full snapshot is already committed and pushed; nothing to do"
-        exit 0
+        if (Test-Path $published) {
+            Write-Log "today's full snapshot is already committed, pushed and published; nothing to do"
+            exit 0
+        }
+        if (git remote) {
+            Write-Log "today's full snapshot is pushed but the site was not published; publishing now"
+            exit (Publish-Site)
+        }
     }
 }
 
@@ -70,18 +92,11 @@ if (git remote) {
     $rc = Invoke-Step "git push"
     if ($rc -ne 0) { Write-Log "git push FAILED (exit $rc)"; exit $rc }
     # Build the site only now, from what is on main after the pull, so it never publishes older code.
-    $rc = Invoke-Step "uv run nba site"
-    if ($rc -ne 0) {
-        # A failed build leaves an old docs/ behind: publishing it would replace the cloud's newer site.
-        Write-Log "site build FAILED (exit $rc); gh-pages left as it is"
-    } else {
-        $rc = Invoke-Step "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish_pages.ps1"
-        if ($rc -ne 0) { Write-Log "gh-pages publish FAILED (exit $rc)" }
-    }
+    $rc = Publish-Site
 } else {
     $rc = Invoke-Step "uv run nba site"
     if ($rc -ne 0) { Write-Log "site build FAILED (exit $rc)" }
     Write-Log "no git remote configured; skipping push and site publish (site built locally in docs/)"
 }
-Write-Log "=== done"
-exit 0
+Write-Log "=== done (exit $rc)"
+exit $rc

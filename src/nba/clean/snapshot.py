@@ -78,7 +78,34 @@ def read_joined(date: dt.date) -> tuple[pl.DataFrame, pl.DataFrame]:
     return pl.read_parquet(d / "players_joined.parquet"), pl.read_parquet(d / "teams_joined.parquet")
 
 
-def write_snapshot(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, meta: dict) -> Path:
+class SnapshotDowngrade(RuntimeError):
+    """A run with less than full coverage tried to replace a full snapshot (the 2026-12-13 accident)."""
+
+
+def existing_coverage(date: dt.date) -> str | None:
+    """meta.coverage of the snapshot already stored for `date` (None when there is none)."""
+    f = paths.snapshots_dir() / date.isoformat() / "meta.json"
+    if not f.exists():
+        return None
+    try:
+        return json.loads(f.read_text(encoding="utf-8")).get("coverage")
+    except (ValueError, OSError):
+        return None
+
+
+def guard_downgrade(date: dt.date, coverage: str, *, allow: bool = False) -> None:
+    """Refuse to replace a full snapshot (and its warehouse tables) with a partial or backfill one."""
+    if allow or coverage == "full":
+        return
+    if existing_coverage(date) == "full":
+        raise SnapshotDowngrade(
+            f"{date} already has a full snapshot; a {coverage} run would replace it "
+            "(pass --allow-downgrade to do it anyway)")
+
+
+def write_snapshot(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, meta: dict, *,
+                   allow_downgrade: bool = False) -> Path:
+    guard_downgrade(date, str(meta.get("coverage", "")), allow=allow_downgrade)
     d = paths.snapshots_dir() / date.isoformat()
     d.mkdir(parents=True, exist_ok=True)
     _slim(players, SLIM_PLAYERS).with_columns(pl.lit(date).alias("snapshot_date")) \
