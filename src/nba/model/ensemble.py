@@ -2,7 +2,8 @@
 
 impact_ensemble     weighted mean of member z-scores (z vs qualified players), re-expressed in
                     BPM units (× SD of BPM among qualified) so it reads as points per 100.
-                    Members/weights from weights.yaml `ensemble`; missing members are re-weighted.
+                    Members/weights from weights.yaml `ensemble`; a member missing for the whole day
+                    reads its `fallback` column if it has one (mRAPM -> RAPM), else is re-weighted.
 impact_disagreement SD of a player's member z-scores (needs ≥ 2 members) — where models disagree.
 impact_members      how many members the player had.
 ensemble_vorp       VORP-style volume: (impact_ensemble + 2.0) × share of team minutes × team games/82.
@@ -27,11 +28,24 @@ def _z(x: np.ndarray, ref: np.ndarray) -> np.ndarray:
     return (x - r.mean()) / r.std()
 
 
+def _has_values(p: pl.DataFrame, col: str) -> bool:
+    return col in p.columns and p[col].cast(pl.Float64, strict=False).fill_nan(None).null_count() < p.height
+
+
+def member_column(p: pl.DataFrame, metric: str, fallback: str | None) -> str | None:
+    """The column an ensemble member reads: itself, else its `fallback` when it is missing for the whole day."""
+    if _has_values(p, metric):
+        return metric
+    if fallback and _has_values(p, fallback):
+        return fallback
+    return None
+
+
 def add_ensemble(p: pl.DataFrame, w: Weights, ref: np.ndarray) -> pl.DataFrame:
-    members = [(m.metric, m.weight) for m in w.ensemble]
     zs, ws = [], []
-    for col, weight in members:
-        if col not in p.columns:
+    for m in w.ensemble:
+        col, weight = member_column(p, m.metric, m.fallback), m.weight
+        if col is None:
             continue
         x = p[col].cast(pl.Float64, strict=False).fill_nan(None).to_numpy().astype(float)
         z = _z(x, ref)

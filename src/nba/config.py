@@ -23,6 +23,7 @@ class Metric(BaseModel):
     weight: float = Field(gt=0)
     direction: Literal[1, -1]
     note: str = ""
+    fallback: str | None = None   # ensemble only: column used when this one is missing for the whole day
 
 
 class Fallback(BaseModel):

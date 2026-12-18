@@ -29,3 +29,21 @@ def test_missing_member_reweights_and_disagreement():
     # VORP-style volume: (ens + 2) * minutes share * games/82 * 5
     e = out["impact_ensemble"][11]
     assert out["ensemble_vorp"][11] == pytest.approx((e + 2) * 1000 / (25 * 240) * 25 / 82 * 5)
+
+
+def test_mrapm_member_falls_back_to_rapm_only_when_missing_all_day():
+    from nba.model.ensemble import member_column
+    df = pl.DataFrame({"mrapm": [None, 1.0], "rapm": [2.0, 3.0], "empty": [None, None]},
+                      schema={"mrapm": pl.Float64, "rapm": pl.Float64, "empty": pl.Float64})
+    assert member_column(df, "mrapm", "rapm") == "mrapm"        # one player missing: no fallback
+    assert member_column(df, "empty", "rapm") == "rapm"         # whole day missing: fallback
+    assert member_column(df, "nope", "rapm") == "rapm"          # column absent: fallback
+    assert member_column(df, "empty", None) is None             # no fallback configured: re-weighted away
+    assert member_column(df, "empty", "nope") is None
+
+
+def test_mrapm_preferred_over_rapm():
+    bpm = np.arange(12, dtype=float) - 3.0
+    df = _df(-bpm).with_columns(pl.Series("mrapm", bpm * 2.0))   # rapm disagrees, mrapm agrees with BPM
+    out = add_ensemble(df, load_weights(), np.ones(12, bool))
+    assert out["impact_disagreement"].to_numpy() == pytest.approx(0.0, abs=1e-9)  # rapm ignored

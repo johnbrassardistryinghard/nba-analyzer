@@ -26,9 +26,11 @@ from nba.model.scale import composite
 # block key -> (label, weights.yaml block, extra metrics offered at weight 0: (metric, direction, label))
 BLOCKS = {
     "offense": ("Offense", "player_offense", []),
-    "defense": ("Defense", "player_defense", [("rapm_d", 1, "Defensive RAPM (ours)")]),
+    "defense": ("Defense", "player_defense", [("mrapm_d", 1, "Defensive mRAPM (ours, 2-season)"),
+                                                  ("rapm_d", 1, "Defensive RAPM (ours)")]),
     "impact": ("Impact", None, [("bpm", 1, "Box Plus/Minus"), ("vorp", 1, "VORP"), ("per", 1, "PER"),
-                                ("on_off", 1, "On-off net rating"), ("rapm", 1, "RAPM (ours, lineup-based)"),
+                                ("on_off", 1, "On-off net rating"), ("mrapm", 1, "mRAPM (ours, 2-season)"),
+                                ("rapm", 1, "RAPM (ours, lineup-based)"),
                                 ("darko_dpm", 1, "DARKO DPM")]),
     "workload": ("Workload", "player_workload", []),
 }
@@ -39,7 +41,7 @@ SHORT = {"pts_pg": "Points per game", "ts_pct": "True shooting %", "ast_pg": "As
          "tov_pct": "Turnover % (lower = better)", "dbpm": "Defensive BPM", "dws_per_48": "Defensive WS/48",
          "stl_pct": "Steal %", "blk_pct": "Block %", "drb_pct": "Defensive rebound %",
          "hustle_per36": "Deflections + contests /36", "dfg_diff": "Opp. FG% vs expected (lower = better)",
-         "impact_ensemble": "Impact ensemble (DARKO+RAPM+BPM…)", "ensemble_vorp": "Ensemble VORP (volume)",
+         "impact_ensemble": "Impact ensemble (DARKO+mRAPM+BPM…)", "ensemble_vorp": "Ensemble VORP (volume)",
          "ws_per_48": "Win Shares per 48", "mpg": "Minutes per game", "availability": "Games available",
          "total_min": "Total minutes"}
 

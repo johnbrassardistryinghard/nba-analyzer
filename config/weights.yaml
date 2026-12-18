@@ -118,11 +118,12 @@ blocks:
   # Voters reward rim protection, raw defensive impact and volume, which position-adjusted
   # percentiles under-rate for bigs. Percentiles are league-wide among players with >= 400 min.
   # Backtest 2017-18..2025-26 (no RAPM in history, so rapm_d re-weights away): top-5 overlap with
-  # actual voting 0.29 -> 0.60; neighbouring weightings 0.53-0.60. rapm_d weight is untested.
+  # actual voting 0.29 -> 0.60; neighbouring weightings 0.53-0.60. RAPM-defense weight is untested;
+  # since 2026-12-17 it is mRAPM D (beat pure RAPM out of sample, reports/rapm_prior.md).
   dpoy:
     - {metric: defense_score, weight: 0.30, direction: 1, note: "Position-adjusted defense score"}
     - {metric: dbpm,          weight: 0.20, direction: 1, note: "Defensive BPM (league-wide, not by position)"}
-    - {metric: rapm_d,        weight: 0.15, direction: 1, note: "RAPM defense (current season only)"}
+    - {metric: mrapm_d,       weight: 0.15, direction: 1, note: "mRAPM defense (last season as prior; owner 2026-12-17)"}
     - {metric: dws,           weight: 0.17, direction: 1, note: "Defensive Win Shares (volume)"}
     - {metric: blk_pct,       weight: 0.09, direction: 1, note: "Block % (rim protection)"}
     - {metric: total_min,     weight: 0.09, direction: 1, note: "Total minutes (defensive volume)"}
@@ -144,7 +145,8 @@ ensemble:
   - {metric: darko_dpm, weight: 0.25, direction: 1, note: "DARKO DPM (CSV in data/raw/darko)"}
   - {metric: epm,       weight: 0.25, direction: 1, note: "EPM (CSV in data/raw/epm, subscription)"}
   - {metric: lebron,    weight: 0.20, direction: 1, note: "LEBRON (CSV in data/raw/lebron)"}
-  - {metric: rapm,      weight: 0.15, direction: 1, note: "Our pure RAPM (ridge, prior 0)"}
+  - {metric: mrapm,     weight: 0.15, direction: 1, fallback: rapm,
+     note: "Our RAPM with last season's RAPM as prior (owner 2026-12-17); pure RAPM on days without it"}
   - {metric: bpm,       weight: 0.15, direction: 1, note: "Box Plus/Minus"}
 
 # Proxies used ONLY when a metric is missing for an entire snapshot (backfilled days have
@@ -157,6 +159,7 @@ fallbacks:
   - {metric: stl_pct, use: stl_pg,  direction: 1,  note: "Steals per game"}
   - {metric: blk_pct, use: blk_pg,  direction: 1,  note: "Blocks per game"}
   - {metric: obpm,    use: off_rtg, direction: 1,  note: "On-court offensive rating"}
+  - {metric: mrapm_d, use: rapm_d,  direction: 1,  note: "Pure RAPM defense where mRAPM is missing"}
 
 blends:
   two_way:

@@ -572,7 +572,9 @@ def page_methodology(D) -> list[dict]:
         "BPM prior and is labelled separately. <b>mRAPM</b> (multi-season) is the same ridge with last season's RAPM "
         f"(from ESPN play-by-play) as the prior, scaled by {load_rapm().prev_season_scale:g}, so early-season values "
         "lean on what a player did last year until this season's possessions outweigh it (reports/rapm_prior.md). "
-        "It is shown for comparison only: rankings use pure RAPM. All weights live in config/weights.yaml — this page is generated from it.</p>"),
+        "Since 2026-12-17 rankings use mRAPM (owner decision): it is the RAPM member of the impact ensemble and the "
+        "RAPM-defense part of DPOY; pure RAPM stands in on days without last season's prior. All weights live in "
+        "config/weights.yaml — this page is generated from it.</p>"),
         wide=True))
     from nba.model.mvp import LABELS, load_model
     mm = load_model()
@@ -675,7 +677,7 @@ def page_methodology(D) -> list[dict]:
         "<p><b>LEBRON</b> (BBall Index) is subscription data and is never published here. The owner exports it "
         "from BBall Index's LEBRON database (or Fanspo's LEBRON tool) and saves the CSV to their Downloads "
         "folder; the daily update imports it and uses it only inside the impact ensemble. Without it the "
-        "ensemble re-weights its other members (DARKO, our RAPM, BPM).</p>"), wide=True))
+        "ensemble re-weights its other members (DARKO, our mRAPM, BPM).</p>"), wide=True))
     sk = load_shrinkage()
     rows = "".join(f"<tr><td>{k}</td><td>{m.type}</td><td>{m.method}</td><td>{fmt(m.k, 'int')}</td>"
                    f"<td>{fmt(m.reliability_half, '3')}</td></tr>" for k, m in sk.metrics.items())
