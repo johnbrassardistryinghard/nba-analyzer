@@ -322,7 +322,12 @@ def lineups(date: str = typer.Option(None, help="Use stints through this date (d
         console.print("[red]no lineups config or no stints stored[/red]")
         raise typer.Exit(1)
     sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=d - dt.timedelta(days=1))["schedule"]
-    md = lineup_report(split_backtest(stints, sched, load_rapm().lam, cfg), d.isoformat())
+    from nba.model.rapm import load_prev_prior
+    rc = load_rapm()
+    prev = load_prev_prior(rc.prior_season)
+    res_m = split_backtest(stints, sched, rc.lam, cfg, prev=prev, prev_scale=rc.prev_season_scale) \
+        if prev is not None else None
+    md = lineup_report(split_backtest(stints, sched, rc.lam, cfg), d.isoformat(), res_m)
     out = paths.root() / "reports" / "lineups.md"
     out.write_text(md, encoding="utf-8")
     console.print(md)
@@ -453,9 +458,10 @@ games_app = typer.Typer(help="Games page: game odds and player props.")
 app.add_typer(games_app, name="games")
 
 def _register_ratings() -> None:
-    from nba.cli_ratings import pull_prev, ratings
+    from nba.cli_ratings import pull_prev, ratings, strength
     games_app.command("pull-prev")(pull_prev)
     games_app.command("ratings")(ratings)
+    games_app.command("strength")(strength)
 
 
 _register_ratings()

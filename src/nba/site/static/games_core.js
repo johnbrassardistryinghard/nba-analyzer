@@ -1,4 +1,5 @@
-/* Games page core: mirrors src/nba/model/games.py::game_line, absence_adjust and src/nba/model/props.py
+/* Games page core: mirrors src/nba/model/games.py::game_line, absence_adjust, model/strength.py (roster strength,
+   absence_change) and src/nba/model/props.py
    (negative binomial). Tested against Python in tests/test_games.py (node). UMD: window.GAMES / module.exports. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -37,6 +38,25 @@
     return v * share;
   }
 
+  // Roster strength (model/strength.py::team_strength): 5 x minutes-weighted mean impact.
+  // C {unk: impact when unknown, dmin: minutes when unknown}
+  function strength(list, C) {
+    let sx = 0, sm = 0;
+    for (const p of list) {
+      const m = (p.mpg === null || p.mpg === undefined || p.mpg !== p.mpg) ? C.dmin : p.mpg;
+      const x = (p.x === null || p.x === undefined || p.x !== p.x) ? C.unk : p.x;
+      sx += x * m; sm += m;
+    }
+    return sm > 0 ? 5 * sx / sm : 0;
+  }
+  // w x (strength without the players in `out` - strength with all): absence_change in model/strength.py
+  function strengthAdj(roster, out, C) {
+    if (!roster || !roster.length) return 0;
+    const left = roster.filter(p => !out.has(p.k));
+    if (!left.length) return 0;
+    return C.w * (strength(left, C) - strength(roster, C));
+  }
+
   function nbPmf(mu, disp, kmax) {
     mu = Math.max(mu, 1e-9);
     const out = [];
@@ -71,6 +91,6 @@
     return pmf.length - 1;
   }
 
-  return { erf: erf, phi: phi, gameLine: gameLine, cost: cost, nbPmf: nbPmf, pOver: pOver, pPush: pPush,
+  return { erf: erf, phi: phi, gameLine: gameLine, cost: cost, strength: strength, strengthAdj: strengthAdj, nbPmf: nbPmf, pOver: pOver, pPush: pPush,
            quantile: quantile };
 });

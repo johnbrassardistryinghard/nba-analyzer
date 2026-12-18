@@ -40,7 +40,13 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   Goal: header search (players + teams); standings.html with conference tables, games back, play-in line, magic and
   elimination numbers, basic tiebreakers from the box store, clinch odds from the sim; remaining strength of
   schedule on team pages (`remaining_schedule()`). All cloud-safe.
-- [ ] **S19 · M2 Player-based team strength**
+- [x] **S19 · M2 Player-based team strength** (2026-12-18). LIVE: roster rating = mRAPM × projected minutes (last 10
+  available box-score games, healthy roster seen in 21 days), blended with M1 by weights fitted walk-forward
+  (0.358 results + 0.427 roster). 392 games of 2026-27, everything from before each game's day: sim view log loss
+  0.6227 vs 0.6375, Brier 0.2167 vs 0.2214; Games view (who took the floor) 0.6197 vs 0.6317 for the old absence rule.
+  Caveats: December alone favours the old absence rule (0.641 vs 0.653); market comparison only 53 games; RAPM λ and
+  prior scale were chosen on this season. Games page absences now = roster change (JS mirrored). Lineups: mRAPM tested,
+  no better than RAPM, kept. Trade / Moneyball already read the mRAPM-based ensemble. reports/team_strength.md.
   Goal: team rating = Σ(impact − replacement) × projected minutes from each date's snapshot (mRAPM / DARKO);
   absences from the box-score `dnp` in the backtest, ESPN injuries live; blended with M1 (weight fitted out of
   sample). Also revisit lineups / trade / Moneyball inputs that still read pure RAPM.

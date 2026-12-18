@@ -159,3 +159,23 @@ def test_js_core_matches_python():
         assert (q1, q9) == (nb_quantile(0.1, m, s), nb_quantile(0.9, m, s))
     assert out["cost"] == pytest.approx(2.0)
 
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_js_strength_adjust_matches_python():
+    from nba.config import TeamStrength
+    from nba.model.strength import absence_change
+    ts = TeamStrength(unknown_impact=-1.5, default_min=8.0, w_players=0.43)
+    roster = [{"k": "a", "x": 4.2, "mpg": 33.0}, {"k": "b", "x": None, "mpg": 21.5}, {"k": "c", "x": -2.0, "mpg": None},
+              {"k": "d", "x": 0.7, "mpg": 0.0}, {"k": "e", "x": 1.1, "mpg": 14.0}]
+    outs = [[], ["a"], ["a", "c"], ["b", "d"], ["a", "b", "c", "d", "e"]]
+    C = {"w": ts.w_players, "unk": ts.unknown_impact, "dmin": ts.default_min}
+    js = (f"const X=require({json.dumps(str(CORE))});let d='';process.stdin.on('data',c=>d+=c);"
+          "process.stdin.on('end',()=>{const I=JSON.parse(d);process.stdout.write(JSON.stringify("
+          "I.outs.map(o=>X.strengthAdj(I.R,new Set(o),I.C))));});")
+    res = subprocess.run([NODE, "-e", js], input=json.dumps({"R": roster, "outs": outs, "C": C}),
+                         capture_output=True, text=True, timeout=60)
+    assert res.returncode == 0, res.stderr
+    py_rows = [{"k": r["k"], "x": r["x"], "pm": r["mpg"]} for r in roster]
+    for o, j in zip(outs, json.loads(res.stdout), strict=True):
+        assert j == pytest.approx(absence_change(py_rows, set(o), ts, ts.w_players), abs=1e-12)

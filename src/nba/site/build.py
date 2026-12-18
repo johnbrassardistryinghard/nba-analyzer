@@ -53,10 +53,30 @@ def rating_note() -> str:
     if not g.enabled:
         return "Rating = season net rating regressed toward average by games played, plus 15% recent form."
     hl = "no recency weighting" if g.half_life_days is None else f"a game {g.half_life_days:g} days old counts half"
-    return (f"Rating = points per 100 possessions better than an average team, from every game's margin adjusted "
-            f"for the opponent and home court ({hl}), starting from {g.carryover:.0%} of last season's rating and "
-            f"pulled toward it by {g.lambda_games:g} games' worth of evidence. Tuned on 2025-26 and tested on every "
-            "2026-27 game, it beat the net-rating formula (reports/game_ratings.md).")
+    results = (f"every game's margin adjusted for the opponent and home court ({hl}), starting from "
+               f"{g.carryover:.0%} of last season's rating and pulled toward it by {g.lambda_games:g} games' worth of "
+               "evidence")
+    ts = load_season().team_strength
+    if not ts.enabled:
+        return (f"Rating = points per 100 possessions better than an average team, from {results}. Tuned on 2025-26 "
+                "and tested on every 2026-27 game, it beat the net-rating formula (reports/game_ratings.md).")
+    return (f"Rating = points per 100 possessions better than an average team: {ts.w_results:.2f} × a results "
+            f"rating ({results}) + {ts.w_players:.2f} × a roster rating (each player's mRAPM times his expected "
+            f"minutes, the mean of his last {ts.recent_games} games, for players seen in the last {ts.roster_days} "
+            "days). The weights were fitted game by game on earlier games only; the blend beat the results rating "
+            "alone on every 2026-27 game (reports/team_strength.md).")
+
+
+def absence_note() -> str:
+    """How a player ruled out moves his team's rating (Games page, Methodology)."""
+    if load_season().team_strength.enabled:
+        w = load_season().team_strength.w_players
+        return ("his minutes go to his teammates in proportion to theirs, and the team's roster rating changes by "
+                f"the difference (× {w:.2f}, the roster rating's weight). Losing a player better than his "
+                "teammates costs points; sitting one who is worse can even help")
+    return ("his team loses what he adds over a replacement-level player at his minutes (the trade machine's value), "
+            "scaled by the share of games he has played, because the team's rating already includes the games he "
+            "missed")
 
 
 # ---------------------------------------------------------------- helpers
@@ -637,8 +657,8 @@ def page_methodology(D) -> list[dict]:
             "The rating gap is scaled by the expected pace, plus home court, minus "
             f"{gc.b2b_points:g} points for a team on the second night of a back-to-back. Win probability = Φ(margin ÷ "
             f"{gc.margin_sd:g}). The total uses each offense against the other defense, both regressed toward the "
-            "league average. Players ruled out on ESPN's injury report (Out, Doubtful) cost their team their "
-            "trade-machine value times the share of games they have played. The prediction is frozen each morning "
+            "league average. For a player ruled out on ESPN's injury report (Out, Doubtful), "
+            f"{absence_note()}. The prediction is frozen each morning "
             "with the sportsbook line ESPN shows, so the live record compares both against final scores. Player "
             "props = recent minutes (recency-weighted) × season per-minute production × the game's pace, with a "
             "negative-binomial spread fitted to this season's games, from the stored box score of every game "
@@ -1019,7 +1039,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
                          ("trade.html", "Trade Machine"), ("games.html", "Games")):
         (out / fname).write_text(env.get_template(fname).render(
             root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
-            kicker=kickers.get(fname, "")), encoding="utf-8")
+            kicker=kickers.get(fname, ""), absence_note=absence_note()), encoding="utf-8")
     player_pages(D, env, out, footer, updated)
     build_posts(env, out, footer, updated, banner, NAV)
     from nba.site.team_pages import build_team_pages

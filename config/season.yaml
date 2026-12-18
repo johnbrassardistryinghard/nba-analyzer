@@ -130,6 +130,21 @@ game_ratings:          # team rating from game results (src/nba/model/ratings.py
   prior_season: 2025-26  # data/ref/games_2025-26.parquet (`nba games pull-prev`, from cached ESPN summaries)
   carryover_tune_until: 2026-11-01   # the carry-over share is picked on this season's games before this date only
 
+team_strength:         # player-based team strength blended with game_ratings (src/nba/model/strength.py;
+                       # `nba games strength` -> reports/team_strength.md)
+  enabled: true          # live since 2026-12-18: walk-forward over 392 games of 2026-27 the blend beat the live rating
+                         # (sim view log loss 0.6227 vs 0.6375, Brier 0.2167 vs 0.2214) and the Games page absence rule
+                         # (games view 0.6197 vs 0.6317, Brier 0.2153 vs 0.2197); owner rule: switch when it wins
+  impact_col: mrapm      # player impact per 100 (fallback rapm)
+  recent_games: 10       # projected minutes = mean of the last 10 available games (coach's-decision DNP = 0)
+  roster_days: 21        # healthy roster = appeared within 21 days
+  default_min: 8         # minutes for a player with no history yet
+  unknown_impact: -1.5   # impact for a player with no RAPM yet
+  blend_prior: [0.5, 0.5]
+  blend_k: 100           # walk-forward blend pulled toward the prior by 100 games' worth
+  w_results: 0.358       # fitted on every game through 2026-12-16 (games view); refit with `nba games strength`
+  w_players: 0.427
+
 role_players:
   max_usg_pct: 0.20
   exclude_top_n: 30

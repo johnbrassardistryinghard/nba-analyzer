@@ -224,22 +224,46 @@ def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.
     return players, teams
 
 
-def add_game_ratings(teams: pl.DataFrame, through: dt.date) -> pl.DataFrame:
-    """`game_rtg` (model/ratings.py) from the committed box store when season.yaml game_ratings is on; the sim,
-    Games page, props and trade machine then use it instead of the net-rating formula (sim.team_ratings)."""
+def add_game_ratings(teams: pl.DataFrame, through: dt.date, players: pl.DataFrame | None = None) -> pl.DataFrame:
+    """`game_rtg` from the committed box store when season.yaml game_ratings is on; the sim, Games page, props and
+    trade machine then use it instead of the net-rating formula (sim.team_ratings). With team_strength on (and the
+    players frame given) it is the blend w_results x results_rtg (model/ratings.py) + w_players x roster_rtg
+    (model/strength.py); both parts are kept as columns."""
     season = load_season()
     cfg = season.game_ratings
-    teams = teams.drop("game_rtg", strict=False)
+    teams = teams.drop("game_rtg", "results_rtg", "roster_rtg", strict=False)
     if not cfg.enabled or season.games is None:
         return teams
     from nba.ingest.boxscores import load_box
     from nba.model.ratings import live_ratings, load_prev_games
-    box = load_box(through)[1]
+    box_p, box = load_box(through)
     if box.height == 0:
         return teams
     r = live_ratings(box, teams["team"].to_list(), through, cfg, home=load_weights().team_outlook.home_court_points,
                      b2b=season.games.b2b_points, prev_rows=load_prev_games(cfg.prior_season))
-    return teams.with_columns(pl.col("team").replace_strict(r, default=None, return_dtype=pl.Float64).alias("game_rtg"))
+    col = lambda m, name: pl.col("team").replace_strict(m, default=None, return_dtype=pl.Float64).alias(name)  # noqa: E731
+    ts = season.team_strength
+    if not ts.enabled or players is None or box_p.height == 0:
+        return teams.with_columns(col(r, "game_rtg"))
+    from nba.model.strength import live_strength
+    s, _ = live_strength(players, box_p, through, teams["team"].to_list(), ts)
+    blend = {t: ts.w_results * r[t] + ts.w_players * s.get(t, 0.0) for t in r}
+    return teams.with_columns(col(r, "results_rtg"), col(s, "roster_rtg"), col(blend, "game_rtg"))
+
+
+def strength_roster(players: pl.DataFrame, through: dt.date) -> pl.DataFrame | None:
+    """The healthy roster behind roster_rtg (player_key, team, x, pm) when team_strength is on, else None."""
+    season = load_season()
+    ts = season.team_strength
+    if not (ts.enabled and season.game_ratings.enabled):
+        return None
+    from nba.ingest.boxscores import load_box
+    from nba.model.strength import live_strength
+    box_p = load_box(through)[0]
+    if box_p.height == 0:
+        return None
+    teams = sorted(players["team"].drop_nulls().unique().to_list())
+    return live_strength(players, box_p, through, teams, ts)[1]
 
 
 def write_awards(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> str:
@@ -329,8 +353,10 @@ def write_games(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, table
     try:
         d = paths.snapshots_dir() / date.isoformat()
         outlook = load_weights().team_outlook
+        roster = strength_roster(players, date - dt.timedelta(days=1))
         games, inj = slate(date, tables["schedule"], teams, players, tables.get("espn_injuries"),
-                           tables.get("espn_lines") if cfg.market else None, outlook, cfg, trade)
+                           tables.get("espn_lines") if cfg.market else None, outlook, cfg, trade,
+                           roster=roster, strength=season.team_strength if roster is not None else None)
         if games.height == 0:
             return "ok (no games today)"
         games.write_parquet(d / "games.parquet", compression="zstd")
@@ -411,7 +437,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
             raise PipelineError(f"freshness check failed: {fr.message}")
 
     players, teams = model(players_j, teams_j)
-    teams = add_game_ratings(teams, through)
+    teams = add_game_ratings(teams, through, players)
 
     failed = [k for k, v in ing.status.items()
               if k not in ("rapm", "darko", "espn") and (v.startswith("FAILED") or v.startswith("skipped"))]
@@ -466,7 +492,8 @@ def rescore(date: dt.date) -> RunSummary:
     players_j, teams_j = snapshot.read_joined(date)
     players, teams = model(players_j, teams_j)
     _, _, meta = snapshot.read_snapshot(date)
-    teams = add_game_ratings(teams, dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1)))))
+    teams = add_game_ratings(teams, dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1)))),
+                             players)
     meta["rescored_at"] = dt.datetime.now()
     meta["small_sample_method"] = load_weights().reliability.small_sample_method
     snapshot.write_snapshot(date, players, teams, meta)

@@ -308,6 +308,15 @@ Impact models disagree, and BPM, VORP and PER are largely the same information c
   Brier 0.224 vs 0.229, picks right 65.4% vs 60.2% (reports/game_ratings.md; worse than the old one in December so far).
 - The old formula (85% × net rating × g/(g+20) + 15% × last-10 margin) is still used for snapshots without `game_rtg`.
 
+**Roster rating and the blend** (since 2026-12-18, season.yaml `team_strength`; model/strength.py):
+- Each player's impact (mRAPM, points per 100 on the floor) times his expected minutes (mean of his last 10
+  available games; a coach's-decision DNP counts as 0), for players seen in the last 21 days, minutes scaled to 240.
+- Team rating = 0.358 × the results rating above + 0.427 × the roster rating (centred on the league). The weights
+  were fitted game by game on earlier games only. Outlook, the sim, the Games page, props and the trade machine all
+  use the blend (`game_rtg`); snapshots also keep `results_rtg` and `roster_rtg`.
+- Walk-forward over 392 games of 2026-27: log loss 0.623 vs 0.638 for the results rating alone, Brier 0.217 vs
+  0.221 (reports/team_strength.md; `nba games strength` refits the weights).
+
 **10,000 simulated seasons.**
 - In each one, every team's "true" rating is drawn around its estimate. The spread narrows as games are played (SD = 12.5 ÷ √(g + 20)).
 - Each remaining game is then played with P(home wins) = Φ((rating difference + 2.0 home-court points) ÷ 12), the Games page formula (before 2026-12-17: 0.5 + 0.033 × the same, capped at 2–98%).
@@ -329,8 +338,13 @@ Impact models disagree, and BPM, VORP and PER are largely the same information c
 
 **Absences.**
 - Players listed *Out* or *Doubtful* on ESPN's injury report are removed. *Questionable* and *Day-To-Day* players are shown but assumed to play.
-- A missing player costs his team his trade-machine value ([5.7](#57-trade-machine)) times the share of games he has played, because the team's rating already includes the games he missed.
-- Players who haven't played this season cost nothing, since the rating never included them.
+- Since 2026-12-18: a missing player's minutes go to his teammates in proportion to theirs, and the team's roster
+  rating changes by the difference (× 0.427, the roster rating's weight). Losing a player better than his teammates
+  costs points; sitting one who is worse can even help. Walk-forward with the players who actually took the floor:
+  log loss 0.620 vs 0.632 for the old rule over the season, but the old rule did better in December so far
+  (reports/team_strength.md).
+- Before: his trade-machine value ([5.7](#57-trade-machine)) times the share of games he has played.
+- Players who haven't appeared in 21 days cost nothing, since the roster rating never included them.
 
 **Market line.** The sportsbook line ESPN publishes (currently DraftKings) is shown for comparison only, with no links.
 
@@ -377,6 +391,8 @@ A team's minutes-weighted sum of player impact tracks its net rating closely (r 
 From the same stints as RAPM:
 - **Net rating per 100** for every 2-, 3- and 5-man unit.
 - **Expected net** = the sum of the five players' RAPM. It predicts a unit's future better than its own short history.
+  mRAPM (last season as prior) was tested in its place on 2026-12-18 and did no better (reports/lineups.md), so
+  lineups keep pure RAPM.
 - **Closing lineups** = the last 5 minutes of the 4th quarter and overtime, with the score within 5. Team pages show the closing five actually used vs the best five on paper.
 
 ### 5.9 Moneyball
@@ -565,4 +581,4 @@ Headshots and logos load straight from cdn.nba.com, are credited in the footer, 
 | Daily snapshots | `data/snapshots/<date>/` |
 | Work queue | `BACKLOG.md` (`/next` builds the top item) |
 | Run everything | `uv run nba update`, `uv run nba check`, `uv run nba site` |
-| Re-test a model | `uv run nba backtest`, `nba games fit`, `nba games ratings`, `nba trade fit`, `nba shots`, `nba lineups`, `nba weekly` |
+| Re-test a model | `uv run nba backtest`, `nba games fit`, `nba games ratings`, `nba games strength`, `nba trade fit`, `nba shots`, `nba lineups`, `nba weekly` |

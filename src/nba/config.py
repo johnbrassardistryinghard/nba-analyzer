@@ -233,6 +233,23 @@ class GameRatings(BaseModel):
     margin_sd: float = Field(12.0, gt=0)       # game margin SD tuned with the rating (replaces games.margin_sd when on)
 
 
+class TeamStrength(BaseModel):
+    """Player-based team strength (model/strength.py) and its blend with the game-results rating.
+    `nba games strength` backtests it walk-forward and fits the blend weights (reports/team_strength.md)."""
+    enabled: bool = False                      # True: game_rtg = blend, Games page absences use the roster rule
+    impact_col: str = "mrapm"                  # player impact per 100 (snapshot column)
+    fallback_col: str = "rapm"                 # used where impact_col is missing
+    recent_games: int = Field(10, ge=1)        # projected minutes = mean of the last N available games
+    zero_minute_reasons: list[str] = ["COACH'S DECISION"]   # box DNP reasons that count as 0 minutes (not absent)
+    roster_days: int = Field(21, ge=1)         # healthy roster = appeared within this many days
+    default_min: float = Field(8.0, ge=0)      # minutes for a player with no history yet
+    unknown_impact: float = -1.5               # impact for a player with no RAPM yet (no stints)
+    blend_prior: tuple[float, float] = (0.5, 0.5)   # walk-forward blend starts here (results, players)
+    blend_k: float = Field(100.0, gt=0)        # pull toward blend_prior, in games' worth of evidence
+    w_results: float = 1.0                     # live weight on the game-results rating (fitted by the backtest)
+    w_players: float = 0.0                     # live weight on the roster rating
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -252,6 +269,7 @@ class Season(BaseModel):
     trade: Trade | None = None
     games: Games | None = None
     game_ratings: GameRatings = GameRatings()
+    team_strength: TeamStrength = TeamStrength()
 
     def live_games(self) -> Games | None:
         """The Games settings the live pages use: games.margin_sd gives way to the rating's own SD when it is on."""

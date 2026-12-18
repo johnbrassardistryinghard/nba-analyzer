@@ -50,6 +50,17 @@ def backtest_summary() -> dict | None:
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
 
 
+def _strength_roster(D) -> pl.DataFrame | None:
+    """The healthy roster behind roster_rtg for this snapshot (None when team_strength is off or fails)."""
+    from nba.pipeline import strength_roster
+    through = dt.date.fromisoformat(str(D["meta"].get("stats_through", D["date"] - dt.timedelta(days=1)))[:10])
+    try:
+        return strength_roster(D["players"], through)
+    except Exception as exc:  # never break the page: fall back to the value rule
+        print(f"games: no strength roster ({exc})")
+        return None
+
+
 def games_payload(D) -> dict | None:
     from nba.model.games import team_inputs
     season = load_season()
@@ -62,10 +73,22 @@ def games_payload(D) -> dict | None:
     names = {r["team"]: r.get("name") for r in D["teams"].iter_rows(named=True)}
     teams = {t: {"rating": _n(v["rating"]), "k": _n(v["k"], 4), "ortg": _n(v["ortg"]), "drtg": _n(v["drtg"]),
                  "pace": _n(v["pace"]), "games": v["games"], "name": names.get(t)} for t, v in T.items()}
-    p = D["players"].filter(pl.col("team").is_in(list(T)) & (pl.col("mpg").fill_null(0) > 0))
-    roster = [{"k": r["player_key"], "id": r.get("player_id"), "n": r["name"], "t": r["team"],
-               "mpg": _n(r.get("mpg"), 1), "gp": r.get("gp"), "x": _n(r.get(trade.impact_col))}
-              for r in p.sort("mpg", descending=True).iter_rows(named=True)]
+    sroster = _strength_roster(D)
+    if sroster is not None:   # team_strength on: roster strength (projected minutes x player impact)
+        info = D["players"].select("player_key", "player_id", "name", "gp")
+        p = sroster.drop("player_id", "name", strict=False).join(info, on="player_key", how="left") \
+            .filter(pl.col("team").is_in(list(T)))
+        roster = [{"k": r["player_key"], "id": r.get("player_id"), "n": r.get("name") or r["player_key"],
+                   "t": r["team"], "mpg": _n(r.get("pm"), 1), "gp": r.get("gp"), "x": _n(r.get("x"))}
+                  for r in p.sort("pm", descending=True, nulls_last=True).iter_rows(named=True)]
+    else:
+        p = D["players"].filter(pl.col("team").is_in(list(T)) & (pl.col("mpg").fill_null(0) > 0))
+        roster = [{"k": r["player_key"], "id": r.get("player_id"), "n": r["name"], "t": r["team"],
+                   "mpg": _n(r.get("mpg"), 1), "gp": r.get("gp"), "x": _n(r.get(trade.impact_col))}
+                  for r in p.sort("mpg", descending=True).iter_rows(named=True)]
+    ts = season.team_strength
+    strength_c = {"mode": "strength", "w": ts.w_players, "unk": ts.unknown_impact, "dmin": ts.default_min} \
+        if sroster is not None else {"mode": "value"}
 
     games = _read(d, "games")
     inj = _read(d, "injuries")
@@ -102,7 +125,7 @@ def games_payload(D) -> dict | None:
         "lg": {"ortg": _n(lg["ortg"]), "pace": _n(lg["pace"])}, "roster": roster,
         "C": {"sd": cfg.margin_sd, "hca": outlook.home_court_points, "b2b": cfg.b2b_points,
               "repl": trade.replacement_impact, "slope": trade.net_per_impact, "disp": cfg.dispersion,
-              "interval": cfg.interval, "market": cfg.market},
+              "interval": cfg.interval, "market": cfg.market, **strength_c},
         "logos": {t: brand.logo_url(t) for t in T}, "colors": {t: brand.team_color(t) for t in T},
         "record": track(d), "backtest": backtest_summary(),
     }

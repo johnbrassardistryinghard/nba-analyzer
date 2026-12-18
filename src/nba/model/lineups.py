@@ -109,15 +109,18 @@ def lineup_table(stints: pl.DataFrame, schedule: pl.DataFrame, rapm: dict[int, f
 
 # ---------------------------------------------------------------- out-of-sample check
 def split_backtest(stints: pl.DataFrame, schedule: pl.DataFrame, lam: float, cfg: Lineups,
-                   min_minutes: dict[int, float] | None = None) -> dict:
+                   min_minutes: dict[int, float] | None = None, prev: pl.DataFrame | None = None,
+                   prev_scale: float = 0.5) -> dict:
     """Fit RAPM on games up to the median date only, then predict each unit's net rating in the later games
-    from (a) its earlier raw net, (b) its players' earlier RAPM, (c) a 50/50 blend."""
+    from (a) its earlier raw net, (b) its players' earlier RAPM, (c) a 50/50 blend. With `prev` (last season's
+    RAPM: player_id, o, d) the player side is mRAPM (that prior x prev_scale) instead of pure RAPM."""
     from nba.model.rapm import fit_rapm
     min_minutes = min_minutes or {5: 15.0, 2: 40.0}
     dates = stints["game_date"].unique().sort()
     split = dates[len(dates) // 2 - 1]
     first, second = stints.filter(pl.col("game_date") <= split), stints.filter(pl.col("game_date") > split)
-    t = fit_rapm(first, lam).table
+    t = fit_rapm(first, lam).table if prev is None else \
+        fit_rapm(first, lam, prior=prev, prior_scale=prev_scale, prior_cols=("o", "d")).table
     rapm = dict(zip(t["player_id"].to_list(), t["rapm"].to_list(), strict=True))
     s1, s2 = team_sides(first, schedule, cfg), team_sides(second, schedule, cfg)
     out: dict = {"split": split, "games_first": first["game_id"].n_unique(),
@@ -127,8 +130,8 @@ def split_backtest(stints: pl.DataFrame, schedule: pl.DataFrame, lam: float, cfg
     return out
 
 
-def lineup_report(res: dict, date: str) -> str:
-    """reports/lineups.md from split_backtest()."""
+def lineup_report(res: dict, date: str, res_m: dict | None = None) -> str:
+    """reports/lineups.md from split_backtest() (res_m: the same with mRAPM on the player side)."""
     names = {"raw": "Earlier raw net rating", "rapm": "Players' earlier RAPM (sum)", "blend": "50/50 blend"}
     lines = [f"# Lineups: out-of-sample check ({date})", "",
              f"Games through {res['split']} ({res['games_first']} games) predict the {res['games_second']} games "
@@ -142,6 +145,11 @@ def lineup_report(res: dict, date: str) -> str:
             continue
         lines += ["| Predictor of later net rating | r | RMSE (pts / 100) |", "|---|---:|---:|"]
         lines += [f"| {names[k]} | {r[f'r_{k}']:.2f} | {r[f'rmse_{k}']:.1f} |" for k in ("raw", "rapm", "blend")]
+        rm = (res_m or {}).get(size, {})
+        if "r_rapm" in rm:
+            lines += [f"| Players' earlier mRAPM (sum; last season's RAPM as prior) | {rm['r_rapm']:.2f} | "
+                      f"{rm['rmse_rapm']:.1f} |",
+                      f"| 50/50 blend with mRAPM | {rm['r_blend']:.2f} | {rm['rmse_blend']:.1f} |"]
         best = max(("raw", "rapm", "blend"), key=lambda k: r[f"r_{k}"] if r[f"r_{k}"] == r[f"r_{k}"] else -9)
         lines += ["", f"Best predictor here: **{names[best]}**.", ""]
     lines += ["**Honest limits.** Early in the season both halves are small, so these numbers move a lot from day "

@@ -9,7 +9,8 @@ For a game on date d, team state comes from the snapshot of date d (stats throug
   total         = pace_g * (off_h + off_a) / 100,   off_h = lg + k_h (ortg_h - lg) + k_a (drtg_a - lg)
   points        = (total +/- margin) / 2
 adj = absences: minus each missing player's value (trade machine: impact over replacement at his minutes)
-times the share of team games he has played (the season rating already contains the games he missed).
+times the share of team games he has played (the season rating already contains the games he missed); with
+team_strength on, w_players x the change in roster strength without him (model/strength.py).
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import math
 import numpy as np
 import polars as pl
 
-from nba.config import Games, TeamOutlook, Trade
+from nba.config import Games, TeamOutlook, TeamStrength, Trade
 from nba.model.sim import team_ratings
 from nba.model.trade import _value
 
@@ -98,8 +99,11 @@ def absence_adjust(players: pl.DataFrame, out_keys: list[str], teams_games: dict
 
 def slate(date: dt.date, schedule: pl.DataFrame, teams: pl.DataFrame, players: pl.DataFrame,
           injuries: pl.DataFrame | None, lines: pl.DataFrame | None, outlook: TeamOutlook, cfg: Games,
-          trade: Trade) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Today's games with model lines (+ market line), and the injury list with each missing player's cost."""
+          trade: Trade, *, roster: pl.DataFrame | None = None, strength: TeamStrength | None = None
+          ) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Today's games with model lines (+ market line), and the injury list with each missing player's cost.
+    With a strength roster (team_strength on) a missing player costs w_players x the change in roster strength
+    (model/strength.py), else value x share of games played (absence_adjust)."""
     from nba.ingest.espn import implied_home
     T, lg = team_inputs(teams, outlook, cfg)
     day = schedule.filter(pl.col("game_date") == date).sort("game_id")
@@ -107,7 +111,11 @@ def slate(date: dt.date, schedule: pl.DataFrame, teams: pl.DataFrame, players: p
     inj = match_injuries(players, injuries)
     out_keys = inj.filter(pl.col("status").is_in(cfg.out_statuses) & pl.col("player_key").is_not_null())[
         "player_key"].to_list()
-    adj, cost = absence_adjust(players, out_keys, {k: v["games"] for k, v in T.items()}, trade)
+    if roster is not None and strength is not None:
+        from nba.model.strength import strength_absences
+        adj, cost = strength_absences(roster, out_keys, strength)
+    else:
+        adj, cost = absence_adjust(players, out_keys, {k: v["games"] for k, v in T.items()}, trade)
     inj = inj.with_columns(pl.col("player_key").replace_strict(cost, default=None, return_dtype=pl.Float64)
                            .alias("cost"), pl.col("status").is_in(cfg.out_statuses).alias("is_out"))
     mk = {(r["home"], r["away"]): r for r in (lines.iter_rows(named=True) if lines is not None else [])}

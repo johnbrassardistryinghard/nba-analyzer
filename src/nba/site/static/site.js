@@ -390,11 +390,14 @@
     function applyToday() { out = new Set([...outToday].filter(k => byKey[k] && [$("ma").value, $("mh").value].includes(byKey[k].t))); }
     function setMatchup(a, h, f) { $("ma").value = a; $("mh").value = h; $("mn").checked = !!(f && f.n);
       $("mbh").checked = !!(f && f.bh); $("mba").checked = !!(f && f.ba); applyToday(); mrun(); }
-    const adj = t => [...out].filter(k => byKey[k] && byKey[k].t === t).reduce((s, k) => s - X.cost(byKey[k], TT[t].games, C), 0);
+    const strengthMode = C.mode === "strength";
+    const adj = t => strengthMode ? X.strengthAdj(roster[t] || [], out, C) :
+      [...out].filter(k => byKey[k] && byKey[k].t === t).reduce((s, k) => s - X.cost(byKey[k], TT[t].games, C), 0);
+    const pcost = (p, t) => strengthMode ? -X.strengthAdj(roster[t] || [], new Set([p.k]), C) : X.cost(p, TT[t].games, C);
     function col(t) {
-      const rows = (roster[t] || []).slice(0, 13).map(p => { const c = X.cost(p, TT[t].games, C), on = out.has(p.k);
+      const rows = (roster[t] || []).slice(0, 13).map(p => { const c = pcost(p, t), on = out.has(p.k);
         return `<li class="${on ? "on" : ""}"><label><input type="checkbox" data-k="${esc(p.k)}"${on ? " checked" : ""}>` +
-          `<span class="pl">${avatar({team: t, name: p.n, player_id: p.id})}<span class="nm">${esc(p.n)}<small>${f1(p.mpg)} mpg · ${p.gp ?? 0} gp</small></span></span></label>` +
+          `<span class="pl">${avatar({team: t, name: p.n, player_id: p.id})}<span class="nm">${esc(p.n)}<small>${f1(p.mpg)} ${strengthMode ? "min expected" : "mpg"} · ${p.gp ?? 0} gp</small></span></span></label>` +
           `<span class="tv ${c > 0.05 ? "neg" : c < -0.05 ? "pos" : ""}" title="Team rating change if he sits (points per 100)">${sgn(-c)}</span></li>`; }).join("");
       return `<div class="tcol" style="--tc:${tcolor(t)}"><div class="th">${teamCell(t)}<span class="muted">${esc(TT[t].name || "")}</span></div><ul class="roster">${rows}</ul></div>`;
     }
