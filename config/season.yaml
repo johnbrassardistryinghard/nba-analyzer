@@ -120,6 +120,16 @@ games:                       # Games page: per-game odds + player props (src/nba
   interval: 0.8
   market: true               # show the DraftKings line from ESPN's public scoreboard as a reference (no links)
 
+game_ratings:          # team rating from game results (src/nba/model/ratings.py; `nba games ratings` -> reports/game_ratings.md)
+  enabled: true          # live since 2026-12-17: beat the published rating on 379 games of 2026-27 (log loss 0.6427 vs
+                         # 0.6487, Brier 0.2236 vs 0.2287) after tuning on 2025-26; owner rule: switch when it wins
+  half_life_days: 45     # tuned on 2025-26 (walk-forward log loss; neighbours within 0.0005)
+  lambda_games: 3
+  margin_sd: 12          # tuned with the rating on 2025-26 (the Games page and the sim use it while enabled)
+  carryover: 0.75        # share of 2025-26's final rating used as the prior (picked on games before Nov 1 only)
+  prior_season: 2025-26  # data/ref/games_2025-26.parquet (`nba games pull-prev`, from cached ESPN summaries)
+  carryover_tune_until: 2026-11-01   # the carry-over share is picked on this season's games before this date only
+
 role_players:
   max_usg_pct: 0.20
   exclude_top_n: 30

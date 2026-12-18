@@ -298,14 +298,18 @@ Impact models disagree, and BPM, VORP and PER are largely the same information c
 
 ### 5.4 Season simulation (Outlook)
 
-**Team rating** (points per 100 vs an average team):
-- rating = 85% × net rating × g/(g+20) + 15% × last-10 margin × g10/(g10+20)
-- g = games played; g10 = games in the last-10 window, up to 10.
-- In words: season net rating, pulled toward average early in the season, plus a little recent form.
+**Team rating** (points per 100 vs an average team; since 2026-12-17, season.yaml `game_ratings`):
+- Every final game's margin per 100 possessions, adjusted for the opponent, home court (2.0) and back-to-backs (1.5),
+  in one weighted ridge regression. A game 45 days old counts half.
+- Each team starts from 75% of last season's final rating, worth 3 games of evidence, so the opening weeks lean on
+  last season and the prior fades as games arrive.
+- Tuned on all of 2025-26 and tested untouched on every 2026-27 game: log loss 0.643 vs 0.649 for the old formula,
+  Brier 0.224 vs 0.229, picks right 65.4% vs 60.2% (reports/game_ratings.md; worse than the old one in December so far).
+- The old formula (85% × net rating × g/(g+20) + 15% × last-10 margin) is still used for snapshots without `game_rtg`.
 
 **10,000 simulated seasons.**
 - In each one, every team's "true" rating is drawn around its estimate. The spread narrows as games are played (SD = 12.5 ÷ √(g + 20)).
-- Each remaining game is then played with P(home wins) = 0.5 + 0.033 × (rating difference + 2.0 home-court points), capped between 2% and 98%. The "+1 point ≈ +3.3%" rule is standard.
+- Each remaining game is then played with P(home wins) = Φ((rating difference + 2.0 home-court points) ÷ 12), the Games page formula (before 2026-12-17: 0.5 + 0.033 × the same, capped at 2–98%).
 - After the regular season: top 6 per conference qualify, 7–10 go to the play-in (7v8, 9v10, then the loser of 7v8 vs the winner of 9v10), and best-of-7 series follow with home court to the better record.
 - It runs in about half a second.
 
@@ -560,4 +564,4 @@ Headshots and logos load straight from cdn.nba.com, are credited in the footer, 
 | Daily snapshots | `data/snapshots/<date>/` |
 | Work queue | `BACKLOG.md` (`/next` builds the top item) |
 | Run everything | `uv run nba update`, `uv run nba check`, `uv run nba site` |
-| Re-test a model | `uv run nba backtest`, `nba games fit`, `nba trade fit`, `nba shots`, `nba lineups`, `nba weekly` |
+| Re-test a model | `uv run nba backtest`, `nba games fit`, `nba games ratings`, `nba trade fit`, `nba shots`, `nba lineups`, `nba weekly` |

@@ -216,6 +216,23 @@ class Games(BaseModel):
     market: bool = True                       # show the sportsbook line (ESPN feed) as a reference
 
 
+class GameRatings(BaseModel):
+    """Team rating from game results (model/ratings.py): weighted ridge on margin per 100 possessions, adjusted for
+    opponents, recency and home / back-to-back, pulled toward carryover x last season's final rating.
+    Tuned on last season and tested on this one by `nba games ratings` (reports/game_ratings.md)."""
+    enabled: bool = False                      # True: the sim, Games page, props and trade machine use it
+    half_life_days: float | None = Field(30.0, gt=0)   # a game this many days old counts half (None = no decay)
+    lambda_games: float = Field(5.0, gt=0)     # ridge pull toward the prior, in games' worth of evidence
+    carryover: float = Field(0.0, ge=0, le=1)  # share of last season's final rating used as the prior
+    prior_season: str | None = None            # data/ref/games_<season>.parquet supplies last season's results
+    half_life_grid: list[float | None] = [10, 20, 30, 45, 60, 90, None]
+    lambda_grid: list[float] = [2, 3, 5, 8, 12, 20]
+    carryover_grid: list[float] = [0.0, 0.25, 0.5, 0.75]
+    tune_from_day: int = 14                    # walk-forward scoring starts this many days into the tuning season
+    carryover_tune_until: dt.date | None = None   # this season's games before this date pick the carryover
+    margin_sd: float = Field(12.0, gt=0)       # game margin SD tuned with the rating (replaces games.margin_sd when on)
+
+
 class Season(BaseModel):
     season: str
     bbref_year: int
@@ -234,6 +251,13 @@ class Season(BaseModel):
     site_check: SiteCheck = SiteCheck()
     trade: Trade | None = None
     games: Games | None = None
+    game_ratings: GameRatings = GameRatings()
+
+    def live_games(self) -> Games | None:
+        """The Games settings the live pages use: games.margin_sd gives way to the rating's own SD when it is on."""
+        if self.games is None or not self.game_ratings.enabled:
+            return self.games
+        return self.games.model_copy(update={"margin_sd": self.game_ratings.margin_sd})
     cloud_carry_forward: dict[str, list[str]] = {}
 
     @field_validator("tiers")

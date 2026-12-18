@@ -452,6 +452,14 @@ def trade_fit() -> None:
 games_app = typer.Typer(help="Games page: game odds and player props.")
 app.add_typer(games_app, name="games")
 
+def _register_ratings() -> None:
+    from nba.cli_ratings import pull_prev, ratings
+    games_app.command("pull-prev")(pull_prev)
+    games_app.command("ratings")(ratings)
+
+
+_register_ratings()
+
 
 def _team_snaps() -> dict[dt.date, pl.DataFrame]:
     from nba.clean.snapshot import snapshot_dates

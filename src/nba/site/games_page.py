@@ -53,7 +53,7 @@ def backtest_summary() -> dict | None:
 def games_payload(D) -> dict | None:
     from nba.model.games import team_inputs
     season = load_season()
-    cfg, trade = season.games, season.trade
+    cfg, trade = season.live_games(), season.trade
     if cfg is None or trade is None:
         return None
     outlook = load_weights().team_outlook

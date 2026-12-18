@@ -47,6 +47,18 @@ EXPLORE_FIELDS = {
 SHOT_FIELDS = ("xefg", "shot_selection", "shot_making")  # sent to JS in eFG percentage points
 
 
+def rating_note() -> str:
+    """One sentence on how team ratings are built, for Outlook and Methodology."""
+    g = load_season().game_ratings
+    if not g.enabled:
+        return "Rating = season net rating regressed toward average by games played, plus 15% recent form."
+    hl = "no recency weighting" if g.half_life_days is None else f"a game {g.half_life_days:g} days old counts half"
+    return (f"Rating = points per 100 possessions better than an average team, from every game's margin adjusted "
+            f"for the opponent and home court ({hl}), starting from {g.carryover:.0%} of last season's rating and "
+            f"pulled toward it by {g.lambda_games:g} games' worth of evidence. Tuned on 2025-26 and tested on every "
+            "2026-27 game, it beat the net-rating formula (reports/game_ratings.md).")
+
+
 # ---------------------------------------------------------------- helpers
 def chip(v: float | None, text: str) -> str:
     """0-100 score as a one-hue (blue) tinted chip; 90+ is marked elite (gold)."""
@@ -514,8 +526,8 @@ def page_outlook(D) -> list[dict]:
         ("team", "Team", ""), ("conference", "Conf", ""), ("sim_rating", "Rating", "signed"), ("proj_w", "Proj W", "1"),
         ("proj_l", "Proj L", "1"), ("w_p10", "W 10%", "int"), ("w_p90", "W 90%", "int"), ("playoff_pct", "Playoffs %", "1"),
         ("playin_pct", "Play-in %", "1"), ("finals_pct", "Finals %", "1"), ("title_pct", "Title %", "1")],
-        heat_cols={"playoff_pct"}, root=""), "Rating = season net rating regressed toward average by games played, plus "
-        "15% recent form. Each simulation also draws every team's true strength from its uncertainty.", wide=True)]
+        heat_cols={"playoff_pct"}, root=""), rating_note() + " Each simulation also draws every team's true strength "
+        "from its uncertainty.", wide=True)]
     fig = go.Figure()
     s2 = s.sort("proj_w")
     fig.add_trace(go.Scatter(x=s2["proj_w"], y=s2["team"], mode="markers", marker=dict(size=11, color=theme.BLUE,
@@ -618,11 +630,11 @@ def page_methodology(D) -> list[dict]:
             "out of sample on real changes in who played (injuries, rotations): between the two halves of the season "
             "so far it predicts the change in each team's margin with r ≈ 0.49 (reports/trade.md). Salaries: a "
             "simplified 125% + $250k matching check, shown as a warning only.</p>"), wide=False))
-    gc = load_season().games
+    gc = load_season().live_games()
     if gc is not None:
         secs.append(section("Games: odds and props", (
-            "<p>Each game's margin comes from the two teams' ratings (the season simulation's: net rating regressed "
-            "to the mean plus a little recent form), scaled by the expected pace, plus home court, minus "
+            f"<p>Each game's margin comes from the two teams' ratings (the season simulation's). {rating_note()} "
+            "The rating gap is scaled by the expected pace, plus home court, minus "
             f"{gc.b2b_points:g} points for a team on the second night of a back-to-back. Win probability = Φ(margin ÷ "
             f"{gc.margin_sd:g}). The total uses each offense against the other defense, both regressed toward the "
             "league average. Players ruled out on ESPN's injury report (Out, Doubtful) cost their team their "
@@ -753,7 +765,9 @@ def trade_payload(D) -> dict | None:
     return {
         "teams": [{"team": r["team"], "conf": r["conference"], "w": int(r["w"] or 0), "l": int(r["l"] or 0),
                    "rating": float(r["sim_rating"]), "sd": float(r["sim_rating_sd"])} for r in t.iter_rows(named=True)],
-        "sched": games, "cfg": {"coef": tw.win_pct_per_srs_point, "hca": tw.home_court_points, "seed": tw.seed},
+        "sched": games, "cfg": {"coef": tw.win_pct_per_srs_point, "hca": tw.home_court_points, "seed": tw.seed,
+                                # Phi(margin / sd) like the Games page while game_ratings is on (sim.py)
+                                **({"sd": season.game_ratings.margin_sd} if season.game_ratings.enabled else {})},
         "players": players, "sims": cfg.browser_sims,
         "C": {"repl": cfg.replacement_impact, "slope": cfg.net_per_impact, "pct": cfg.salary_match_pct,
               "cushion": cfg.salary_match_cushion},

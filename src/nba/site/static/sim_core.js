@@ -1,8 +1,8 @@
 /* Season simulation core for the trade machine: a port of nba.model.sim.simulate.
    T = {teams: [{team, conf, w, l, rating, sd}], sched: [[homeIdx, awayIdx], ...remaining games],
-        cfg: {coef, hca, seed}}. deltas = {team: rating change}. Each sim draws a "true" rating
+        cfg: {coef, hca, seed, sd?}}. deltas = {team: rating change}. Each sim draws a "true" rating
    ~ Normal(rating + delta, sd), plays the remaining schedule (p_home = 0.5 + coef * (rh - ra + hca), clipped
-   to [0.02, 0.98]), seeds each conference (top 6 in, 7-10 play-in), plays the bracket (best of 7, home court
+   to [0.02, 0.98]; with cfg.sd: Phi((rh - ra + hca) / cfg.sd), the Games page formula), seeds each conference (top 6 in, 7-10 play-in), plays the bracket (best of 7, home court
    to the better record) and the Finals. Every sim makes the same number of random draws whatever the ratings,
    so two runs with the same seed use common random numbers: before/after differ only by the trade.
    Shared by trade.html and tests/test_trade.py (run in node). */
@@ -23,7 +23,15 @@
       const u = Math.max(rand(), 1e-12), v = rand();
       return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
     };
-    const pHome = (rh, ra) => Math.min(0.98, Math.max(0.02, 0.5 + cfg.coef * (rh - ra + cfg.hca)));
+    const erf = x => {                          // Abramowitz-Stegun 7.1.26 (|error| < 1.5e-7)
+      const s = x < 0 ? -1 : 1, z = Math.abs(x), t = 1 / (1 + 0.3275911 * z);
+      const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+        t * Math.exp(-z * z);
+      return s * y;
+    };
+    const pHome = cfg.sd
+      ? (rh, ra) => 0.5 * (1 + erf((rh - ra + cfg.hca) / (cfg.sd * Math.SQRT2)))
+      : (rh, ra) => Math.min(0.98, Math.max(0.02, 0.5 + cfg.coef * (rh - ra + cfg.hca)));
     const play = (rh, ra) => rand() < pHome(rh, ra);                       // true = home wins
     const series = (rHi, rLo) => {                                         // 2-2-1-1-1, all 7 drawn
       let w = 0;

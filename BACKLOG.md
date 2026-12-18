@@ -20,7 +20,12 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   403/404 are no longer retried (408/429/5xx still are). Stale-site alarm: `nba watchdog` + watchdog.yml (12:34 and
   15:34 New York) opens one issue a day when a game day has no snapshot or gh-pages is older than 20 h.
   Timeouts on every workflow job. Also this session: rankings switched to mRAPM (see S14).
-- [ ] **S17 · M1 Game ratings v2**
+- [x] **S17 · M1 Game ratings v2** (2026-12-17). LIVE: ridge on margin per 100 (half-life 45 d, λ 3 games,
+  75% of last season's rating as prior), tuned on 2025-26 (`nba games pull-prev`), tested on 379 games of 2026-27:
+  log loss 0.6427 vs 0.6487, Brier 0.2236 vs 0.2287, picks right 65.4% vs 60.2% (better record 63.3%). Caveats:
+  December so far is worse (0.685 vs 0.659), the 80%+ bin is overconfident (87.5% predicted, 78.2% won), and the market
+  still beats both on 53 games. Sim now uses Φ(margin/12). Proposals (not applied): home edge +1.66 ± 0.40
+  (weights.yaml 2.0), b2b +2.01 ± 0.80 (season.yaml 1.5). reports/game_ratings.md.
   Goal: one team rating for games.py and sim.py: ridge on box-store margins adjusted for opponents and recency
   (fitted half-life), fitted home edge and rest buckets; the sim switches to Φ(margin/SD) like the Games page.
   Why: ratings are raw net rating × g/(g+20) + 15% last-10; test half picks right 57.1% vs 61.0% for "better

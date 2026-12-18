@@ -102,3 +102,27 @@ def test_js_matches_python_sim_on_latest_snapshot():
         assert js[tm]["proj_w"] == pytest.approx(r["proj_w"], abs=1.0), tm
         assert js[tm]["playoff_pct"] == pytest.approx(r["playoff_pct"], abs=4.0), tm
         assert js[tm]["title_pct"] == pytest.approx(r["title_pct"], abs=4.0), tm
+
+
+@needs_node
+def test_js_phi_matches_python_sim_on_a_toy_league():
+    """With cfg.sd both use the Games page formula Phi((rh - ra + hca) / sd) (game ratings on since 2026-12-17)."""
+    from nba.config import TeamOutlook
+    from nba.model.sim import simulate
+    T = toy_league()
+    T["cfg"]["sd"] = 12.0
+    # Python: sd per team = game_margin_sd / sqrt(g + regress) = 1.0 with g = 5 + 5 = 10, regress 15, margin sd 5
+    cfg = TeamOutlook(recent_form_weight=0.0, games=82, win_pct_per_srs_point=0.033, regress_games=15,
+                      home_court_points=2.0, game_margin_sd=5.0, sims=5000, seed=7)
+    teams = pl.DataFrame([{"team": t["team"], "conference": t["conf"], "games": 10, "w": 5, "l": 5, "net_rtg": 0.0,
+                           "last10_mov": 0.0, "game_rtg": t["rating"]} for t in T["teams"]])
+    codes = [t["team"] for t in T["teams"]]
+    sched = pl.DataFrame([{"home": codes[h], "away": codes[a], "status": 1} for h, a in T["sched"]])
+    py = {r["team"]: r for r in simulate(teams, sched, cfg, game_sd=12.0).teams.iter_rows(named=True)}
+    js = {r["team"]: r for r in run_js(T, sims=5000)}
+    lin = {r["team"]: r for r in run_js(toy_league(), sims=5000)}
+    assert abs(js["E0"]["proj_w"] - lin["E0"]["proj_w"]) > 0.5          # the sd branch really ran
+    for tm, r in py.items():
+        assert js[tm]["proj_w"] == pytest.approx(r["proj_w"], abs=0.6), tm
+        assert js[tm]["playoff_pct"] == pytest.approx(r["playoff_pct"], abs=4.0), tm
+        assert js[tm]["title_pct"] == pytest.approx(r["title_pct"], abs=3.0), tm

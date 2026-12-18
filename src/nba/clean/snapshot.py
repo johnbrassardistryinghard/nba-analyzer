@@ -37,7 +37,7 @@ SLIM_PLAYERS = [
 ]
 SLIM_TEAMS = [
     "team", "team_id", "name", "conference", "division", "games", "w", "l", "win_pct", "mov", "last10_mov",
-    "srs", "sos", "ortg", "drtg", "net_rtg", "pace", "efg_pct", "tov_pct", "orb_pct", "ftr",
+    "srs", "sos", "ortg", "drtg", "net_rtg", "game_rtg", "pace", "efg_pct", "tov_pct", "orb_pct", "ftr",
     "opp_efg_pct", "opp_tov_pct", "drb_pct", "ppg", "stl_pg", "blk_pg",
     "offense_score", "defense_score", "power_score", "offense_rank", "defense_rank", "power_rank",
     "payroll", "team_value", "team_surplus", "payroll_per_win", "payroll_rank", "surplus_rank",

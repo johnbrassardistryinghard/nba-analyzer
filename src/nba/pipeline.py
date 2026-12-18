@@ -224,6 +224,24 @@ def model(players_joined: pl.DataFrame, teams_joined: pl.DataFrame) -> tuple[pl.
     return players, teams
 
 
+def add_game_ratings(teams: pl.DataFrame, through: dt.date) -> pl.DataFrame:
+    """`game_rtg` (model/ratings.py) from the committed box store when season.yaml game_ratings is on; the sim,
+    Games page, props and trade machine then use it instead of the net-rating formula (sim.team_ratings)."""
+    season = load_season()
+    cfg = season.game_ratings
+    teams = teams.drop("game_rtg", strict=False)
+    if not cfg.enabled or season.games is None:
+        return teams
+    from nba.ingest.boxscores import load_box
+    from nba.model.ratings import live_ratings, load_prev_games
+    box = load_box(through)[1]
+    if box.height == 0:
+        return teams
+    r = live_ratings(box, teams["team"].to_list(), through, cfg, home=load_weights().team_outlook.home_court_points,
+                     b2b=season.games.b2b_points, prev_rows=load_prev_games(cfg.prior_season))
+    return teams.with_columns(pl.col("team").replace_strict(r, default=None, return_dtype=pl.Float64).alias("game_rtg"))
+
+
 def write_awards(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> str:
     """Award races → data/snapshots/<date>/awards.parquet. MIP uses last season from history (cached)."""
     from nba.model.awards import award_races
@@ -253,7 +271,9 @@ def run_sim(date: dt.date, teams: pl.DataFrame, schedule: pl.DataFrame) -> str:
     """Monte Carlo rest of season → data/snapshots/<date>/{sim,seeds}.parquet."""
     from nba.model.sim import simulate
     try:
-        res = simulate(teams, schedule, load_weights().team_outlook)
+        season = load_season()
+        sd = season.game_ratings.margin_sd if season.game_ratings.enabled else None   # Games page formula
+        res = simulate(teams, schedule, load_weights().team_outlook, game_sd=sd)
         d = paths.snapshots_dir() / date.isoformat()
         res.teams.write_parquet(d / "sim.parquet", compression="zstd")
         res.seeds.filter(pl.col("pct") > 0).write_parquet(d / "seeds.parquet", compression="zstd")
@@ -303,7 +323,7 @@ def write_games(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, table
     from nba.model.games import slate, team_inputs
     from nba.model.props import form_from_snapshot, player_form, tonight
     season = load_season()
-    cfg, trade = season.games, season.trade
+    cfg, trade = season.live_games(), season.trade
     if cfg is None or trade is None or "schedule" not in tables:
         return "skipped (no config or schedule)"
     try:
@@ -391,6 +411,7 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
             raise PipelineError(f"freshness check failed: {fr.message}")
 
     players, teams = model(players_j, teams_j)
+    teams = add_game_ratings(teams, through)
 
     failed = [k for k, v in ing.status.items()
               if k not in ("rapm", "darko", "espn") and (v.startswith("FAILED") or v.startswith("skipped"))]
@@ -445,6 +466,7 @@ def rescore(date: dt.date) -> RunSummary:
     players_j, teams_j = snapshot.read_joined(date)
     players, teams = model(players_j, teams_j)
     _, _, meta = snapshot.read_snapshot(date)
+    teams = add_game_ratings(teams, dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1)))))
     meta["rescored_at"] = dt.datetime.now()
     meta["small_sample_method"] = load_weights().reliability.small_sample_method
     snapshot.write_snapshot(date, players, teams, meta)
