@@ -1,0 +1,30 @@
+{
+  "snapshot_date": "2026-12-18",
+  "stats_through": "2026-12-17",
+  "coverage": "full",
+  "sources": {
+    "nba_stats": "ok (14 tables)",
+    "nba_live": "ok (1 tables)",
+    "bbref": "ok (4 tables)",
+    "pbpstats": "ok (2 tables)",
+    "csv_metrics": "ok (1 tables)",
+    "darko": "ok (1 tables), ratings through 2026-12-16",
+    "espn": "ok (2 tables)",
+    "rapm": "ok (398 games: 4 espn + 394 nba, lambda=2000)"
+  },
+  "freshness": "3 games from 2026-12-17 present",
+  "small_sample_method": "empirical_bayes",
+  "players": 499,
+  "qualified": 280,
+  "teams": 30,
+  "unmatched": 0,
+  "unmatched_pct_bbref": 0.0,
+  "network_calls": 23,
+  "cache_hits": 1,
+  "boxscores": "ok (+3 games)",
+  "shots": "ok (+3 games, 1 failed)",
+  "sim": "ok (0.4s)",
+  "lineups": "ok (1007 units)",
+  "awards": "ok (7 awards)",
+  "games": "ok (12 games, 336 props)"
+}
