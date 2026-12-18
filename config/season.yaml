@@ -41,6 +41,9 @@ win_drivers:
   formula_min_minutes: 250  # ... last-season minutes needed to train it
   formula_bootstrap: 200    # ... resamples for each weight's standard error
   formula_replace_stars: 60 # money.html 'Replace a star': the highest-paid qualified players with positive wins
+  formula_replace_position: group # ... every replacement plays the star's position: group = same main position G/F/C
+                            #     (default, 2026-12-18), overlap = shares any listed position (a G-F star takes G or F),
+                            #     any = no position rule
   formula_small_minutes: 100 # team evaluation fades players under this many minutes (ratings mostly noise)
   # Two-season, age-adjusted value (`nba wins surplus`, model/surplus.py; owner choices 2026-12-16)
   aging_first_season: 2005   # age curve: BBRef advanced pages from this season on (`nba wins pull-aging`)

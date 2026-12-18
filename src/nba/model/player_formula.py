@@ -165,16 +165,36 @@ def team_wins_check(p: pl.DataFrame, teams: pl.DataFrame, wins_per_point: float,
     return t.sort("pred_wins", descending=True), r
 
 
-def replace_star(p: pl.DataFrame, star_id: int, n: int = 3) -> list[dict]:
+def position_filter(p: pl.DataFrame, star: dict, match: str = "overlap") -> pl.Expr:
+    """Who may stand in for a star by position. overlap: shares at least one listed position with the star
+    ("G-F" shares with G, F, G-F, F-G, F-C); group: same G/F/C group; any: no rule. A star with no listed
+    position gets no rule; a candidate with none never matches a rule."""
+    if match == "any":
+        return pl.lit(True)
+    if match == "group":
+        g = star.get("pos_group")
+        return pl.lit(True) if not g or "pos_group" not in p.columns else pl.col("pos_group") == g
+    if match != "overlap":
+        raise ValueError(f"unknown position match {match!r} (overlap | group | any)")
+    pos = star.get("position")
+    if not pos or "position" not in p.columns:
+        return pl.lit(True)
+    mine = set(pos.split("-"))
+    return pl.col("position").str.split("-").list.eval(pl.element().is_in(list(mine))).list.any().fill_null(False)
+
+
+def replace_star(p: pl.DataFrame, star_id: int, n: int = 3, match: str = "any") -> list[dict]:
     """The movie's 'replace him in the aggregate': the cheapest one or two players (not on the star's team, both
-    with salary and positive wins pace) whose wins above replacement add up to at least the star's, for less
-    money. Wins above replacement add, so two 5-win players replace a 10-win star if their minutes come from the
-    bench. Returns up to n combos, cheapest first: {"ids", "names", "teams", "wins", "salary"}."""
+    with salary and positive wins pace, each matching the star's position under `match`, see position_filter)
+    whose wins above replacement add up to at least the star's, for less money. Wins above replacement add, so
+    two 5-win players replace a 10-win star if their minutes come from the bench. Returns up to n combos, cheapest
+    first: {"ids", "names", "teams", "pos", "wins", "salary"}."""
     s = p.filter(pl.col("player_id") == star_id).row(0, named=True)
     w0, s0 = s["pf_wins_pace"], s["salary"]
     c = p.filter((pl.col("player_id") != star_id) & (pl.col("team") != s["team"]) & pl.col("salary").is_not_null()
-                 & (pl.col("pf_wins_pace") > 0)).select("player_id", "name", "team", "pf_wins_pace",
-                                                         pl.col("salary").cast(pl.Float64))
+                 & (pl.col("pf_wins_pace") > 0) & position_filter(p, s, match))
+    c = c.select("player_id", "name", "team", "pf_wins_pace", pl.col("salary").cast(pl.Float64),
+                 (pl.col("position") if "position" in c.columns else pl.lit(None, pl.String)).alias("position"))
     if w0 is None or s0 is None or c.is_empty():
         return []
     ids, w, sal = c["player_id"].to_numpy(), c["pf_wins_pace"].to_numpy(), c["salary"].to_numpy()
@@ -183,6 +203,7 @@ def replace_star(p: pl.DataFrame, star_id: int, n: int = 3) -> list[dict]:
     ok = (w[i] + w[j] >= w0) & (sal[i] + sal[j] < s0)
     out += [((sal[a] + sal[b],), (a, b)) for a, b in zip(i[ok], j[ok], strict=True)]
     out.sort(key=lambda x: x[0][0])
-    names, teams = c["name"].to_list(), c["team"].to_list()
+    names, teams, pos = c["name"].to_list(), c["team"].to_list(), c["position"].to_list()
     return [{"ids": [int(ids[k]) for k in ks], "names": [names[k] for k in ks], "teams": [teams[k] for k in ks],
-             "wins": float(sum(w[k] for k in ks)), "salary": float(tot[0])} for tot, ks in out[:n]]
+             "pos": [pos[k] for k in ks], "wins": float(sum(w[k] for k in ks)), "salary": float(tot[0])}
+            for tot, ks in out[:n]]

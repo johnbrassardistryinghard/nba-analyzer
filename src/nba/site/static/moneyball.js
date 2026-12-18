@@ -68,11 +68,11 @@ MB.replace = function (list) {
   S.forEach((s, i) => { stars[s.id] = i; opt(sel, i, s.n + " (" + s.t + "), " + usd(s.sal)); });
   const draw = () => {
     const s = S[+sel.value]; if (!s) return;
-    let h = `<p class="mbline"><b>${s.n}</b> (${s.t}) adds <b>${sg(s.wins, 1)}</b> wins at full-season pace and is paid <b>${usd(s.sal)}</b>.</p>`;
-    if (!s.combos.length) h += "<p>No one or two players on other teams add as many wins for less money.</p>";
+    let h = `<p class="mbline"><b>${s.n}</b> (${s.t}${s.pos ? ", " + s.pos : ""}) adds <b>${sg(s.wins, 1)}</b> wins at full-season pace and is paid <b>${usd(s.sal)}</b>.</p>`;
+    if (!s.combos.length) h += `<p>No one or two players on other teams${s.pos ? " at the same position" : ""} add as many wins for less money.</p>`;
     else h += `<div class="mbreps">` + s.combos.map((c, k) =>
       `<div class="card mbrep"><div class="k">Option ${k + 1}</div><div class="v">${c.names.map((n, i) =>
-        `<a href="#" data-pid="${c.ids[i]}">${n}</a> <span class="muted">${c.teams[i]}</span>`).join(" + ")}</div>` +
+        `<a href="#" data-pid="${c.ids[i]}">${n}</a> <span class="muted">${c.teams[i]}${c.pos && c.pos[i] ? " " + c.pos[i] : ""}</span>`).join(" + ")}</div>` +
       `<div class="s">${sg(c.wins, 1)} wins for ${usd(c.salary)}, saving <b class="pos">${usd(s.sal - c.salary)}</b></div></div>`).join("") + `</div>`;
     $("mbrep").innerHTML = h;
   };

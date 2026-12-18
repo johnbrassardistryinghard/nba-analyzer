@@ -190,11 +190,12 @@ REPLACE_HTML = """<div id="mb-replace"></div>
 <script>MB.replace(%(data)s);</script>"""
 
 
-def replace_section(p: pl.DataFrame, n_stars: int) -> str:
+def replace_section(p: pl.DataFrame, n_stars: int, match: str = "group") -> str:
     q = p.filter(pl.col("qualified") & pl.col("salary").is_not_null() & pl.col("pf_wins_pace").is_not_null())
     stars = q.filter(pl.col("pf_wins_pace") > 0).sort("salary", descending=True).head(n_stars)
     data = [{"id": r["player_id"], "n": r["name"], "t": r["team"], "sal": r["salary"], "wins": _r(r["pf_wins_pace"]),
-             "combos": [c | {"wins": _r(c["wins"])} for c in replace_star(q, r["player_id"], n=3)]}
+             "pos": r.get("position") if match != "any" else None,
+             "combos": [c | {"wins": _r(c["wins"])} for c in replace_star(q, r["player_id"], n=3, match=match)]}
             for r in stars.iter_rows(named=True)]
     return REPLACE_HTML % {"data": _js(data)}
 
@@ -260,11 +261,17 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
     secs.append(section("Player board: the formula, player by player", board,
                         "Choose a player to see each stat against the league average, the points it adds, and the "
                         "wins and dollars that follow. Players are ordered by wins added.", wide=True))
-    secs.append(section("Replace a star cheaply", replace_section(p, wd.formula_replace_stars),
+    pos_rule = {"overlap": "Every replacement plays the star's position (a guard-forward can be replaced by "
+                           "guards or forwards). ",
+                "group": "Every replacement plays the star's main position, guard, forward or center (the first "
+                         "position listed decides, so a forward-center counts as a forward). "}
+    secs.append(section("Replace a star cheaply",
+                        replace_section(p, wd.formula_replace_stars, wd.formula_replace_position),
                         "The film's 'replace him in the aggregate' idea: the cheapest one or two players on other "
-                        "teams whose wins add up to the star's. Wins over bench players add up, so this works if "
-                        "their minutes come from the bench, not from each other. Ignores fit, position and "
-                        "whether the trade is possible. Tap a name to see that player's formula.", wide=True))
+                        "teams whose wins add up to the star's. " + pos_rule.get(wd.formula_replace_position, "") +
+                        "Wins over bench players add up, so this works if their minutes come from the bench, not "
+                        "from each other. Ignores fit and whether the trade is possible. Tap a name to see that "
+                        "player's formula.", wide=True))
     tw, r = team_wins_check(p, D["teams"], wpp, m.wins_intercept)
     if tw.height > 2:
         secs.append(section("Team evaluation: who adds wins and who costs them", team_section(tw, D["teams"]),

@@ -114,3 +114,22 @@ def test_player_drivers() -> None:
     a, b = d.row(0, named=True), d.row(1, named=True)
     assert (a["best_piece"], a["best_w"]) == ("ast36", 1.5) and (a["worst_piece"], a["worst_w"]) == ("defense", -1.0)
     assert b["best_piece"] == "ast36" and b["worst_piece"] is None and b["worst_w"] is None
+
+
+def test_replace_star_position_match() -> None:
+    # Star S is a center (C, 10 wins, $40M). A (G) alone would do it cheapest; position rules decide who may.
+    p = pl.DataFrame({"player_id": [1, 2, 3, 4, 5], "name": list("SABCD"),
+                      "team": ["X", "Y", "Y", "Z", "Z"], "position": ["C", "G", "F-C", "C", "F"],
+                      "pos_group": ["C", "G", "F", "C", "F"],
+                      "pf_wins_pace": [10.0, 11.0, 6.0, 5.0, 4.0],
+                      "salary": [40e6, 5e6, 8e6, 6e6, 1e6]})
+    # no rule: guard A alone ($5M) is cheapest, then F+C... pairs under $40M with >= 10 wins
+    assert pf.replace_star(p, 1, n=1)[0]["names"] == ["A"]
+    # overlap: F-C (B) and C (C) fit, A (G) and D (F) don't; B+C = 11 wins for $14M
+    out = pf.replace_star(p, 1, n=3, match="overlap")
+    assert [o["names"] for o in out] == [["B", "C"]] and out[0]["pos"] == ["F-C", "C"]
+    # group: only C (5 wins) is in group C, short of 10 wins alone and with no partner
+    assert pf.replace_star(p, 1, n=3, match="group") == []
+    # a star with no listed position gets no rule
+    q = p.with_columns(pl.when(pl.col("player_id") == 1).then(None).otherwise(pl.col("position")).alias("position"))
+    assert pf.replace_star(q, 1, n=1, match="overlap")[0]["names"] == ["A"]

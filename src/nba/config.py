@@ -134,6 +134,7 @@ class WinDriversCfg(BaseModel):
     formula_min_minutes: float = 250  # last-season minutes needed to train the player formula
     formula_bootstrap: int = 200      # resamples for the formula weights' standard errors
     formula_replace_stars: int = 60   # money.html replace-a-star: highest-paid qualified players with wins > 0
+    formula_replace_position: str = "group"  # replace-a-star position match: group | overlap | any
     formula_small_minutes: float = 100.0  # team evaluation fades players under this many minutes
     aging_first_season: int = 2005    # age curve (`nba wins pull-aging`): first BBRef season pulled
     aging_min_minutes: float = 250    # ... both seasons of a pair need this many minutes

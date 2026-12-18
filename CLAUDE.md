@@ -165,7 +165,8 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       (`nba wins formula`, model/player_formula.py, win_drivers.yaml `player_formula`; box-score offense fitted to
       RAPM O + RAPM D) and Moneyball page v3 (site/money_page.py + static/moneyball.js; falls back to the S15 page if
       the formula is missing). Team evaluation (`money.html#t=<ABBR>`: who adds and costs wins, best/worst stat) and
-      replace-a-star (`#s=<id>`, season.yaml `formula_replace_stars`) sit under the board. site.css and moneyball.js
+      replace-a-star (`#s=<id>`, season.yaml `formula_replace_stars`; replacements match the star's main position G/F/C,
+      `formula_replace_position` group | overlap | any, owner ask 2026-12-18) sit under the board. site.css and moneyball.js
       load with ?v=<hash> (Pages caches 10 min). The branch also carries the preview workflow (preview.yml, site/preview.py).
       Story (owner video plan): `nba wins surplus` (model/surplus.py, win_drivers.yaml `surplus`, reports/surplus.md):
       two seasons (a minute now counts 2x last season's), pulled toward a typical player by k minutes (fitted 1995),
