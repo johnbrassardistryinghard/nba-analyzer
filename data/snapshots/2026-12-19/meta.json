@@ -1,0 +1,45 @@
+{
+  "snapshot_date": "2026-12-19",
+  "stats_through": "2026-12-18",
+  "coverage": "partial",
+  "sources": {
+    "nba_stats": "skipped (not cloud-safe)",
+    "nba_live": "ok (1 tables), schedule from ESPN (cdn.nba.com failed)",
+    "bbref": "ok (4 tables)",
+    "pbpstats": "ok (2 tables)",
+    "csv_metrics": "ok (no data for this mode)",
+    "darko": "ok (1 tables), ratings through 2026-12-17",
+    "espn": "ok (2 tables)",
+    "rapm": "ok (409 games: 15 espn + 394 nba, lambda=2000; ESPN +11, 1 failed)"
+  },
+  "freshness": "12 games from 2026-12-18 present",
+  "small_sample_method": "empirical_bayes",
+  "players": 499,
+  "qualified": 280,
+  "teams": 30,
+  "unmatched": 0,
+  "unmatched_pct_bbref": 0.0,
+  "network_calls": 10,
+  "cache_hits": 0,
+  "boxscores": "ok (+12 games)",
+  "shots": "ok (+12 games, 1 failed); zones from ESPN (409 games)",
+  "carried_forward": {
+    "from": "2026-12-18",
+    "columns": [
+      "position",
+      "height",
+      "draft_year",
+      "draft_number",
+      "is_rookie",
+      "clutch_min",
+      "clutch_pts",
+      "clutch_pm",
+      "team.orb_pct",
+      "team.drb_pct"
+    ]
+  },
+  "sim": "ok (0.2s)",
+  "lineups": "ok (1008 units)",
+  "awards": "ok (7 awards)",
+  "games": "ok (4 games, 108 props)"
+}
