@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><!-- nba-preview --><meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[Preview] Head-to-Head · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="stylesheet" href="site.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body><!-- nba-preview --><div style="position:sticky;top:0;z-index:9999;background:#f5b301;color:#111;font:600 13px/1.4 Inter,system-ui,sans-serif;padding:6px 12px;text-align:center">Preview of branch <code>claude/project-thread-hq31xc</code> @ a4de932: not the live site. <a href="https://johnbrassardistryinghard.github.io/nba-analyzer/" style="color:#111;text-decoration:underline">Open the live site</a></div>
+<header class="top">
+  <a class="brand" href="index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav><a href="index.html" class="">Dashboard</a><a href="thisweek.html" class="">This Week</a><a href="games.html" class="">Games</a><a href="team.html" class="">My Team</a><a href="players.html" class="">Players</a><a href="weights.html" class="">Weights</a><a href="value.html" class="">Value</a><a href="money.html" class="">Money</a><a href="roles.html" class="">Roles</a><a href="awards.html" class="">Awards</a><a href="teams.html" class="">Teams</a><a href="outlook.html" class="">Outlook</a><a href="trade.html" class="">Trade</a><a href="quadrants.html" class="">Quadrants</a><a href="explore.html" class="">Explore</a><a href="h2h.html" class="on">Compare</a><a href="methodology.html" class="">Methodology</a></nav>
+  <span class="live"><i></i>Thru Dec 14</span>
+</header>
+<div class="banner">Cloud refresh: box scores are current; position and clutch as of 2026-12-13.</div>
+<main>
+<div class="pagehead"><div class="kicker">Pick any two players</div><h1>Head-to-Head</h1></div>
+
+<div class="controls">
+  <input list="names" id="a" placeholder="Player A"><span class="muted">vs</span><input list="names" id="b" placeholder="Player B">
+  <datalist id="names"></datalist>
+</div>
+<div class="matchup" id="matchup"></div>
+<section class="wide"><h2 id="verdict"></h2><div class="tablewrap"><table class="data h2h" id="htable"><tbody></tbody></table></div>
+<div id="sw" class="two"></div><div id="warn" class="warn"></div>
+<div id="pctplot" style="height:640px"></div></section>
+
+</main>
+<footer>Updated Dec 15, 2026 13:42 · stats through 2026-12-14 · 0 games added · coverage: partial · <a href="methodology.html">Methodology</a>
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="site.js"></script>
+<script src="data/players.js"></script><script>NBA.h2hPage();</script>
+</body>
+</html>
