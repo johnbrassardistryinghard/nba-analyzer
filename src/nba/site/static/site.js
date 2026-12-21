@@ -302,6 +302,8 @@
       d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}); };
     const roster = {}; G.roster.forEach(p => { (roster[p.t] = roster[p.t] || []).push(p); });
     const byKey = Object.fromEntries(G.roster.map(p => [p.k, p]));
+    const PREV = new Set(G.previews || []);
+    const prevLink = id => PREV.has(id) ? `<a class="wbtn" href="games/${encodeURIComponent(id)}.html">Preview</a>` : "";
     const outToday = new Set(Object.values(G.injuries).flat().filter(r => r.out && r.k).map(r => r.k));
     const d0 = new Date(G.date + "T12:00:00");
     $("gnote").textContent = `${d0.toLocaleDateString([], {weekday: "long", month: "short", day: "numeric"})} · ` +
@@ -335,7 +337,7 @@
         `<div class="gl"><span class="k">Model</span><span><b>${favLine(g.h, g.a, m)}</b></span><span>Total <b>${g.total.toFixed(1)}</b></span>` +
         `<span>${esc(g.h)} ${pct(g.p)}</span></div>${mk}` +
         (inj || healthy ? `<div class="ginj">${inj}${healthy}</div>` : "") +
-        `<div class="gbtn">${nprops ? `<button class="wbtn" data-props="${esc(g.id)}">Player props ▾</button>` : ""}` +
+        `<div class="gbtn">${prevLink(g.id)}${nprops ? `<button class="wbtn" data-props="${esc(g.id)}">Player props ▾</button>` : ""}` +
         `<button class="wbtn" data-mt="${esc(g.a)}@${esc(g.h)}"${g.b2bh ? ' data-bh="1"' : ""}${g.b2ba ? ' data-ba="1"' : ""}>Matchup tool</button></div>` +
         `<div class="gprops" id="gp-${esc(g.id)}" hidden></div></div>`;
     }
@@ -457,7 +459,7 @@
         `<span class="${P.ok ? "pos" : "neg"}">${P.ok ? "✓" : "✗"} winner</span><span class="muted">margin off by ${P.err.toFixed(1)}</span></div>` : "";
       return `<div class="gc card rc" id="r-${esc(g.id)}" style="--th:${tcolor(g.h)};--ta:${tcolor(g.a)}"><div class="gtop">${side(g.a, g.sa, !hw)}` +
         `<div class="gmid">${showDay ? `<span class="muted">${fmtDay(g.d)}</span>` : ""}<span class="at">@</span><span class="muted">Final${ot ? (ot === 1 ? "/OT" : `/${ot}OT`) : ""}</span></div>` +
-        `${side(g.h, g.sh, hw)}</div>${ls}${pk}<div class="gbtn"><button class="wbtn" data-box="${esc(g.id)}">Box score ▾</button></div>` +
+        `${side(g.h, g.sh, hw)}</div>${ls}${pk}<div class="gbtn"><button class="wbtn" data-box="${esc(g.id)}">Box score ▾</button>${prevLink(g.id)}</div>` +
         `<div class="gprops" id="bx-${esc(g.id)}" hidden></div></div>`;
     }
     function boxTable(B, gid, t) {
@@ -518,16 +520,9 @@
       $("results").querySelector(".rctl").hidden = true;
     }
 
-    // ---- track record
-    const R = G.record, B = G.backtest;
+    // ---- walk-forward backtest note (the live report card above it is rendered server-side)
+    const B = G.backtest;
     let rec = "";
-    if (R && R.n) {
-      const M = R.market;
-      rec += `<div class="cards"><div class="card"><div class="k">Live since ${esc(R.first)}</div><div class="v">${R.n}</div><div class="s">games scored</div></div>` +
-        `<div class="card"><div class="k">Picks right</div><div class="v">${pct(R.accuracy)}</div><div class="s">Brier ${R.brier.toFixed(3)}</div></div>` +
-        `<div class="card"><div class="k">Margin error</div><div class="v">${R.margin_mae.toFixed(1)}</div><div class="s">points per game${M ? ` · market ${M.margin_mae_mkt.toFixed(1)}` : ""}</div></div>` +
-        (M ? `<div class="card"><div class="k">Closer than the market</div><div class="v">${M.spread_closer}–${M.spread_mkt_closer}</div><div class="s">on the margin · totals ${M.total_closer}–${M.total_mkt_closer}</div></div>` : "") + "</div>";
-    } else rec += `<p class="muted">The live record starts with the first stored slate: games are scored the morning after they finish, against the market line stored before tip-off.</p>`;
     if (B && B.games) {
       const g = B.games;
       rec += `<p class="cap">Backtest (every game predicted from the snapshot of its own day; scored on the ${g.n_test} games from ${esc(g.split)} to ${esc(g.last)}, no injury data): ` +

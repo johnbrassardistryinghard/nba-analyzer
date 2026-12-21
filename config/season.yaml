@@ -98,6 +98,13 @@ site_check:            # docs/ must pass this before anything is published (src/
   required_files: [site.css, site.js, search_core.js, data/players.js, data/studio.js, data/search.js]
   max_pages_age_hours: 20       # `nba watchdog` (watchdog.yml): a game day with an older gh-pages publish alarms
 
+feed:                  # docs/feed.xml (RSS): Monday posts + game previews (src/nba/site/preview_pages.py)
+  url: "https://johnbrassardistryinghard.github.io/nba-analyzer/"
+  title: "NBA Season Analyzer"
+  preview_days: 3       # previews of the last 3 days of games (today included)
+  max_items: 60
+  form_games: 10        # previews show each team's last 10 results
+
 trade:
   impact_col: impact_ensemble
   replacement_impact: -0.98  # `nba trade fit` 2026-12-09: minutes-weighted impact outside each top 9

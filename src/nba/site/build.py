@@ -989,8 +989,12 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     from nba.site.games_page import games_payload
     gp = games_payload(D)
     from nba.site.boxscore_pages import key_map, results_index, write_box_files
+    from nba.site.preview_pages import build_previews, card_html, preview_data, write_feed
+    P = preview_data(D)
+    preview_ids = set(P["games"]["game_id"].to_list()) if P["games"].height else set()
     if gp is not None:
         gp["results"] = results_index(D["box_t"], D["preds"])
+        gp["previews"] = sorted(preview_ids)
     write_box_files(out, D["box_p"], D["box_t"], key_map(D["players"]))
     (out / "data" / "games.js").write_text(
         f"window.GAMES_DATA={json.dumps(gp, separators=(',', ':'), default=str) if gp else 'null'};", encoding="utf-8")
@@ -1034,12 +1038,17 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
         (out / fname).write_text(env.get_template("page.html").render(
             root="", nav=NAV, active=fname, title=title, sections=fn(D), footer=footer, banner=banner,
             updated=updated, kicker=kickers.get(fname, "")), encoding="utf-8")
+    from nba.model.report_card import summarize_props
+    card = card_html(P["picks"], summarize_props(P["prop_rows"], load_season().games.dispersion)
+                     if P["prop_rows"].height else None, preview_ids)
+    previews = build_previews(D, env, out, footer, updated, banner, NAV, P)
+    write_feed(out, previews, D["date"])
     for fname, title in (("players.html", "Player Rankings"), ("explore.html", "Explore"),
                          ("h2h.html", "Head-to-Head"), ("weights.html", "Weights Studio"),
                          ("trade.html", "Trade Machine"), ("games.html", "Games")):
         (out / fname).write_text(env.get_template(fname).render(
             root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
-            kicker=kickers.get(fname, ""), absence_note=absence_note()), encoding="utf-8")
+            kicker=kickers.get(fname, ""), absence_note=absence_note(), card=card), encoding="utf-8")
     player_pages(D, env, out, footer, updated)
     build_posts(env, out, footer, updated, banner, NAV)
     from nba.site.team_pages import build_team_pages

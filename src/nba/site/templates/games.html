@@ -26,7 +26,12 @@
   <div class="tcols" id="mcols"></div>
   <p class="cap">Tick a player to sit him: {{ absence_note }}. Today's injury report is ticked in for you.</p>
 </section>
-<section class="wide"><h2>Track record</h2><div id="grec"></div></section>
+<section class="wide" id="card"><h2>Report card</h2>{{ card | safe }}
+  <p class="cap">Every pick and prop above was frozen before tip-off and is graded against the ESPN box score. Brier and
+    log loss: lower is better (a coin flip scores 0.250 and 0.693). "Side vs the market line": where our spread and the
+    sportsbook's differ by at least half a point, whether our side covered the sportsbook line. A few weeks of games is
+    a small sample: see reports/report_card.md.</p>
+  <div id="grec"></div></section>
 <p class="cap">Analysis for fun, not betting advice. Win probability = Φ(margin ÷ <span id="gsd">the game SD</span>): the model's margin from
   team ratings (game results blended with each roster's players; see Methodology), pace, home court and back-to-backs, minus
   players ruled out on ESPN's injury report. The market line (when shown) is the sportsbook line ESPN publishes,

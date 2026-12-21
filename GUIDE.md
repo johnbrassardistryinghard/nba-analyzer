@@ -224,7 +224,8 @@ These are percentiles among the 30 teams.
 |---|---|---|
 | **Dashboard** | Top players and teams, this week's biggest risers, headline numbers | Today's scores and simulation |
 | **This Week** | Risers and fallers in Best Player score, team movers, changes in playoff/title odds, award-race moves, headlines; an archive of Monday posts | Today's snapshot vs the latest one at least 7 days older. Only players ranked in the top 150 count (deep-bench swings are noise). Each Monday's post is frozen as published. |
-| **Games** | Tonight's games: win %, spread, total, projected score, the sportsbook line, who's out; player props; a matchup tool; a live track record | [5.5](#55-game-odds-games-page) and [5.6](#56-player-props-games-page) |
+| **Games** | Tonight's games: win %, spread, total, projected score, the sportsbook line, who's out; player props; a matchup tool; past results with box scores; a report card grading every stored pick and prop | [5.5](#55-game-odds-games-page), [5.6](#56-player-props-games-page) and [5.12](#512-game-previews-and-the-report-card) |
+| **Game previews** | One page per game (`games/<id>.html`, linked from slate and result cards and team game logs): the pick against the market, who's out and what it costs, form, season series, tale of the tape, props; once final, the result and each prop's actual line | [5.12](#512-game-previews-and-the-report-card) |
 | **My Team** | Pick a team (remembered in your browser) and open its page | Team pages are described below |
 | **Team pages** | Record and projection, net rating, offense/defense ranks, playoff/title odds; best players; who carries the load; payroll and bargains; lineups (most-used units, best units on paper, closing lineups); shot profile; a link to the trade machine | Combines the player model, simulation, Moneyball, lineups and shot quality |
 | **Players** | Every player, sortable and filterable, with all scores | Player model |
@@ -431,6 +432,31 @@ The zones come from stats.nba.com shot locations on local runs. On cloud runs th
 
 ---
 
+### 5.12 Game previews and the report card
+
+**Previews.** Every game whose prediction was stored on its own morning gets a page, and so does today's slate. The
+page is rebuilt from that morning's frozen files (`snapshots/<date>/games, injuries, props, teams`), so a past
+game shows exactly what we said before tip-off. Form and season series come from the ESPN box store, counting only
+games before this one; the game itself is added to the series once final.
+
+**Model vs market.** When the sportsbook line is stored, the preview says how far apart the two are: "The model likes
+BOS by 2.0 points more than the market". Within half a point they "agree".
+
+**Report card (Games page).** Every stored pick and prop is graded against the box score.
+- Picks: picks right, Brier, log loss, and margin and total error.
+- Against the market: whose margin was closer, Brier on the moneyline, and "side vs the market line". That last one
+  is whether our side covered the sportsbook spread, in games where the two lines differ by at least 0.5.
+- Props: error against the stored season average, the share inside the 80% range, and Brier of P(over) at the
+  page's default line, floor(season average) + 0.5.
+- Players who did not take the floor are counted, not graded. Props are listed for everyone with enough games who
+  is not ruled out, so many of them are deep bench players.
+- `nba games card` writes the same numbers to `reports/report_card.md`.
+- It is a live sample of a few weeks. The walk-forward backtests cover far more games, and settings are chosen on
+  those, never on this card.
+
+**RSS.** `feed.xml` lists the Monday posts and the last 3 days of previews and finals (season.yaml `feed`). Every
+page links it in its footer.
+
 ## 6. Awards
 
 | Award | Score | Eligibility |
@@ -511,6 +537,7 @@ Every predictive model is tested on data it did not see. Full tables are in `rep
 | **Game win probability** | 154 games (Nov 15 – Dec 8), each predicted from that morning's data | Brier **0.228** vs 0.233 ("better record wins") and 0.251 ("home team always") | Beats simple baselines. Calibration bins line up within noise. Margin error 12.7 points vs 13.4 for "pick'em". |
 | **Game totals** | Same games | Average miss 15.2 vs 15.4 for the league-average total | Close to no skill: totals are hard |
 | **Player props** | 2,495 player-games, walk-forward | PTS miss 4.50 vs 4.51 for the season average; similar for REB/AST/3PM/PRA | About level with the season average. The 80% ranges cover 81–93%. |
+| **Live report card** | Stored picks and props, graded the morning after (from 2026-12-10) | 72 games: picks right 62.5%, Brier 0.234 vs the market's 0.239; 1,507 props: PTS miss 4.44 vs 4.47 for the season average, 83% inside the 80% range | Behaves like the backtests. Too few games to judge against the market. |
 | **Trade value** | Impacts frozen at mid-season; did changes in who played predict changes in margin? | r = **0.49**; error 5.65 vs 6.20 for "no change" | Captures direction and rough size |
 | **RAPM from ESPN (cloud)** | Same 339 games from both sources; fit on games before Nov 14, scored on the rest | RAPM r **0.996** with the stats.nba.com version; out-of-sample error 4955.8 (ESPN) vs 4956.4 (stats.nba.com) vs 4963.9 (league average) | ESPN stints are a faithful stand-in, so cloud days keep RAPM fresh |
 | **Lineups** | First half → second half | 5-man: r 0.35 (RAPM-based) vs 0.29 (raw net) | That is why team pages rank units by expected net |
@@ -581,4 +608,4 @@ Headshots and logos load straight from cdn.nba.com, are credited in the footer, 
 | Daily snapshots | `data/snapshots/<date>/` |
 | Work queue | `BACKLOG.md` (`/next` builds the top item) |
 | Run everything | `uv run nba update`, `uv run nba check`, `uv run nba site` |
-| Re-test a model | `uv run nba backtest`, `nba games fit`, `nba games ratings`, `nba games strength`, `nba trade fit`, `nba shots`, `nba lineups`, `nba weekly` |
+| Re-test a model | `uv run nba backtest`, `nba games fit`, `nba games ratings`, `nba games strength`, `nba games card`, `nba trade fit`, `nba shots`, `nba lineups`, `nba weekly` |

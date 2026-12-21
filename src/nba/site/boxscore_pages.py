@@ -183,7 +183,8 @@ def team_log_html(log: pl.DataFrame, top: pl.DataFrame, team: str, preds: dict[s
         if pr:
             p_team = pr["p_home"] if r["home"] else 1 - pr["p_home"]
             right = (p_team >= 0.5) == r["win"]
-            pick = f'{100 * p_team:.0f}% <span class="{"pos" if right else "neg"}">{"✓" if right else "✗"}</span>'
+            pick = f'<a href="{root}games/{html.escape(r["game_id"])}.html" title="Game preview">' \
+                f'{100 * p_team:.0f}%</a> <span class="{"pos" if right else "neg"}">{"✓" if right else "✗"}</span>'
         d = r["game_date"]
         opp = ("vs " if r["home"] else "@ ") + team_cell(r["opp"], root)
         rows.append(

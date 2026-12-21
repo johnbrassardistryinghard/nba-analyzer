@@ -48,8 +48,8 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
 - uv run nba wins pull|fit|value|skills|formula|surplus|pull-aging   # win drivers (four factors → net rating), player skill wins, salary prices
-- uv run nba games pull-prev|ratings|strength   # last season's results ; game ratings tune + test → reports/game_ratings.md ;
-  player-based strength + blend weights → reports/team_strength.md
+- uv run nba games pull-prev|ratings|strength|card   # last season's results ; game ratings tune + test → reports/game_ratings.md ;
+  player-based strength + blend weights → reports/team_strength.md ; stored picks + props graded → reports/report_card.md
 - uv run nba box                # pull ESPN box scores + shot zones for finals missing from the stores (update does this too)
 - uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history [--latest]|migrate [--rebuild]|espn-compare|prior|prior-test ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
@@ -199,5 +199,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       `team_strength`, weights fitted walk-forward). OOS 392 games: sim view log loss 0.6227 vs 0.6375; Games view
       (who played) 0.6197 vs 0.6317 for the old absence rule (December: old rule better). Games page absences = roster
       change (strength_absences; games_core.js strengthAdj mirrors, node-tested). Lineups keep pure RAPM (mRAPM no better).
+- [x] S20 F2 (2026-12-20): game previews docs/games/<id>.html for every own-day stored prediction + today's slate
+      (site/preview_pages.py; rebuilt from that morning's frozen games/injuries/props/teams + box store form/series),
+      Games page "Report card" (model/report_card.py: picks and props graded against the box store; replaces the CDN
+      track record), `nba games card`, docs/feed.xml RSS (season.yaml `feed`; site check parses it).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

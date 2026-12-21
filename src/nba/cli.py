@@ -557,6 +557,28 @@ def games_today(date: str = typer.Option(None, help="Snapshot date (default late
     console.print(t)
 
 
+@games_app.command("card")
+def games_card(write: bool = typer.Option(True, help="Write reports/report_card.md.")) -> None:
+    """Grade the stored pre-game picks and props against the ESPN box store -> reports/report_card.md."""
+    from nba.clean.snapshot import read_history
+    from nba.config import load_season
+    from nba.ingest.boxscores import load_box
+    from nba.model import report_card as rc
+    box_p, box_t = load_box()
+    picks = rc.summarize_picks(rc.grade_picks(read_history("games"), box_t))
+    props = rc.summarize_props(rc.prop_rows(read_history("props"), box_p, box_t), load_season().games.dispersion)
+    md = rc.report(picks, props, dt.date.today())
+    if picks:
+        console.print(f"picks: {picks['n']} games, right {picks['accuracy']:.1%}, Brier {picks['brier']:.4f}, "
+                      f"log loss {picks['logloss']:.4f}")
+    if props:
+        console.print(f"props: {props['n']} player-games graded, {props['n_dnp']} did not play")
+    if write:
+        out = paths.root() / "reports" / "report_card.md"
+        out.write_text(md, encoding="utf-8")
+        console.print(f"→ {out}")
+
+
 def _shots_espn(src, today: dt.date, start: dt.date, split: dt.date, end: dt.date, sq) -> None:
     from nba.clean.join import teams_ref
     from nba.ingest.shots_espn import load_shots

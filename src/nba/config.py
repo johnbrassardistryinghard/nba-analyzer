@@ -191,6 +191,15 @@ class SiteCheck(BaseModel):
     max_pages_age_hours: float = 20.0                        # `nba watchdog`: gh-pages older than this alarms
 
 
+class Feed(BaseModel):
+    """docs/feed.xml (RSS 2.0): Monday posts and recent game previews (site/preview_pages.py)."""
+    url: str = "https://johnbrassardistryinghard.github.io/nba-analyzer/"   # live site root, ends with /
+    title: str = "NBA Season Analyzer"
+    preview_days: int = Field(3, ge=0)      # previews of games from the last N days (today included)
+    max_items: int = Field(60, ge=1)
+    form_games: int = Field(10, ge=1)       # previews: last N results per team
+
+
 class Trade(BaseModel):
     impact_col: str = "impact_ensemble"   # per-100 player impact summed into team strength
     replacement_impact: float             # impact of the minutes a trade frees / absorbs (from `nba trade fit`)
@@ -266,6 +275,7 @@ class Season(BaseModel):
     weekly: Weekly | None = None
     boxscores: Boxscores | None = None
     site_check: SiteCheck = SiteCheck()
+    feed: Feed = Feed()
     trade: Trade | None = None
     games: Games | None = None
     game_ratings: GameRatings = GameRatings()

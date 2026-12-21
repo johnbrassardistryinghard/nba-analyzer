@@ -26,6 +26,14 @@ def check_docs(docs: Path, nav_pages: list[str], n_players: int, cfg: SiteCheck)
         f = docs / rel
         if not f.exists() or f.stat().st_size == 0:
             problems.append(f"{rel} is missing or empty")
+    feed = docs / "feed.xml"
+    if feed.exists():
+        import xml.etree.ElementTree as ET
+        try:
+            if ET.parse(feed).getroot().find("channel") is None:
+                problems.append("feed.xml has no channel")
+        except ET.ParseError as exc:
+            problems.append(f"feed.xml does not parse ({exc})")
     teams = len(list((docs / "teams").glob("*.html")))
     if teams < cfg.min_team_pages:
         problems.append(f"{teams} team pages (need {cfg.min_team_pages})")

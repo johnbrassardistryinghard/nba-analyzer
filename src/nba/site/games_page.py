@@ -1,4 +1,5 @@
-"""Games page payload (docs/data/games.js): today's slate, injuries, player props, matchup-tool inputs, track record.
+"""Games page payload (docs/data/games.js): today's slate, injuries, player props, matchup-tool inputs, preview ids
+(the report card is rendered server-side by site/preview_pages.py).
 
 Everything here is read from the snapshot (games/injuries/props.parquet frozen before tip-off by the daily update)
 or recomputed from the snapshot's team table, so a rebuild never changes a stored prediction.
@@ -26,23 +27,6 @@ def _n(v, nd: int = 3):
 def _read(d: dt.date, kind: str) -> pl.DataFrame | None:
     f = paths.snapshots_dir() / d.isoformat() / f"{kind}.parquet"
     return pl.read_parquet(f) if f.exists() else None
-
-
-def track(d: dt.date) -> dict | None:
-    """Stored pre-game predictions (every snapshot through d) scored against cdn.nba.com final scores."""
-    from nba.clean.snapshot import read_history
-    from nba.ingest.http import Fetcher
-    from nba.ingest.nba_live import NbaLiveSource
-    from nba.model.games import track_record
-    stored = read_history("games", d)
-    if stored.height == 0:
-        return None
-    try:
-        sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today())["schedule"]
-    except Exception as exc:  # cloud or offline: no record today
-        print(f"games: no schedule for the track record ({exc})")
-        return None
-    return track_record(stored, sched)
 
 
 def backtest_summary() -> dict | None:
@@ -127,5 +111,5 @@ def games_payload(D) -> dict | None:
               "repl": trade.replacement_impact, "slope": trade.net_per_impact, "disp": cfg.dispersion,
               "interval": cfg.interval, "market": cfg.market, **strength_c},
         "logos": {t: brand.logo_url(t) for t in T}, "colors": {t: brand.team_color(t) for t in T},
-        "record": track(d), "backtest": backtest_summary(),
+        "backtest": backtest_summary(),
     }

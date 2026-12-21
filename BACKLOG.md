@@ -50,7 +50,14 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   Goal: team rating = Σ(impact − replacement) × projected minutes from each date's snapshot (mRAPM / DARKO);
   absences from the box-score `dnp` in the backtest, ESPN injuries live; blended with M1 (weight fitted out of
   sample). Also revisit lineups / trade / Moneyball inputs that still read pure RAPM.
-- [ ] **S20 · F2 Game previews + report card**
+- [x] **S20 · F2 Game previews + report card** (2026-12-20). games/<id>.html for all 82 stored-prediction games
+  plus today's slate (pick vs market in words, who's out and the cost, last-10 form, season series, tale of the tape,
+  props; once final the result and every prop's actual line), linked from slate/result cards and team game logs.
+  Games page report card from the box store (replaces the CDN track record), `nba games card` →
+  reports/report_card.md, feed.xml (posts + last 3 days of previews). Live sample since 12-10: 72 games, picks right
+  62.5%, Brier 0.234 (market 0.239), margin MAE 11.2 (market 11.4), side vs the market line 38-25-0 (noise at this
+  size); props 1,507 graded, PTS MAE 4.44 vs 4.47 season average, 80% ranges cover 81–93%. 490 of 1,997 stored props
+  were players who did not play (deep bench, projected 11.5 min): candidate for S24.
   Goal: games/<id>.html (pick vs market, who's out and what it costs, form, season series, props); props and
   picks graded against box scores (hit rate, MAE, calibration); RSS feed for posts and previews.
 - [ ] **S21 · R2 Code split**

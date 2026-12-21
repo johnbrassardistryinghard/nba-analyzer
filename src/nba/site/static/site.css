@@ -496,3 +496,19 @@ table.data.box tr.dnp td:nth-child(2){text-align:left}
 @media (max-width:600px){.mbs{padding:20px 16px 16px}.mbs-bar{grid-template-columns:44px 1fr 62px}
   .mbs table.data{font-size:13px}.mbs table.data th,.mbs table.data td{padding:7px 6px}
   .mbs table.data td:first-child{white-space:normal}}
+/* game previews (games/<id>.html) and the Games page report card */
+.ptitle small{font-size:.55em;color:var(--muted);margin:0 .2em}
+.phero{max-width:760px;margin:0 0 18px}.phero .gside .gp{font-size:34px}.phero .gside .glogo img{width:48px;height:48px}
+.phero .gside.win .gp{color:var(--good)}
+.pnote{margin:8px 0 2px;font-size:13.5px;color:var(--text-2)}
+.presult{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.pcols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.pcols .th{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.pcols h3{margin:14px 0 8px;font:600 13px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+#card h3{margin:16px 0 8px;font:600 13px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+ul.plist{list-style:none;margin:4px 0;padding:0;display:grid;gap:3px;font-size:13.5px}
+.wl{display:flex;gap:3px;margin:6px 0 8px}.wl i{font:700 11px/22px var(--display);width:22px;text-align:center;border-radius:4px;font-style:normal}
+.wl i.w{background:rgba(74,222,128,.18);color:var(--good)}.wl i.l{background:rgba(255,107,107,.16);color:#ff6b6b}
+table.data.mini td,table.data.mini th{padding:4px 8px;font-size:13px}
+table.tape{width:100%;max-width:560px}table.tape td,table.tape th{text-align:center}table.tape td.c{color:var(--muted);font-size:12.5px}
+table.props .act{display:block;font-size:12px;font-weight:700}
+@media (max-width:640px){.pcols{grid-template-columns:1fr}.phero .gside .gp{font-size:28px}}
