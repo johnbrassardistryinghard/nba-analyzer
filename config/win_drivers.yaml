@@ -407,9 +407,9 @@ player_formula:
   fit_date: '2026-12-16'
 surplus:
   k: 1995.0
-  r0: 0.0704
-  mse: 2.7365
-  n: 425
+  r0: 0.0832
+  mse: 2.7244
+  n: 426
   aging:
     coef:
     - -0.11114
@@ -441,4 +441,4 @@ surplus:
       37: -0.866
       38: -0.924
     source: BBRef BPM, back-to-back seasons 2005-2026
-  fit_date: '2026-12-16'
+  fit_date: '2026-12-21'
