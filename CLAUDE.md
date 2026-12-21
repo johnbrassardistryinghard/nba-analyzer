@@ -63,9 +63,10 @@ commit; skipped if the site build fails). Building after the pull matters: witho
 yesterday's code and published it over the cloud site (Dec 17: old Moneyball page went live again).
 GitHub: build.yml = lint+tests+check on snapshot push (Issue on failure); fallback.yml = "Daily cloud refresh",
 the MAIN daily update since 2026-12-11 (owner: no PC needed). GitHub fired its 11:00/13:30 UTC crons 15-19 h late
-(they landed the evening before and skipped), and an hourly cron then fired twice in 48 h, so the schedule is
-only a backup: slots every 15 min, building only 5 AM-noon New York time (workflow env WINDOW_*) when today's
-snapshot is missing; other runs exit in seconds. The reliable trigger is a push to main that changes
+(they landed the evening before and skipped), and even 96 slots a day give only 4-5 runs at random hours. Builds
+happen only 5 AM-noon New York time (workflow env WINDOW_*) when today's snapshot is missing; since 2026-12-21 a run
+that arrives up to 5.5 h before 5 AM (MAX_WAIT_MINUTES) sleeps in job `wait` until 5:01, then job `fallback`
+checks out the newest main and builds, so one overnight arrival is enough. Other runs exit in seconds. The reliable trigger is a push to main that changes
 .github/refresh-request (a daily outside trigger writes the time into it) or fallback.yml. It keeps gh-pages' preview/. The commit step fetches, keeps a snapshot that reached main
 meanwhile (the local full run), else rebases (-X theirs) and pushes, 4 tries. A local run is optional and
 upgrades the day to full.
@@ -203,5 +204,7 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       (site/preview_pages.py; rebuilt from that morning's frozen games/injuries/props/teams + box store form/series),
       Games page "Report card" (model/report_card.py: picks and props graded against the box store; replaces the CDN
       track record), `nba games card`, docs/feed.xml RSS (season.yaml `feed`; site check parses it).
+- [x] Refresh fix 3 (2026-12-21): 96 slots/day still gave 4-5 runs at random hours, often outside 5 AM-noon (Dec 19
+      landed 9:49, Dec 21 none). Overnight arrivals now sleep until 5:01 AM and build (job `wait`, fallback.yml).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

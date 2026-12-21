@@ -3,14 +3,16 @@ name: Daily cloud refresh
 # cdn.nba.com when it answers, else the ESPN schedule mapped onto data/ref/schedule_ids.parquet) -> a "partial"
 # snapshot and site. NEVER calls stats.nba.com (it blocks cloud IPs).
 #
-# Why so many slots: GitHub fires this repo's scheduled runs late or not at all. Dec 10-14 2026 the 11:00 UTC
-# slot ran ~15 h late (landing the evening before, so it skipped); Dec 14-16 an hourly cron fired twice in 48 h.
-# So the schedule is only a backup: slots every 15 min (off the top of the hour, when GitHub is busiest), each
-# building only inside the morning window (env below, New York time) and only if today's snapshot is missing,
-# so all but one exit in seconds. Before 5 AM last night's late games may still be going; after noon today's
-# early games may have tipped, and the Games page freezes its predictions before tip-off.
-# The reliable trigger is a push to main that changes .github/refresh-request (a daily outside trigger writes
-# the time into it) or this file (so a fix is verified at once); same rules as the schedule.
+# Why it waits: GitHub fires this repo's scheduled runs late or not at all. Dec 10-14 2026 the 11:00 UTC slot ran
+# ~15 h late; Dec 17-21 the 96 daily slots below gave 4-5 runs a day, a few hours apart and at random times, so
+# some mornings none landed in the window and the refresh came at 10 AM or needed a manual push. So a run that
+# arrives overnight (up to MAX_WAIT_MINUTES before 5 AM New York) does not exit: job `wait` sleeps until 5 AM,
+# then job `refresh` checks out the newest main and builds. With runs every few hours, one nearly always lands
+# in that 5.5 h waiting stretch or in the 7 h build window. Runners on a public repo are free, so sleeping is fine.
+# The build window (env below, New York time): before 5 AM last night's late games may still be going; after noon
+# today's early games may have tipped, and the Games page freezes its predictions before tip-off. Several
+# sleepers can stack up; their refresh jobs queue in one concurrency group and all but the first find today's
+# snapshot and skip. A push to main that changes .github/refresh-request or this file runs it at once, same rules.
 # Manual runs (workflow_dispatch) ignore the window; force=true also rebuilds an existing PARTIAL snapshot. A full
 # (local) snapshot is never replaced: this file keeps it and `nba update` refuses (SnapshotDowngrade); 2026-12-13 a
 # forced run did replace one. Order: update + check -> build and check the site -> commit -> publish, so a broken
@@ -32,20 +34,45 @@ on:
 env:
   WINDOW_START_HOUR: 5    # New York time, inclusive
   WINDOW_END_HOUR: 12     # New York time, exclusive
+  MAX_WAIT_MINUTES: 330   # an overnight run arriving at most this long before 5 AM sleeps until then (job limit 360)
 
 permissions: {}   # nothing by default; the job below asks for exactly what it needs
 
-concurrency: { group: daily-data, cancel-in-progress: false }
-
 jobs:
+  wait:
+    # Overnight arrivals sleep until the window opens instead of exiting (see the header). Read-only, no checkout.
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - name: Wait for the build window
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          H=$((10#$(TZ=America/New_York date +%H)))
+          if [ "$EVENT" = "workflow_dispatch" ]; then echo "manual run: no wait"; exit 0; fi
+          if [ "$H" -ge "$WINDOW_START_HOUR" ] && [ "$H" -lt "$WINDOW_END_HOUR" ]; then echo "inside the window: no wait"; exit 0; fi
+          now=$(date +%s)
+          target=$(TZ=America/New_York date -d "$(printf '%02d:00' "$WINDOW_START_HOUR")" +%s)
+          [ "$target" -le "$now" ] && target=$(TZ=America/New_York date -d "tomorrow $(printf '%02d:00' "$WINDOW_START_HOUR")" +%s)
+          secs=$((target - now + 60))   # a minute past the hour, so the refresh job sees the window open
+          if [ "$secs" -gt $((MAX_WAIT_MINUTES * 60)) ]; then
+            echo "$((secs / 60)) min until the window opens: too long to wait; a later slot will try"; exit 0
+          fi
+          echo "sleeping $((secs / 60)) min until $(TZ=America/New_York date -d "@$((now + secs))" '+%F %H:%M') New York"
+          sleep "$secs"
+
   fallback:
+    needs: wait
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency: { group: daily-data, cancel-in-progress: false }
     permissions:
       contents: write   # commit the partial snapshot to main + publish gh-pages
       issues: write     # open an issue on failure
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}   # the branch head now, not the commit that triggered a run hours ago
       - name: Today's snapshot already there?
         id: have
         env:
