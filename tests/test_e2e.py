@@ -1,0 +1,100 @@
+"""Offline end-to-end run: one recorded day through `run_update` and `site.build`, with the network blocked.
+
+The fixture (tests/fixtures/e2e/<source>/<table>.parquet, made by scripts/make_e2e_fixture.py) is what each live
+source parsed from a real day's downloads; the committed stores (stints, box scores, shots, ref files, posts) are
+copied into a temporary NBA_ROOT. Every socket connection raises, so a stage that silently needs the network fails
+here instead of in the daily job. Slow (about a minute): deselect with `-m "not e2e"`.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import shutil
+import socket
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+FIXTURE = REPO / "tests" / "fixtures" / "e2e"
+COPY = ["config", "reports", "posts", "data/ref", "data/stints", "data/boxscores", "data/shots"]
+
+pytestmark = pytest.mark.e2e
+
+
+class ReplaySource:
+    """A live source's parsed tables for the recorded day."""
+    cloud_safe = True
+
+    def __init__(self, name: str, tables: dict[str, pl.DataFrame]):
+        self.name, self.tables = name, tables
+
+    def fetch(self, run_date: dt.date, date_to: dt.date | None = None) -> dict[str, pl.DataFrame]:
+        return dict(self.tables)
+
+
+def _sources() -> list[ReplaySource]:
+    return [ReplaySource(d.name, {f.stem: pl.read_parquet(f) for f in sorted(d.glob("*.parquet"))})
+            for d in sorted(p for p in FIXTURE.iterdir() if p.is_dir())]
+
+
+@pytest.fixture
+def offline_root(tmp_path, monkeypatch):
+    for rel in COPY:
+        src = REPO / rel
+        if src.exists():
+            shutil.copytree(src, tmp_path / rel)
+    (tmp_path / "data" / "snapshots").mkdir(parents=True)
+    monkeypatch.setenv("NBA_ROOT", str(tmp_path))
+
+    def blocked(*args, **kwargs):
+        raise OSError("network blocked in the offline end-to-end test")
+    monkeypatch.setattr(socket.socket, "connect", blocked)
+    monkeypatch.setattr(socket, "create_connection", blocked)
+    # every Fetcher offline: an uncached request fails at once (CacheMiss) instead of retrying with back-off
+    from nba.ingest.http import Fetcher
+    init = Fetcher.__init__
+
+    def offline_init(self, *args, **kwargs):
+        kwargs["offline"] = True
+        init(self, *args, **kwargs)
+    monkeypatch.setattr(Fetcher, "__init__", offline_init)
+    return tmp_path
+
+
+@pytest.mark.skipif(not FIXTURE.exists(), reason="no e2e fixture")
+def test_update_and_site_offline(offline_root):
+    from nba.clean.snapshot import read_snapshot
+    from nba.config import SiteCheck
+    from nba.pipeline import run_update
+    from nba.site.build import build
+    from nba.site.components import NAV
+    from nba.site.validate import check_docs
+
+    day = dt.date.fromisoformat((FIXTURE / "DATE").read_text(encoding="utf-8").strip())
+    res = run_update(day, skip_freshness=True, sources=_sources())
+
+    # the snapshot
+    assert res.coverage == "full"
+    snap = offline_root / "data" / "snapshots" / day.isoformat()
+    players, teams, meta = read_snapshot(day)
+    assert teams.height == 30 and players.height >= 400
+    assert players["best_player"].drop_nulls().len() >= 400
+    assert teams["game_rtg"].drop_nulls().len() == 30
+    for kind in ("sim", "awards", "games", "props", "injuries"):
+        assert (snap / f"{kind}.parquet").exists(), kind
+    games = pl.read_parquet(snap / "games.parquet")
+    assert games.height > 0 and games["p_home"].is_between(0, 1).all()
+    assert json.loads((snap / "meta.json").read_text(encoding="utf-8"))["coverage"] == "full"
+    assert meta["sources"]["nba_stats"].startswith("ok")
+
+    # the site, from that snapshot only
+    out = build(out=offline_root / "docs", date=day)
+    cfg = SiteCheck(min_total_mb=1.0, required_files=["site.css", "site.js", "data/players.js", "data/games.js",
+                                                     "feed.xml", "page_games.js"])
+    assert check_docs(out, [p for p, _ in NAV], players.height, cfg) == []
+    assert len(list((out / "games").glob("*.html"))) == games.height
+    html = (out / "games.html").read_text(encoding="utf-8")
+    assert "page_games.js?v=" in html and "Report card" in html

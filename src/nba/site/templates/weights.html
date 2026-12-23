@@ -26,4 +26,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="data/players.js"></script><script src="studio_core.js"></script><script src="data/studio.js"></script><script>NBA.studioPage();</script>{% endblock %}
+{% block scripts %}<script src="data/players.js"></script><script src="studio_core.js?v={{ js_ver }}"></script><script src="data/studio.js"></script><script src="page_studio.js?v={{ js_ver }}"></script><script>NBA.studioPage();</script>{% endblock %}

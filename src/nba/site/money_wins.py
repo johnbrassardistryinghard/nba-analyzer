@@ -130,8 +130,8 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
                             "got more valuable as teams stopped chasing them (the rare ones matter more); free "
                             "throws lost value.", wide=True))
     try:
-        from nba.cli_wins import current_value
         from nba.model.factor_value import SKILL_LABELS, skill_wins_pace, team_contributions
+        from nba.model.wins_data import current_value
         p, tf, info = current_value(D["date"] if isinstance(D.get("date"), dt.date) else None)
     except Exception as e:  # box store or snapshot missing: keep the rest of the page
         print(f"  money: win-driver sections skipped ({type(e).__name__}: {e})")

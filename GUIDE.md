@@ -607,5 +607,7 @@ Headshots and logos load straight from cdn.nba.com, are credited in the footer, 
 | Out-of-sample reports | `reports/*.md` |
 | Daily snapshots | `data/snapshots/<date>/` |
 | Work queue | `BACKLOG.md` (`/next` builds the top item) |
+| Site code | `src/nba/site/build.py` (build), `components.py` (HTML helpers), `data.py`, `payloads.py` (JS data), `pages.py`, `static/site.js` (shared JS) + `static/page_*.js` |
+| End-to-end test | `tests/test_e2e.py` (offline update + site build; fixture from `scripts/make_e2e_fixture.py`) |
 | Run everything | `uv run nba update`, `uv run nba check`, `uv run nba site` |
 | Re-test a model | `uv run nba backtest`, `nba games fit`, `nba games ratings`, `nba games strength`, `nba games card`, `nba trade fit`, `nba shots`, `nba lineups`, `nba weekly` |

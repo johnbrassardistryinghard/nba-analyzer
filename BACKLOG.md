@@ -60,7 +60,12 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   were players who did not play (deep bench, projected 11.5 min): candidate for S24.
   Goal: games/<id>.html (pick vs market, who's out and what it costs, form, season series, props); props and
   picks graded against box scores (hit rate, MAE, calibration); RSS feed for posts and previews.
-- [ ] **S21 · R2 Code split**
+- [x] **S21 · R2 Code split** (2026-12-22)
+  Result: model/wins_data.py (site no longer imports cli_wins); build.py 1,056 → 139 lines (components / data /
+  payloads / pages / player_pages); site.js 806 → 198-line core + page_*.js loaded with ?v=<js hash>; nba/fmt.py
+  (usd, signed) and model/stats.py (wcorr, bench_level) hold the single copies. tests/test_e2e.py runs `run_update`
+  + `site.build` offline from tests/fixtures/e2e (631 KB, 2026-12-20; no DARKO/CSV metrics), network blocked, 53 s.
+  Parity vs the pre-split build: identical apart from timestamps, script tags and 1e-16 float noise.
   Goal: win-driver logic out of cli_wins.py into model/ (the site imports it today); build.py into components /
   data / payloads / pages; site.js per page; dedupe helpers (usd, signed, _wcorr, replacement_level); an offline
   end-to-end fixture test of `run_update` + `site.build`.
@@ -226,6 +231,9 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
 ## Inbox (owner ideas: add freely, Claude triages into Now/Later)
 
 -
+- [ ] (Claude, 2026-12-22) `nba site` / `nba build` read data/warehouse/<date> (gitignored), so a cloud-built
+  snapshot cannot be rebuilt on the PC (and tests/test_studio + test_trade skip). Let site data.load fall back
+  to the committed snapshot when the warehouse is missing.
 
 ## Dropped
 

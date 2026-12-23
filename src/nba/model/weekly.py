@@ -12,6 +12,8 @@ import datetime as dt
 import numpy as np
 import polars as pl
 
+from nba.fmt import signed as _signed
+
 AWARD_ORDER = ("MVP", "MVP Deserves", "DPOY", "ROY", "6MOY", "MIP", "Clutch")
 
 
@@ -163,12 +165,6 @@ def persistence_report(res: dict) -> str:
 
 
 # ---------------------------------------------------------------- Monday post (markdown)
-
-def _signed(v, d: int = 1) -> str:
-    if v is None or v != v:
-        return "—"
-    return f"{0:.{d}f}" if round(v, d) == 0 else f"{v:+.{d}f}"  # no "-0" / "+0"
-
 
 def _num(v, d: int = 1) -> str:
     return "—" if v is None or v != v else f"{v:.{d}f}"

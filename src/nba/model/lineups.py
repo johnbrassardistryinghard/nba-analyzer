@@ -18,6 +18,7 @@ import numpy as np
 import polars as pl
 
 from nba.config import Lineups
+from nba.model.stats import wcorr as _wcorr
 
 REG_END = 28800  # tenths of a second at the end of regulation
 
@@ -157,13 +158,6 @@ def lineup_report(res: dict, date: str, res_m: dict | None = None) -> str:
               "show the RAPM-based expected net next to it.", ""]
     return "\n".join(lines)
 
-
-
-def _wcorr(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> float:
-    mx, my = np.average(x, weights=w), np.average(y, weights=w)
-    cov = np.average((x - mx) * (y - my), weights=w)
-    var = np.average((x - mx) ** 2, weights=w) * np.average((y - my) ** 2, weights=w)
-    return float(cov / np.sqrt(var)) if var > 0 else float("nan")   # a constant predictor has no correlation
 
 
 def backtest_split(first: pl.DataFrame, second: pl.DataFrame, min_minutes: float) -> dict[str, float]:

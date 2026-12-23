@@ -89,7 +89,8 @@ def test_js_better_rating_wins_more_and_delta_helps():
 def test_js_matches_python_sim_on_latest_snapshot():
     from nba import paths
     from nba.clean.snapshot import snapshot_dates
-    from nba.site.build import load, trade_payload
+    from nba.site.data import load
+    from nba.site.payloads import trade_payload
 
     dates = snapshot_dates()
     if not dates or not (paths.warehouse_dir() / dates[-1].isoformat()).exists():

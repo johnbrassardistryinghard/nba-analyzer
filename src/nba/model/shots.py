@@ -18,6 +18,8 @@ import datetime as dt
 import numpy as np
 import polars as pl
 
+from nba.model.stats import wcorr as _wcorr
+
 ZONES = ("ra", "paint", "mid", "c3", "atb3")
 VALUE = {"ra": 2, "paint": 2, "mid": 2, "c3": 3, "atb3": 3}
 ZONE_LABEL = {"ra": "Rim", "paint": "Paint", "mid": "Mid-range", "c3": "Corner 3", "atb3": "Above-break 3"}
@@ -114,14 +116,6 @@ def add_shots(players: pl.DataFrame, teams: pl.DataFrame, k: float) -> tuple[pl.
 
 
 # ---------------------------------------------------------------- out-of-sample check (nba shots)
-
-def _wcorr(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> float:
-    if np.std(x) == 0 or np.std(y) == 0:
-        return float("nan")
-    mx, my = np.average(x, weights=w), np.average(y, weights=w)
-    cov = np.average((x - mx) * (y - my), weights=w)
-    return float(cov / np.sqrt(np.average((x - mx) ** 2, weights=w) * np.average((y - my) ** 2, weights=w)))
-
 
 def _rmse(pred: np.ndarray, y: np.ndarray, w: np.ndarray) -> float:
     return float(np.sqrt(np.average((pred - y) ** 2, weights=w)))

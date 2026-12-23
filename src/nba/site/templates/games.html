@@ -38,4 +38,4 @@
   shown only for comparison. Player props come from each player's recent minutes and per-minute production, with
   a negative-binomial spread fitted to this season's games. See Methodology and reports/games.md.</p>
 {% endblock %}
-{% block scripts %}<script src="games_core.js"></script><script src="data/games.js"></script><script>NBA.gamesPage();</script>{% endblock %}
+{% block scripts %}<script src="games_core.js?v={{ js_ver }}"></script><script src="data/games.js"></script><script src="page_games.js?v={{ js_ver }}"></script><script>NBA.gamesPage();</script>{% endblock %}

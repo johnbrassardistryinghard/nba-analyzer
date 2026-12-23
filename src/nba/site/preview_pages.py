@@ -19,7 +19,7 @@ import polars as pl
 
 from nba.model import report_card as rc
 from nba.site import brand
-from nba.site.build import avatar, section, team_cell
+from nba.site.components import avatar, section, team_cell
 
 ROOT = "../"
 STATS = [("pts", "PTS"), ("reb", "REB"), ("ast", "AST"), ("fg3m", "3PM"), ("pra", "PRA")]

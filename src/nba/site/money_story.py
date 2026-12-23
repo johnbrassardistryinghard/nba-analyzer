@@ -1,6 +1,6 @@
 """The 'most underpaid player' story at the top of money.html (owner plan 2026-12-16): one idea per scene, from a
 bench player's zero to the reveal, then the checks. Numbers come from model/surplus.py through
-cli_wins.current_value (info["surplus"]); wording is our own. Any missing piece drops the story, not the page."""
+model/wins_data.current_value (info["surplus"]); wording is our own. Any missing piece drops the story, not the page."""
 
 from __future__ import annotations
 

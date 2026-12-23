@@ -16,4 +16,4 @@
   come from / go to replacement-level players. The salary check is a simplified rule (incoming ≤ 125% of outgoing +
   $250k); aprons, cap space and exceptions are not modeled. See Methodology and reports/trade.md.</p>
 {% endblock %}
-{% block scripts %}<script src="sim_core.js"></script><script src="data/trade.js"></script><script>NBA.tradePage();</script>{% endblock %}
+{% block scripts %}<script src="sim_core.js?v={{ js_ver }}"></script><script src="data/trade.js"></script><script src="page_trade.js?v={{ js_ver }}"></script><script>NBA.tradePage();</script>{% endblock %}

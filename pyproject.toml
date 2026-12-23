@@ -51,8 +51,9 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/nba/cli.py" = ["E501"]  # embedded Task Scheduler XML
-"src/nba/site/build.py" = ["E501"]  # inline HTML
+"src/nba/site/{build,components,pages,payloads,player_pages}.py" = ["E501"]  # inline HTML
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["e2e: offline end-to-end run of the update and the site build (slow; -m \"not e2e\" skips it)"]

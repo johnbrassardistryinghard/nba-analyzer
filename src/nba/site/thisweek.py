@@ -10,7 +10,7 @@ import polars as pl
 from nba.config import load_season
 from nba.model.weekly import _rank_move, _week_line, ago_label, headlines, weekly_report
 from nba.site import brand
-from nba.site.build import avatar, section, table
+from nba.site.components import avatar, section, table
 from nba.site.posts import md_to_html, post_dates, posts_dir
 
 

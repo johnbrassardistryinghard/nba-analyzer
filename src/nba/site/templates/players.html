@@ -12,4 +12,4 @@
 <div class="tablewrap"><table class="data" id="ptable"><thead></thead><tbody></tbody></table></div>
 <p class="cap">Scores are 0–100 percentiles vs qualified players (≥12 G and ≥15 MPG). Click a column to sort; click a name for the player page.</p>
 {% endblock %}
-{% block scripts %}<script src="data/players.js"></script><script>NBA.playersPage();</script>{% endblock %}
+{% block scripts %}<script src="data/players.js"></script><script src="page_players.js?v={{ js_ver }}"></script><script>NBA.playersPage();</script>{% endblock %}

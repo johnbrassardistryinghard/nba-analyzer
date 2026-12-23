@@ -114,7 +114,7 @@ def test_carry_from_newest_full(tmp_path, monkeypatch):
 
 
 def test_cloud_banner_names_only_carried_groups():
-    from nba.site.build import cloud_banner
+    from nba.site.components import cloud_banner
     meta = {"carried_forward": {"from": "2026-12-09", "columns": ["position", "rapm", "clutch_pm", "team.xefg"]}}
     assert cloud_banner(meta) == ("Cloud refresh: box scores are current; position, RAPM, clutch and shot quality "
                                   "as of 2026-12-09.")

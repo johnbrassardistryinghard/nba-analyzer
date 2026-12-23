@@ -201,7 +201,7 @@ def _check_site(docs: Path) -> None:
     """Exit 4 unless docs/ passes site/validate.py (nothing broken gets published)."""
     from nba.clean.snapshot import read_snapshot
     from nba.config import load_season
-    from nba.site.build import NAV
+    from nba.site.components import NAV
     from nba.site.validate import check_docs
     try:
         n_players = read_snapshot(None)[0].height

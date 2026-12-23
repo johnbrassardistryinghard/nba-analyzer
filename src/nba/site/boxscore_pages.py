@@ -15,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-from nba.site.build import fmt, team_cell
+from nba.site.components import fmt, team_cell
 
 # box-score row layout sent to the browser (data/box/<date>.js)
 BOX_COLS = ["min", "pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb",

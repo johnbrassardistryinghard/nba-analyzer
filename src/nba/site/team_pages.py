@@ -14,9 +14,9 @@ import plotly.graph_objects as go
 import polars as pl
 
 from nba.site import brand, theme
-from nba.site.build import NAV, avatar, chart, fmt, leaderboard, section, table
 from nba.site.charts.catalog import player_frame
 from nba.site.charts.quadrant import _positions, quadrant
+from nba.site.components import NAV, avatar, chart, fmt, leaderboard, section, table
 
 ROOT = "../"
 LEAGUE_DOT = "#33415f"

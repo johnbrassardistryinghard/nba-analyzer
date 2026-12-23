@@ -396,13 +396,15 @@ def write_games(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, table
 
 
 def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_only: bool = False,
-               offline: bool = False, skip_freshness: bool = False, allow_downgrade: bool = False) -> RunSummary:
+               offline: bool = False, skip_freshness: bool = False, allow_downgrade: bool = False,
+               sources: list[Source] | None = None) -> RunSummary:
+    """One daily update. `sources` replaces the live sources (tests/test_e2e.py replays a recorded day offline)."""
     t0 = time.time()
     started = dt.datetime.now()
     backfill = date_to is not None
     if backfill or cloud_safe_only:   # known up front: fail before any network call
         snapshot.guard_downgrade(run_date, "backfill" if backfill else "partial", allow=allow_downgrade)
-    ing = ingest(run_date, date_to=date_to, cloud_safe_only=cloud_safe_only, offline=offline)
+    ing = ingest(run_date, date_to=date_to, cloud_safe_only=cloud_safe_only, offline=offline, sources=sources)
 
     players_j, unmatched, xw = build_players(ing.tables, prior_xw=_prior_crosswalk())
     teams_j = build_teams(ing.tables)

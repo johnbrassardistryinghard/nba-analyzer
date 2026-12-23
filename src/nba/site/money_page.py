@@ -217,8 +217,8 @@ JUMP = ('<p class="mbjumps">Jump to: <a href="#mb-list">Most underpaid</a> · <a
 
 
 def sections(D, section, chart, table, fmt) -> list[dict]:
-    from nba.cli_wins import backtest_half, current_value
     from nba.config import load_season
+    from nba.model.wins_data import backtest_half, current_value
     from nba.site.money_wins import MONEYBALL_TEXT, load_cfg, prices_chart, season_label, skill_price_chart
     cfg = load_cfg()
     if not cfg or "player_formula" not in cfg:

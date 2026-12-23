@@ -11,7 +11,7 @@ import polars as pl
 from nba.config import load_weights
 from nba.model.standings import head_to_head, rank_conference, records, remaining_sos
 from nba.site import theme
-from nba.site.build import chart, chip, fmt, section, team_cell
+from nba.site.components import chart, chip, fmt, section, team_cell
 
 BADGE_TITLE = {"x": "clinched a top-6 seed", "pi": "clinched at least the play-in", "e": "eliminated from the play-in"}
 

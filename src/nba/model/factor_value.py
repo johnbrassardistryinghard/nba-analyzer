@@ -68,12 +68,8 @@ def offense_ratings(tot: pl.DataFrame, lg: dict[str, float], m: WinDrivers) -> p
 
 def replacement_level(p: pl.DataFrame, rating: str, top_n: int) -> float:
     """Minutes-weighted mean rating of players outside each team's top `top_n` by minutes."""
-    q = p.drop_nulls([rating, "min"]).filter(pl.col("min") > 0).with_columns(
-        pl.col("min").rank("ordinal", descending=True).over("team").alias("_rk"))
-    bench = q.filter(pl.col("_rk") > top_n)
-    if bench.is_empty():
-        return 0.0
-    return float((bench[rating] * bench["min"]).sum() / bench["min"].sum())
+    from nba.model.stats import bench_level
+    return bench_level(p, rating, "min", top_n)
 
 
 def add_factor_value(players: pl.DataFrame, box_players: pl.DataFrame, team_counts: pl.DataFrame,

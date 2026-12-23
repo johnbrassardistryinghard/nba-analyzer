@@ -58,10 +58,8 @@ def salary_check(players: pl.DataFrame, moves: list[tuple[str, str]], cfg: Trade
 
 def replacement_level(players: pl.DataFrame, impact_col: str, rotation: int = 9) -> float:
     """Minutes-weighted impact of each team's players outside its top `rotation` by minutes."""
-    p = players.filter(pl.col(impact_col).is_not_null() & (pl.col("total_min") > 0))
-    p = p.with_columns(pl.col("total_min").rank("ordinal", descending=True).over("team").alias("_r"))
-    b = p.filter(pl.col("_r") > rotation)
-    return float((b[impact_col] * b["total_min"]).sum() / b["total_min"].sum())
+    from nba.model.stats import bench_level
+    return bench_level(players, impact_col, "total_min", rotation)
 
 
 def strength(players: pl.DataFrame, minutes: str, impact_col: str, repl: float) -> pl.DataFrame:

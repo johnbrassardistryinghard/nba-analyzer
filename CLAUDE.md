@@ -194,7 +194,7 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       trade. Sim win prob = Φ(margin/12) (sim_core.js mirrors). OOS 2026-27 log loss 0.643 vs 0.649 (reports/game_ratings.md).
 - [x] S18 F1 (2026-12-17): standings.html (model/standings.py: box-store records, basic NBA tiebreakers, GB, magic and
       elimination numbers, remaining SOS; site/standings_page.py), team-page "Rest of the schedule", header search on
-      every page (build.search_js → data/search.js; static/search_core.js ranks, node-tested; site.js UI).
+      every page (payloads.search_js → data/search.js; static/search_core.js ranks, node-tested; site.js UI).
 - [x] S19 M2 (2026-12-18, live): model/strength.py roster rating (mRAPM × projected minutes from the box store,
       healthy roster = seen in 21 days) blended with M1: game_rtg = 0.358 results_rtg + 0.427 roster_rtg (season.yaml
       `team_strength`, weights fitted walk-forward). OOS 392 games: sim view log loss 0.6227 vs 0.6375; Games view
@@ -206,5 +206,11 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       track record), `nba games card`, docs/feed.xml RSS (season.yaml `feed`; site check parses it).
 - [x] Refresh fix 3 (2026-12-21): 96 slots/day still gave 4-5 runs at random hours, often outside 5 AM-noon (Dec 19
       landed 9:49, Dec 21 none). Overnight arrivals now sleep until 5:01 AM and build (job `wait`, fallback.yml).
+- [x] S21 R2 code split (2026-12-22): win-driver loading in model/wins_data.py (cli_wins = commands only); site/
+      build.py = build() only, helpers in site/components.py, loading in site/data.py, JS payloads in site/payloads.py,
+      pages in site/pages.py + player_pages.py; static/site.js = shared core (NBA.u), page code in static/page_*.js
+      (scripts load with ?v=js_ver); one copy of usd/signed (nba/fmt.py) and wcorr/bench_level (model/stats.py).
+      tests/test_e2e.py: offline run_update + site.build from tests/fixtures/e2e (refresh with scripts/make_e2e_fixture.py;
+      DARKO/CSV metrics never go in it). daily_update.ps1 pull --rebase now uses --autostash (Dec 21: a dirty tree blocked the push).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

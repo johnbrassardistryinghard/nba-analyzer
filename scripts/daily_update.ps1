@@ -87,7 +87,9 @@ if ($LASTEXITCODE -ne 0) {
 if (git remote) {
     # If the cloud fallback already pushed a partial snapshot today, replay our commit on top;
     # on conflict our (full, local) snapshot wins: during a rebase "theirs" = the commit being replayed.
-    $rc = Invoke-Step "git pull --rebase -X theirs"
+    # --autostash: uncommitted local edits (a work session left open overnight) are set aside and put back, so
+    # they no longer block the push (2026-12-21: an open BACKLOG.md edit stopped the publish; cloud partial won).
+    $rc = Invoke-Step "git pull --rebase --autostash -X theirs"
     if ($rc -ne 0) { Write-Log "git pull --rebase FAILED (exit $rc)"; git rebase --abort 2>&1 | Out-Null; exit $rc }
     $rc = Invoke-Step "git push"
     if ($rc -ne 0) { Write-Log "git push FAILED (exit $rc)"; exit $rc }

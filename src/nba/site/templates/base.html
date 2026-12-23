@@ -28,8 +28,8 @@
 </main>
 <footer>{{ footer }} · <a href="{{ root }}methodology.html">Methodology</a> · <a href="{{ root }}feed.xml">RSS</a>
 <span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
-<script src="{{ root }}search_core.js"></script>
-<script src="{{ root }}site.js"></script>
+<script src="{{ root }}search_core.js?v={{ js_ver }}"></script>
+<script src="{{ root }}site.js?v={{ js_ver }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

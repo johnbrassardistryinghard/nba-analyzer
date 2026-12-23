@@ -127,7 +127,7 @@ def test_remaining_sos_and_next_games():
 
 
 def test_search_index():
-    from nba.site.build import search_js
+    from nba.site.payloads import search_js
     data = {"teams": pl.DataFrame({"team": ["BOS"], "name": ["Boston Celtics"]}),
             "players": pl.DataFrame({"player_key": ["1628369", "1629029"], "player_id": [1628369, 1629029],
                                      "name": ["Jayson Tatum", "Luka Dončić"], "team": ["BOS", "LAL"],
