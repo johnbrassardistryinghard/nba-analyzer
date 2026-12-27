@@ -239,6 +239,8 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
 - [ ] Moneyball v2: value over the full contract (future years, aging curve)
 - [ ] Preseason prior that fades with games played (S22: the opening-roster prior helps October games, log loss
   0.618 vs 0.634, but a fixed weight hurts after; `ratings.preseason_ratings` is ready). Matters most next season.
+- [ ] BBRef advanced outage, keep salaries: contracts join on bbref_id, which comes from the advanced table; on a day it
+  is missing (2026-12-27) join contracts through the persisted data/ref/crosswalk_bbref.parquet instead.
 
 ## Inbox (owner ideas: add freely, Claude triages into Now/Later)
 

@@ -218,5 +218,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       sim_adj.parquet + returns.parquet (Outlook "Expected returns"). sim_core.js mirrors (sched [h,a,week,adjH,adjA]).
       `nba sim backtest` → reports/sim.md (model/sim_eval.py). Preseason roster prior (ratings.preseason_ratings,
       game_ratings.preseason_weight) built but OFF: it lost after Oct. Return-date backtest needs the local ESPN cache.
+- [x] BBRef empty-page guard (2026-12-27): BBRef served its advanced + per-game pages without the table and the run
+      logged ok with every BPM/VORP/WS/PER/salary null. Fetcher.cached(valid=) retries and never caches a page that
+      fails its check (refetches a bad cached copy); BBRef pages must parse to ≥ 1 row, else the source fails (partial).
+      Model Check "BBRef advanced + contracts present" warns on any non-backfill snapshot without BPM or salary.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

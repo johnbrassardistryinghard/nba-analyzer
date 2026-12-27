@@ -97,6 +97,11 @@ def run_checks(players: pl.DataFrame, teams: pl.DataFrame, meta: dict | None = N
             stale = f"; {(snap - through).days} days old" if (snap - through).days > 4 else ""
         out.append(CheckResult("DARKO present and fresh", bool(have) and not stale,
                                f"{darko}{stale}" if have else f"no DARKO values ({darko})", "warn"))
+    bbref = (meta.get("sources") or {}).get("bbref")
+    if bbref is not None and meta.get("coverage") != "backfill":   # backfills never have BBRef
+        empty = [c for c in ("bpm", "salary") if c not in players.columns or players[c].null_count() == players.height]
+        out.append(CheckResult("BBRef advanced + contracts present", not empty,
+                               f"no {', '.join(empty)} values ({bbref})" if empty else bbref, "warn"))
     if meta.get("coverage") != "backfill":
         from nba.config import load_sources
         from nba.ingest.csv_metrics import STALE_DAYS, file_age_days, newest_file

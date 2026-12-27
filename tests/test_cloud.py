@@ -141,3 +141,22 @@ def test_site_columns_check():
     assert _site_check(one_null, teams).ok
     names = [c.name for c in run_checks(pl.DataFrame(base), teams, {"coverage": "backfill"})]
     assert "site stat columns present" not in names                       # backfill days are exempt
+
+
+def test_bbref_present_check():
+    """Dec 27: BBRef served empty tables; the source said ok and every BPM/salary was null."""
+    n = 50
+    base = {"player_key": [str(i) for i in range(n)], "qualified": [True] * n, "tier": ["x"] * n,
+            **{c: [1.0] * n for c in ("offense_score", "defense_score", "impact_score", "workload_score",
+                                     "best_player")}}
+    teams = pl.DataFrame({"team": ["BOS"]})
+    meta = {"coverage": "full", "sources": {"bbref": "ok (4 tables)"}}
+
+    def chk(cols, m=meta):
+        return [c for c in run_checks(pl.DataFrame({**base, **cols}), teams, m)
+                if c.name == "BBRef advanced + contracts present"]
+    good = chk({"bpm": [1.0] * n, "salary": [None] + [1e6] * (n - 1)})
+    assert len(good) == 1 and good[0].ok
+    bad = chk({"bpm": [None] * n, "salary": [None] * n})
+    assert not bad[0].ok and bad[0].severity == "warn" and "no bpm, salary values" in bad[0].detail
+    assert chk({}, {"coverage": "backfill", "sources": {"bbref": "ok"}}) == []      # backfills never have BBRef

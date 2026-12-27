@@ -156,6 +156,12 @@ def parse_contracts(page: str) -> pl.DataFrame:
     return pl.DataFrame(recs, schema=schema).unique("bbref_id", keep="first")
 
 
+def _has_rows(parser):
+    """Completeness check for Fetcher.cached: the page parses to at least one row (Dec 27: BBRef served the
+    advanced and per-game pages without their tables, and the run logged 'ok' with every BBRef column empty)."""
+    return lambda page: parser(page).height > 0
+
+
 class BbrefSource:
     name = "bbref"
     cloud_safe = True
@@ -171,7 +177,7 @@ class BbrefSource:
             return {}  # BBRef pages are season-to-date only; cannot be backfilled
         url = f"{BASE}/leagues/NBA_{self.season.bbref_year}_advanced.html"
         page = self.f.cached("advanced", {"url": url}, self.immutable_day or run_date, lambda: self.f.get(url).text,
-                             kind="text", immutable=self.immutable_day is not None)
+                             kind="text", immutable=self.immutable_day is not None, valid=_has_rows(parse_advanced))
         out = {"bbref_advanced": parse_advanced(page)}
         for key, path, parser in (("bbref_per_game", f"leagues/NBA_{self.season.bbref_year}_per_game.html",
                                    parse_per_game),
@@ -180,14 +186,15 @@ class BbrefSource:
             try:  # additive: fills per-game and team stats when stats.nba.com is unavailable (cloud runs)
                 pg = self.f.cached(key.removeprefix("bbref_"), {"url": u}, self.immutable_day or run_date,
                                    lambda u=u: self.f.get(u).text, kind="text",
-                                   immutable=self.immutable_day is not None)
+                                   immutable=self.immutable_day is not None, valid=_has_rows(parser))
                 out[key] = parser(pg)
             except Exception as exc:
                 log.warning("bbref %s unavailable: %s", key, exc)
         if self.immutable_day is None:  # contracts are current-season only (not for history/backfill)
             curl = f"{BASE}/contracts/players.html"
             try:  # additive: a contracts failure must not cost us the advanced table
-                cpage = self.f.cached("contracts", {"url": curl}, run_date, lambda: self.f.get(curl).text, kind="text")
+                cpage = self.f.cached("contracts", {"url": curl}, run_date, lambda: self.f.get(curl).text, kind="text",
+                                      valid=_has_rows(parse_contracts))
                 out["bbref_contracts"] = parse_contracts(cpage)
             except Exception as exc:
                 log.warning("bbref contracts unavailable: %s", exc)

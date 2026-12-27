@@ -33,6 +33,11 @@ class CacheMiss(RuntimeError):
     """Raised in offline mode when a request is not cached."""
 
 
+class IncompletePage(RuntimeError):
+    """The server answered 200 but the payload failed the caller's `valid` check (Dec 27: BBRef served its
+    advanced and per-game pages without the stats table). Retried like a timeout; never cached."""
+
+
 class TokenBucket:
     """Classic token bucket: `rate` tokens/second, capacity `burst`."""
 
@@ -136,16 +141,29 @@ class Fetcher:
 
     # ---------- main entry ----------
     def cached(self, endpoint: str, params: dict[str, Any], date: dt.date,
-               fn: Callable[[], Any], kind: str = "parquet", immutable: bool = False) -> Any:
-        """immutable=True: once cached, never expires (e.g. play-by-play of a final game)."""
+               fn: Callable[[], Any], kind: str = "parquet", immutable: bool = False,
+               valid: Callable[[Any], bool] | None = None) -> Any:
+        """immutable=True: once cached, never expires (e.g. play-by-play of a final game).
+        valid: a fetched payload that fails it raises IncompletePage (retried, never written); a cached copy
+        that fails it is fetched again."""
         path = self._path(endpoint, params, date, kind)
         if (immutable and path.exists()) or self._fresh(path):
-            self.stats.cache_hits += 1
-            log.debug("cache hit %s/%s", self.source, endpoint)
-            return self._read(path, kind)
+            obj = self._read(path, kind)
+            if valid is None or valid(obj):
+                self.stats.cache_hits += 1
+                log.debug("cache hit %s/%s", self.source, endpoint)
+                return obj
+            log.warning("%s/%s: cached copy is incomplete; fetching again", self.source, endpoint)
         if self.offline:
             raise CacheMiss(f"{self.source}/{endpoint} {params} not cached for {date}")
-        obj = self._with_retries(endpoint, fn)
+
+        def checked() -> Any:
+            o = fn()
+            if valid is not None and not valid(o):
+                raise IncompletePage(f"{self.source}/{endpoint}: payload failed its completeness check")
+            return o
+
+        obj = self._with_retries(endpoint, checked)
         self._write(path, kind, obj)
         return obj
 
