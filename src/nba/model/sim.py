@@ -11,6 +11,16 @@ Game win probability (home):  p = 0.5 + coef * (r_home - r_away + home_court), c
 When the teams frame has `game_rtg` (model/ratings.py: opponent- and recency-adjusted, pipeline.add_game_ratings)
 that is the rating; otherwise the net-rating formula above.
 
+Sim v2 (S22, season.yaml `sim`):
+- drift: each team's true rating also takes a random walk over the rest of the season, one step a week:
+      rating in week k = true + sigma * sqrt(step_days) * (z_1 + ... + z_k)      (week 0 = no drift yet)
+  sigma = `drift` points per 100 per sqrt(day); the playoffs use the walk one step past the last week. The steps come
+  from a second random stream (seed, 1), so the game draws are the same with or without drift.
+- adj: a per-team rating change by date (team, date, level: the change from that date on, latest row wins), e.g.
+  injured players out until their ESPN return date (strength.return_schedule). The playoffs use each team's last
+  level.
+`game_probs` gives the same model's P(home win) per game in closed form (Phi-mode only), for the backtest.
+
 Postseason: top 6 per conference qualify; 7–10 play-in (7v8 winner = 7 seed; loser vs winner of 9v10
 = 8 seed). Bracket 1v8, 4v5, 2v7, 3v6; best-of-7 with home court to the better record; Finals.
 Fully vectorized over simulations.
@@ -18,6 +28,7 @@ Fully vectorized over simulations.
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
 
 import numpy as np
@@ -31,6 +42,8 @@ class SimResult:
     teams: pl.DataFrame       # one row per team
     seeds: pl.DataFrame       # team, seed, pct (seed distribution, 1–15 within conference)
     seconds: float
+    wins: np.ndarray | None = None    # sims x teams (teams sorted by code), only with keep_samples
+    codes: list[str] | None = None
 
 
 def team_ratings(teams: pl.DataFrame, cfg: TeamOutlook) -> tuple[np.ndarray, np.ndarray]:
@@ -69,8 +82,67 @@ def _series(r_hi, r_lo, cfg, rng, sd=None) -> np.ndarray:
     return wins >= 4
 
 
+def week_index(dates: list, start: dt.date | None, step_days: int) -> tuple[np.ndarray, dt.date | None]:
+    """Week of each game counted from `start` (default: the first date), and the start used."""
+    if not dates:
+        return np.zeros(0, dtype=int), start
+    start = start or min(dates)
+    return np.array([max((d - start).days, 0) // step_days for d in dates], dtype=int), start
+
+
+def adj_levels(adj: pl.DataFrame | None, teams: list[str], dates: list) -> np.ndarray:
+    """Rating change of each team on each date: the level of its latest adj row on or before the date (0 before
+    its first row). Returns len(dates) x len(teams)."""
+    out = np.zeros((len(dates), len(teams)))
+    if adj is None or adj.height == 0 or not dates:
+        return out
+    ix = {t: i for i, t in enumerate(teams)}
+    d_arr = np.array([d.toordinal() for d in dates])
+    for (team,), grp in adj.sort("date").group_by("team", maintain_order=True):
+        if team not in ix:
+            continue
+        for d, lvl in grp.select("date", "level").iter_rows():
+            out[d_arr >= d.toordinal(), ix[team]] = float(lvl)
+    return out
+
+
+def adj_final(adj: pl.DataFrame | None, teams: list[str]) -> np.ndarray:
+    """Each team's last adj level (the playoffs)."""
+    out = np.zeros(len(teams))
+    if adj is None or adj.height == 0:
+        return out
+    last = adj.sort("date").group_by("team").agg(pl.col("level").last())
+    ix = {t: i for i, t in enumerate(teams)}
+    for t, lvl in last.iter_rows():
+        if t in ix:
+            out[ix[t]] = float(lvl)
+    return out
+
+
+def game_probs(teams: pl.DataFrame, games: pl.DataFrame, cfg: TeamOutlook, game_sd: float, *, drift: float = 0.0,
+               step_days: int = 7, adj: pl.DataFrame | None = None, start: dt.date | None = None) -> np.ndarray:
+    """P(home win) for each row of `games` (home, away, game_date) under the sim's model, in closed form:
+        Phi((r_h + adj_h - r_a - adj_a + hca) / sqrt(game_sd^2 + sd_h^2 + sd_a^2 + 2 sigma^2 step k))."""
+    from scipy.special import ndtr
+    teams = teams.sort("team")
+    codes = teams["team"].to_list()
+    ix = {t: i for i, t in enumerate(codes)}
+    rating, sd = team_ratings(teams, cfg)
+    h = np.array([ix[t] for t in games["home"].to_list()], dtype=int)
+    a = np.array([ix[t] for t in games["away"].to_list()], dtype=int)
+    dates = games["game_date"].to_list()
+    k, _ = week_index(dates, start, step_days)
+    lv = adj_levels(adj, codes, dates)
+    rows = np.arange(len(dates))
+    mu = rating[h] + lv[rows, h] - rating[a] - lv[rows, a] + cfg.home_court_points
+    var = game_sd ** 2 + sd[h] ** 2 + sd[a] ** 2 + 2 * drift ** 2 * step_days * k
+    return ndtr(mu / np.sqrt(var))
+
+
 def simulate(teams: pl.DataFrame, schedule: pl.DataFrame, cfg: TeamOutlook, sims: int | None = None,
-             game_sd: float | None = None) -> SimResult:
+             game_sd: float | None = None, *, drift: float = 0.0, step_days: int = 7,
+             adj: pl.DataFrame | None = None, start: dt.date | None = None,
+             keep_samples: bool = False) -> SimResult:
     import time
     t0 = time.perf_counter()
     n_sims = sims or cfg.sims
@@ -86,7 +158,24 @@ def simulate(teams: pl.DataFrame, schedule: pl.DataFrame, cfg: TeamOutlook, sims
     rem = schedule.filter(pl.col("status") != 3)
     h = np.array([idx[t] for t in rem["home"].to_list()], dtype=int)
     a = np.array([idx[t] for t in rem["away"].to_list()], dtype=int)
-    home_win = _play(true[:, h], true[:, a], cfg, rng, game_sd)               # sims × games
+    v2 = drift > 0 or (adj is not None and adj.height > 0)
+    if v2:
+        dates = rem["game_date"].to_list()
+        wk, start = week_index(dates, start, step_days)
+        n_weeks = int(wk.max()) + 1 if wk.size else 1
+        steps = np.random.default_rng([cfg.seed, 1]).standard_normal((n_sims, n, n_weeks))
+        walk = np.zeros((n_sims, n, n_weeks + 1), dtype=np.float32)
+        if drift > 0:
+            walk[:, :, 1:] = np.cumsum(steps, axis=2) * (drift * np.sqrt(step_days))
+        lv = adj_levels(adj, codes, dates)
+        rows_g = np.arange(h.size)
+        r_h = true[:, h] + walk[:, h, wk] + lv[rows_g, h][None, :]
+        r_a = true[:, a] + walk[:, a, wk] + lv[rows_g, a][None, :]
+        home_win = _play(r_h, r_a, cfg, rng, game_sd)                                  # sims × games
+        del r_h, r_a
+        true = true + walk[:, :, n_weeks] + adj_final(adj, codes)[None, :]             # playoff strength
+    else:
+        home_win = _play(true[:, h], true[:, a], cfg, rng, game_sd)               # sims × games
     H = np.zeros((h.size, n))
     A = np.zeros((h.size, n))
     H[np.arange(h.size), h] = 1.0
@@ -154,4 +243,5 @@ def simulate(teams: pl.DataFrame, schedule: pl.DataFrame, cfg: TeamOutlook, sims
     ).sort("proj_w", descending=True)
     seed_rows = [{"team": codes[i], "seed": int(k), "pct": float(100 * (seed[:, i] == k).mean())}
                  for i in range(n) for k in range(1, 16)]
-    return SimResult(out, pl.DataFrame(seed_rows), time.perf_counter() - t0)
+    return SimResult(out, pl.DataFrame(seed_rows), time.perf_counter() - t0,
+                     wins if keep_samples else None, codes if keep_samples else None)

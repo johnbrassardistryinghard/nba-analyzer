@@ -130,6 +130,56 @@ def live_strength(players: pl.DataFrame, box_players: pl.DataFrame, through: dt.
     return {t: v - mean for t, v in raw.items()}, frame.sort(["team", "pm"], descending=[False, True])
 
 
+def return_schedule(rosters_now: dict[str, list[int]], injuries: pl.DataFrame, minutes: dict[int, float],
+                    impact: dict[int, float], as_of: dt.date, season_end: dt.date, cfg: TeamStrength,
+                    out_statuses: Iterable[str], *, outs: bool = True, returns: bool = True
+                    ) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Roster strength through the rest of the season from ESPN's expected return dates (season sim v2).
+
+    injuries: team, player_id, status, return_date (one row per listed player). With R = the healthy roster
+    (`rosters`), a player listed out (status in out_statuses, return date known):
+      - on R: out until his return date (a date already past counts as back tomorrow);
+      - not on R (absent longer than roster_days) with minutes on record: joins on his return date (a past date is
+        ignored: no sign he is coming back).
+    Return dates after season_end never come. outs / returns switch either half off (backtest diagnostics). Returns
+      adj      team, date, level  = w_players x (S(players available that day) - S(R)), one row per change date
+               (the sim's `adj`; teams with nothing listed have no rows)
+      players  player_id, team, return_date, delta = w_players x his own effect (out: S(R - him) - S(R) < 0 while out;
+               returning: S(R + him) - S(R))"""
+    inj = injuries.filter(pl.col("player_id").is_not_null() & pl.col("status").is_in(list(out_statuses))
+                          & pl.col("return_date").is_not_null())
+    on_team = {pid: t for t, ids in rosters_now.items() for pid in ids}
+    tomorrow = as_of + dt.timedelta(days=1)
+    events: dict[str, list[tuple[int, dt.date, bool]]] = {}       # team -> (player, return date, on roster now)
+    for t_inj, pid, rd in inj.select("team", "player_id", "return_date").iter_rows():
+        pid = int(pid)
+        if pid in on_team:
+            if outs:
+                events.setdefault(on_team[pid], []).append((pid, max(rd, tomorrow), True))
+        elif returns and minutes.get(pid) is not None and as_of < rd <= season_end:
+            events.setdefault(t_inj, []).append((pid, rd, False))
+    w = cfg.w_players
+    adj_rows, player_rows = [], []
+    for team, ev in sorted(events.items()):
+        base_ids = list(rosters_now.get(team, []))
+        base = strength_of(base_ids, impact, minutes, cfg)
+        dates = sorted({as_of} | {rd for _, rd, _ in ev if rd <= season_end})
+        for c in dates:
+            gone = {p for p, rd, now in ev if now and rd > c}
+            back = [p for p, rd, now in ev if not now and rd <= c]
+            ids = [i for i in base_ids if i not in gone] + back
+            lvl = w * (strength_of(ids, impact, minutes, cfg) - base) if ids else 0.0
+            adj_rows.append({"team": team, "date": c, "level": lvl})
+        for p_id, rd, now in ev:
+            ids = [i for i in base_ids if i != p_id] if now else [*base_ids, p_id]
+            d = w * (strength_of(ids, impact, minutes, cfg) - base) if ids else 0.0
+            player_rows.append({"player_id": p_id, "team": team, "return_date": rd, "on_roster": now, "delta": d})
+    adj = pl.DataFrame(adj_rows, schema={"team": pl.Utf8, "date": pl.Date, "level": pl.Float64})
+    players = pl.DataFrame(player_rows, schema={"player_id": pl.Int64, "team": pl.Utf8, "return_date": pl.Date,
+                                                "on_roster": pl.Boolean, "delta": pl.Float64})
+    return adj, players
+
+
 # ---------------------------------------------------------------- backtest (nba games strength)
 
 def blend_walk_forward(X: np.ndarray, y: np.ndarray, dates: list, prior: tuple[float, ...], k: float

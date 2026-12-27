@@ -320,6 +320,11 @@ Impact models disagree, and BPM, VORP and PER are largely the same information c
 
 **10,000 simulated seasons.**
 - In each one, every team's "true" rating is drawn around its estimate. The spread narrows as games are played (SD = 12.5 ÷ √(g + 20)).
+- Since 2026-12-27 (S22, season.yaml `sim`) the rating also wanders week by week (a random walk, 0.5 points per 100
+  per √day), so a game in April is less certain than tomorrow's, and players ruled out on that morning's ESPN injury
+  report stay off their team's roster rating until ESPN's expected return date (Outlook lists them under
+  "Expected returns"; a date after the season means out for the season). Players missing for more than 21 days are
+  not added back on their date: that lost in the backtest.
 - Each remaining game is then played with P(home wins) = Φ((rating difference + 2.0 home-court points) ÷ 12), the Games page formula (before 2026-12-17: 0.5 + 0.033 × the same, capped at 2–98%).
 - After the regular season: top 6 per conference qualify, 7–10 go to the play-in (7v8, 9v10, then the loser of 7v8 vs the winner of 9v10), and best-of-7 series follow with home court to the better record.
 - It runs in about half a second.
@@ -538,6 +543,7 @@ Every predictive model is tested on data it did not see. Full tables are in `rep
 | **Game totals** | Same games | Average miss 15.2 vs 15.4 for the league-average total | Close to no skill: totals are hard |
 | **Player props** | 2,495 player-games, walk-forward | PTS miss 4.50 vs 4.51 for the season average; similar for REB/AST/3PM/PRA | About level with the season average. The 80% ranges cover 81–93%. |
 | **Live report card** | Stored picks and props, graded the morning after (from 2026-12-10) | 72 games: picks right 62.5%, Brier 0.234 vs the market's 0.239; 1,507 props: PTS miss 4.44 vs 4.47 for the season average, 83% inside the 80% range | Behaves like the backtests. Too few games to judge against the market. |
+| **Season sim** | 2025-26 re-simulated from every 7th day vs the final standings; 2026-27 from every game day vs the games played since (reports/sim.md) | 2025-26 final wins CRPS **2.80** vs 2.86 without drift, 80% ranges cover 79.5% vs 70.9%; 2026-27 per-game log loss 0.6669 vs 0.6687; return dates (12 days) 0.6641 vs 0.6647 | The old sim was overconfident about final records. Drift fixes the ranges; the preseason roster prior helped October but lost after it, so it stays off. |
 | **Trade value** | Impacts frozen at mid-season; did changes in who played predict changes in margin? | r = **0.49**; error 5.65 vs 6.20 for "no change" | Captures direction and rough size |
 | **RAPM from ESPN (cloud)** | Same 339 games from both sources; fit on games before Nov 14, scored on the rest | RAPM r **0.996** with the stats.nba.com version; out-of-sample error 4955.8 (ESPN) vs 4956.4 (stats.nba.com) vs 4963.9 (league average) | ESPN stints are a faithful stand-in, so cloud days keep RAPM fresh |
 | **Lineups** | First half → second half | 5-man: r 0.35 (RAPM-based) vs 0.29 (raw net) | That is why team pages rank units by expected net |

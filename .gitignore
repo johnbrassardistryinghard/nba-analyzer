@@ -12,6 +12,7 @@ wheels/
 # Data: raw caches and wide warehouse stay local; slim snapshots + runs + crosswalk are committed
 data/raw/
 data/warehouse/
+data/sim_backtest/
 data/*.duckdb
 data/*.duckdb.wal
 data/unmatched.csv

@@ -655,10 +655,16 @@ def money(date: str = typer.Option(None, help="Snapshot date (default latest).")
     console.print(f"→ {out}")
 
 
-@app.command()
-def sim(date: str = typer.Option(None, help="Snapshot date (default latest)."),
+sim_app = typer.Typer(help="Season simulation.", invoke_without_command=True)
+app.add_typer(sim_app, name="sim")
+
+
+@sim_app.callback()
+def sim(ctx: typer.Context, date: str = typer.Option(None, help="Snapshot date (default latest)."),
         rerun: bool = typer.Option(False, help="Re-simulate from the snapshot instead of reading sim.parquet.")) -> None:
-    """Season simulation: projected W-L, playoff / play-in / title odds."""
+    """Season simulation: projected W-L, playoff / play-in / title odds (`nba sim backtest`: score it on past dates)."""
+    if ctx.invoked_subcommand:
+        return
     from nba.clean.snapshot import read_snapshot, snapshot_dates
     from nba.pipeline import run_sim
     d = _date(date) if date else snapshot_dates()[-1]
@@ -677,6 +683,11 @@ def sim(date: str = typer.Option(None, help="Snapshot date (default latest)."),
                   f"{r['w_p10']:.0f}–{r['w_p90']:.0f}", f"{r['playoff_pct']:.1f}%", f"{r['playin_pct']:.1f}%",
                   f"{r['finals_pct']:.1f}%", f"{r['title_pct']:.1f}%")
     console.print(t)
+
+
+from nba.cli_sim import backtest as _sim_backtest  # noqa: E402
+
+sim_app.command("backtest")(_sim_backtest)
 
 
 @app.command()

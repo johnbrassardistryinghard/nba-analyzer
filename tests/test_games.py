@@ -83,7 +83,7 @@ def test_espn_parsers():
     inj = {"injuries": [{"injuries": [{"status": "Out", "date": "2026-12-07T16:08Z", "shortComment": "never kept",
                                        "athlete": {"displayName": "A B", "team": {"abbreviation": "GS"}}}]}]}
     df = parse_injuries(inj)
-    assert df.rows() == [("GSW", "A B", "Out", "2026-12-07T16:08Z")] and "shortComment" not in df.columns
+    assert df.rows() == [("GSW", "A B", "Out", "2026-12-07T16:08Z", None)] and "shortComment" not in df.columns
     sb = {"events": [{"date": "2026-12-11T00:00Z", "competitions": [{
         "competitors": [{"homeAway": "home", "team": {"abbreviation": "CHA"}},
                         {"homeAway": "away", "team": {"abbreviation": "NY"}}],

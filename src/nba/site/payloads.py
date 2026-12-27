@@ -77,8 +77,21 @@ def trade_payload(D) -> dict | None:
     t = sim.select("team", "conference", "sim_rating", "sim_rating_sd").join(
         D["teams"].select("team", "w", "l"), on="team").sort("team")
     idx = {tm: i for i, tm in enumerate(t["team"].to_list())}
-    games = [[idx[h], idx[a]] for h, a in zip(sched["home"].to_list(), sched["away"].to_list(), strict=True)
-             if h in idx and a in idx]
+    sched = sched.filter(pl.col("home").is_in(list(idx)) & pl.col("away").is_in(list(idx)))
+    sc = season.sim
+    adj = D.get("sim_adj")
+    if sc.drift > 0 or adj is not None:      # sim v2: week of each game + its return-date adjustments (sim.py)
+        from nba.model.sim import adj_final, adj_levels, week_index
+        codes, dates = t["team"].to_list(), sched["game_date"].to_list()
+        wk, _ = week_index(dates, D["date"], sc.step_days)
+        lv = adj_levels(adj, codes, dates)
+        games = [[idx[h], idx[a], int(k), round(float(lv[g, idx[h]]), 3), round(float(lv[g, idx[a]]), 3)]
+                 for g, (h, a, k) in enumerate(zip(sched["home"].to_list(), sched["away"].to_list(), wk.tolist(),
+                                                   strict=True))]
+        end = dict(zip(codes, adj_final(adj, codes).tolist(), strict=True))
+    else:
+        games = [[idx[h], idx[a]] for h, a in zip(sched["home"].to_list(), sched["away"].to_list(), strict=True)]
+        end = {}
     p = D["players"].filter(pl.col("team").is_in(list(idx)) & (pl.col("mpg").fill_null(0) > 0))
     players = [{"k": r["player_key"], "id": r.get("player_id"), "n": r["name"], "t": r["team"],
                 "pos": r.get("pos_group"), "mpg": _num(r.get("mpg")), "x": _num(r.get(cfg.impact_col)),
@@ -86,8 +99,11 @@ def trade_payload(D) -> dict | None:
                for r in p.sort("mpg", descending=True).iter_rows(named=True)]
     return {
         "teams": [{"team": r["team"], "conf": r["conference"], "w": int(r["w"] or 0), "l": int(r["l"] or 0),
-                   "rating": float(r["sim_rating"]), "sd": float(r["sim_rating_sd"])} for r in t.iter_rows(named=True)],
+                   "rating": float(r["sim_rating"]), "sd": float(r["sim_rating_sd"]),
+                   **({"adjEnd": round(end[r["team"]], 3)} if end.get(r["team"]) else {})}
+                  for r in t.iter_rows(named=True)],
         "sched": games, "cfg": {"coef": tw.win_pct_per_srs_point, "hca": tw.home_court_points, "seed": tw.seed,
+                                **({"drift": sc.drift, "step": sc.step_days} if sc.drift > 0 else {}),
                                 # Phi(margin / sd) like the Games page while game_ratings is on (sim.py)
                                 **({"sd": season.game_ratings.margin_sd} if season.game_ratings.enabled else {})},
         "players": players, "sims": cfg.browser_sims,

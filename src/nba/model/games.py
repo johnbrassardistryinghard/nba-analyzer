@@ -80,7 +80,8 @@ def match_injuries(players: pl.DataFrame, injuries: pl.DataFrame) -> pl.DataFram
         .filter(pl.col("_c") == 1).drop("_c")
     out = on_team.join(unique, on="_n", how="left").with_columns(
         pl.coalesce("player_key", "_k").alias("player_key"))
-    return out.select("team", "name", "status", "player_key")
+    extra = ["return_date"] if "return_date" in out.columns else []
+    return out.select("team", "name", "status", "player_key", *extra)
 
 
 def absence_adjust(players: pl.DataFrame, out_keys: list[str], teams_games: dict[str, float],

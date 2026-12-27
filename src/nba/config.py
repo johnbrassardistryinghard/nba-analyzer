@@ -240,6 +240,8 @@ class GameRatings(BaseModel):
     tune_from_day: int = 14                    # walk-forward scoring starts this many days into the tuning season
     carryover_tune_until: dt.date | None = None   # this season's games before this date pick the carryover
     margin_sd: float = Field(12.0, gt=0)       # game margin SD tuned with the rating (replaces games.margin_sd when on)
+    preseason_weight: float = Field(0.0, ge=0)  # weight of the opening roster's strength in the prior (0 = off)
+    preseason_grid: list[float] = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5]
 
 
 class TeamStrength(BaseModel):
@@ -257,6 +259,26 @@ class TeamStrength(BaseModel):
     blend_k: float = Field(100.0, gt=0)        # pull toward blend_prior, in games' worth of evidence
     w_results: float = 1.0                     # live weight on the game-results rating (fitted by the backtest)
     w_players: float = 0.0                     # live weight on the roster rating
+
+
+class SimBacktest(BaseModel):
+    """`nba sim backtest` (model/sim_eval.py -> reports/sim.md)."""
+    sims: int = Field(2000, ge=100)
+    every_days: int = Field(7, ge=1)           # 2025-26: simulate the rest of the season from every 7th day
+    start_day: int = Field(14, ge=1)           # ... starting this many days into the season
+    exclude_dates: list[dt.date] = []          # games that do not count in the standings (NBA Cup final)
+    drift_grid: list[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0]
+    sd_scale_grid: list[float] = [0.5, 0.75, 1.0, 1.5, 2.0]   # proposal only: scales weights.yaml game_margin_sd
+    horizons: list[int] = [7, 21, 42]          # per-game scores by days ahead: 0-7, 8-21, 22-42, 43+
+
+
+class SimV2(BaseModel):
+    """Season sim v2 (model/sim.py): rating drift and injury return dates (S22)."""
+    drift: float = Field(0.0, ge=0)            # random walk of each team's rating, points per 100 per sqrt(day)
+    step_days: int = Field(7, ge=1)            # one drift step a week
+    return_dates: bool = False                 # injured players out until ESPN's return date (strength.return_schedule)
+    rejoin_absent: bool = False                # also add players absent > roster_days back on their return date
+    backtest: SimBacktest = SimBacktest()
 
 
 class Season(BaseModel):
@@ -280,6 +302,7 @@ class Season(BaseModel):
     games: Games | None = None
     game_ratings: GameRatings = GameRatings()
     team_strength: TeamStrength = TeamStrength()
+    sim: SimV2 = SimV2()
 
     def live_games(self) -> Games | None:
         """The Games settings the live pages use: games.margin_sd gives way to the rating's own SD when it is on."""

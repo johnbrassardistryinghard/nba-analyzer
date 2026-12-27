@@ -1,7 +1,8 @@
 """ESPN public site API (site.api.espn.com): today's injury statuses and today's betting line. Cloud-safe.
 
 Two requests a day, cached by the Fetcher. Used only by the Games page:
-- injuries: team, player name, status (Out / Doubtful / Questionable / Day-To-Day), date of the update.
+- injuries: team, player name, status (Out / Doubtful / Questionable / Day-To-Day), date of the update and
+  ESPN's expected return date (details.returnDate, a structured field; used by the season sim).
   ESPN's news text (shortComment / longComment) is never stored or shown.
 - scoreboard (?dates=YYYYMMDD): each game's home/away teams and the sportsbook line ESPN shows (spread, total,
   moneyline; provider name). Links in the payload are dropped. Past dates carry no odds, so lines are stored
@@ -24,7 +25,7 @@ SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/s
 TEAM_MAP = {"GS": "GSW", "NY": "NYK", "SA": "SAS", "NO": "NOP", "UTAH": "UTA", "WSH": "WAS", "PHO": "PHX",
             "BRK": "BKN", "CHO": "CHA", "NOR": "NOP"}
 
-INJ_SCHEMA = {"team": pl.Utf8, "name": pl.Utf8, "status": pl.Utf8, "updated": pl.Utf8}
+INJ_SCHEMA = {"team": pl.Utf8, "name": pl.Utf8, "status": pl.Utf8, "updated": pl.Utf8, "return_date": pl.Date}
 LINE_SCHEMA = {"home": pl.Utf8, "away": pl.Utf8, "start": pl.Utf8, "provider": pl.Utf8,
                "mkt_spread": pl.Float64, "mkt_total": pl.Float64, "ml_home": pl.Int64, "ml_away": pl.Int64}
 
@@ -41,8 +42,16 @@ def parse_injuries(payload: dict) -> pl.DataFrame:
             tm = nba_code((a.get("team") or {}).get("abbreviation"))
             if not tm or not a.get("displayName"):
                 continue
-            rows.append({"team": tm, "name": a["displayName"], "status": i.get("status"), "updated": i.get("date")})
+            rows.append({"team": tm, "name": a["displayName"], "status": i.get("status"), "updated": i.get("date"),
+                         "return_date": _date((i.get("details") or {}).get("returnDate"))})
     return pl.DataFrame(rows, schema=INJ_SCHEMA)
+
+
+def _date(v: str | None) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(v[:10]) if v else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _ml(v) -> int | None:
@@ -114,3 +123,18 @@ class EspnSource:
             j = self.f.get(INJURIES_URL).json()
             return f"injuries for {len(j.get('injuries', []))} teams"
         return timed_health(self.name, probe)
+
+
+def cached_injuries(d: dt.date) -> pl.DataFrame | None:
+    """ESPN's injury report as fetched on the morning of d, from the local raw cache (data/raw/espn/<d>/), or None.
+    No network: used to replay a past morning (sim backtest, rescoring a day whose stored report predates
+    return_date)."""
+    import glob
+    import json
+
+    from nba import paths
+    files = sorted(glob.glob(str(paths.data_dir() / "raw" / "espn" / d.isoformat() / "injuries__*.json")))
+    if not files:
+        return None
+    with open(files[-1], encoding="utf-8") as fh:
+        return parse_injuries(json.load(fh))

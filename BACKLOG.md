@@ -69,7 +69,13 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   Goal: win-driver logic out of cli_wins.py into model/ (the site imports it today); build.py into components /
   data / payloads / pages; site.js per page; dedupe helpers (usd, signed, _wcorr, replacement_level); an offline
   end-to-end fixture test of `run_update` + `site.build`.
-- [ ] **S22 · M3 Season sim v2**
+- [x] **S22 · M3 Season sim v2** (2026-12-27). LIVE: weekly rating drift (0.5 per √day) + players ruled out
+  stay out until ESPN's return date. First backtest (reports/sim.md): 2025-26 from 22 dates vs final standings,
+  final-wins CRPS 2.797 vs 2.861, 80% ranges cover 79.5% vs 70.9% (top-10 log loss slightly worse 0.140 vs 0.136);
+  2026-27 from 63 days, window CRPS 1.400 vs 1.412, per-game log loss 0.6669 vs 0.6687 (equal at 0–7 days, better further out);
+  return dates on 12 cached days 0.6641 vs 0.6647, both halves (adding long-absent players back lost: off).
+  Preseason roster + age-curve prior built, OFF: tuned on games before Nov 1 (0.618 vs 0.634) it lost after
+  (0.648 vs 0.643). Starting-uncertainty grid: sd x2 without drift ties drift (CRPS 2.793 vs 2.797), no proposal.
   Goal: sim on the M2 ratings with injury return dates, rating drift and a preseason prior (roster + age curve);
   backtest from every daily snapshot (it has never been backtested).
 - [ ] **S23 · F3 Shot charts**
@@ -82,6 +88,10 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   Goal: multi-stat history from snapshots, splits (home/away, last N, clutch), games missed and record without the
   player, career pages from data/ref/player_seasons.
 - [ ] **S26 · M5 DPOY voter model** (like MVP): winner hit rate is 0.11 today.
+- [ ] **S27 · R3 Site builds from committed snapshots**
+  Goal: `nba site` / `nba build` fall back to data/snapshots/<date> when data/warehouse/<date> (gitignored) is
+  missing, so a cloud-built day can be rebuilt and published from the PC (and test_studio / test_trade stop skipping).
+  Why: 2026-12-22 S21 could not republish tonight's cloud snapshot from the PC.
 
 ## Done (plan v3, 2026-12-09)
 
@@ -227,13 +237,12 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
 - [ ] Extend MVP training back to 2010-11 (more ballots) if `history.pull_season` handles pre-tracking seasons
 
 - [ ] Moneyball v2: value over the full contract (future years, aging curve)
+- [ ] Preseason prior that fades with games played (S22: the opening-roster prior helps October games, log loss
+  0.618 vs 0.634, but a fixed weight hurts after; `ratings.preseason_ratings` is ready). Matters most next season.
 
 ## Inbox (owner ideas: add freely, Claude triages into Now/Later)
 
 -
-- [ ] (Claude, 2026-12-22) `nba site` / `nba build` read data/warehouse/<date> (gitignored), so a cloud-built
-  snapshot cannot be rebuilt on the PC (and tests/test_studio + test_trade skip). Let site data.load fall back
-  to the committed snapshot when the warehouse is missing.
 
 ## Dropped
 

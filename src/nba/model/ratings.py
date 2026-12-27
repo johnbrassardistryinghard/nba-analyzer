@@ -10,6 +10,11 @@ lambda is in games: with no recency weights a team with g games ends up roughly 
 its prior to its opponent-adjusted margin, the same shape as the season sim's g / (g + regress_games).
 poss_g = mean of both teams' FGA + 0.44 FTA - OREB + TOV.
 
+Preseason prior (S22, game_ratings.preseason_weight > 0): prior = carryover x last season's rating
+    + preseason_weight x P, where P is the opening roster's strength from last season (`preseason_ratings`):
+    P(team) = 5 x sum_i x_i m_i / sum_i m_i - league mean,  x_i = last season's RAPM (o + d) + age-curve change
+    (win_drivers.yaml surplus.aging), m_i = last season's minutes per game (unknowns as team_strength).
+
 `current_method` rebuilds the published rating (net x g/(g+20) + 15% last-10 margin, sim.team_ratings) from the
 same game results, so both can be scored on a season with no snapshots (2025-26). `walk_forward` predicts every
 game from games before its day; `score` reports log loss, Brier, picks right, margin RMSE and calibration.
@@ -26,7 +31,7 @@ import numpy as np
 import polars as pl
 
 from nba import paths
-from nba.config import GameRatings, TeamOutlook
+from nba.config import GameRatings, TeamOutlook, TeamStrength
 
 
 def _phi(x: np.ndarray) -> np.ndarray:
@@ -207,14 +212,76 @@ def load_prev_games(season: str | None) -> pl.DataFrame | None:
     return pl.read_parquet(f) if f.exists() else None
 
 
+def preseason_ratings(roster: pl.DataFrame, prev: pl.DataFrame, rapm_prior: pl.DataFrame | None,
+                      aging: dict | None, cfg: TeamStrength) -> dict[str, float]:
+    """{team: preseason strength, centred} from roster (player_id, team, age), prev (player_id, mp_pg) and last
+    season's RAPM (player_id, o, d). A player missing from prev gets default_min, one missing RAPM unknown_impact."""
+    from nba.model.strength import team_strength
+    from nba.model.surplus import age_change
+    r = roster.join(prev.select(pl.col("player_id").cast(pl.Int64), pl.col("mp_pg").cast(pl.Float64)),
+                    on="player_id", how="left")
+    if rapm_prior is not None:
+        r = r.join(rapm_prior.select(pl.col("player_id").cast(pl.Int64), (pl.col("o") + pl.col("d")).alias("x")),
+                   on="player_id", how="left")
+    else:
+        r = r.with_columns(pl.lit(None, dtype=pl.Float64).alias("x"))
+    if aging is not None:
+        r = r.with_columns(pl.when(pl.col("x").is_not_null() & pl.col("age").is_not_null())
+                           .then(pl.col("x") + age_change(pl.col("age"), aging)).otherwise(pl.col("x")).alias("x"))
+    raw = {t: team_strength(g["x"].to_list(), g["mp_pg"].to_list(), cfg)
+           for (t,), g in r.group_by("team")}
+    mean = float(np.mean(list(raw.values()))) if raw else 0.0
+    return {t: v - mean for t, v in raw.items()}
+
+
+def opening_roster(box_players: pl.DataFrame, first_day: dt.date, days: int = 14) -> pl.DataFrame:
+    """player_id, team: each player's team in his first game, for players seen in the season's first `days` days
+    (the opening rosters; published before tip-off, so no performance look-ahead)."""
+    b = box_players.filter(pl.col("player_id").is_not_null()
+                           & (pl.col("game_date") < first_day + dt.timedelta(days=days)))
+    return b.sort("game_date").group_by("player_id").agg(pl.col("team").first()).select(
+        pl.col("player_id").cast(pl.Int64), "team")
+
+
+def load_preseason(box_players: pl.DataFrame, players: pl.DataFrame, first_day: dt.date,
+                   cfg: TeamStrength) -> dict[str, float] | None:
+    """preseason_ratings from the committed ref files (last season's minutes and RAPM, the age curve), the opening
+    rosters from the box store and ages from a snapshot's players. None when the ref files are missing."""
+    from nba.model.surplus import prev_totals
+    from nba.model.wins_data import load_surplus, prev_players_path
+    ref = paths.data_dir() / "ref"
+    if not prev_players_path().exists() or not (ref / "crosswalk_bbref.parquet").exists():
+        return None
+    prev = prev_totals(pl.read_parquet(prev_players_path()), pl.read_parquet(ref / "crosswalk_bbref.parquet"))
+    rp = pl.read_parquet(ref / "rapm_prior.parquet") if (ref / "rapm_prior.parquet").exists() else None
+    ages = players.filter(pl.col("player_id").is_not_null()).select(
+        pl.col("player_id").cast(pl.Int64), pl.col("age").cast(pl.Float64)) if "age" in players.columns else None
+    roster = opening_roster(box_players, first_day)
+    roster = roster.join(ages, on="player_id", how="left") if ages is not None else \
+        roster.with_columns(pl.lit(None, dtype=pl.Float64).alias("age"))
+    if roster.height == 0:
+        return None
+    return preseason_ratings(roster, prev, rp, (load_surplus() or {}).get("aging"), cfg)
+
+
+def season_prior(last: dict[str, float] | None, pre: dict[str, float] | None, teams: list[str], cfg: GameRatings
+                 ) -> dict[str, float] | None:
+    """The ridge prior: carryover x last season's rating + preseason_weight x preseason strength."""
+    if not last and not pre:
+        return None
+    use_pre = pre is not None and cfg.preseason_weight > 0
+    return {t: cfg.carryover * (last or {}).get(t, 0.0) + (cfg.preseason_weight * pre.get(t, 0.0) if use_pre else 0.0)
+            for t in teams}
+
+
 def live_ratings(team_rows: pl.DataFrame, teams: list[str], through: dt.date, cfg: GameRatings, *, home: float,
-                 b2b: float, prev_rows: pl.DataFrame | None) -> dict[str, float]:
-    """Ratings with stats through `through`: this season's box store + carryover x last season's final rating."""
+                 b2b: float, prev_rows: pl.DataFrame | None, preseason: dict[str, float] | None = None
+                 ) -> dict[str, float]:
+    """Ratings with stats through `through`: this season's box store + the season prior (`season_prior`)."""
     games = game_results(team_rows)
     names = sorted(set(teams) | set(games["home"].to_list()) | set(games["away"].to_list()))
-    prior = None
-    if prev_rows is not None and cfg.carryover > 0:
-        last = final_ratings(game_results(prev_rows), cfg, home=home, b2b=b2b)
-        prior = {t: cfg.carryover * last.get(t, 0.0) for t in names}
+    last = final_ratings(game_results(prev_rows), cfg, home=home, b2b=b2b) \
+        if prev_rows is not None and cfg.carryover > 0 else None
+    prior = season_prior(last, preseason, names, cfg)
     fit = fit_ratings(games, through + dt.timedelta(days=1), cfg, teams=names, home=home, b2b=b2b, prior=prior)
     return {t: fit.ratings[t] for t in teams if t in fit.ratings}

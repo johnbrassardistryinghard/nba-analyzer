@@ -136,6 +136,22 @@ game_ratings:          # team rating from game results (src/nba/model/ratings.py
   carryover: 0.75        # share of 2025-26's final rating used as the prior (picked on games before Nov 1 only)
   prior_season: 2025-26  # data/ref/games_2025-26.parquet (`nba games pull-prev`, from cached ESPN summaries)
   carryover_tune_until: 2026-11-01   # the carry-over share is picked on this season's games before this date only
+  preseason_weight: 0.0  # opening-roster prior (ratings.preseason_ratings). Off: tuned on games before Nov 1 it
+                        # helps there (log loss 0.618 vs 0.634) but loses after (0.648 vs 0.643): reports/sim.md
+
+sim:                   # season sim v2 (src/nba/model/sim.py; `nba sim backtest` -> reports/sim.md)
+  drift: 0.5             # rating random walk, points per 100 per sqrt(day). Live since 2026-12-27: fitted on 2025-26
+                         # (final-wins CRPS 2.797 vs 2.861, 80% ranges cover 79.5% vs 70.9%), then on 2026-27 windows
+                         # CRPS 1.400 vs 1.412, per-game log loss 0.6669 vs 0.6687; owner rule: switch when it wins
+  step_days: 7
+  return_dates: true     # players ruled out stay out until ESPN's expected return date. Live since 2026-12-27: 12 days
+                         # of cached reports, log loss 0.6641 vs 0.6647 (both halves better); small sample
+  rejoin_absent: false   # adding long-absent players back on their return date lost on both halves (0.6658)
+  backtest:
+    sims: 2000
+    every_days: 7
+    start_day: 14
+    exclude_dates: [2025-12-16]   # 2025-26 NBA Cup final (does not count in the standings)
 
 team_strength:         # player-based team strength blended with game_ratings (src/nba/model/strength.py;
                        # `nba games strength` -> reports/team_strength.md)

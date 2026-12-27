@@ -83,8 +83,11 @@ def test_update_and_site_offline(offline_root):
     assert teams.height == 30 and players.height >= 400
     assert players["best_player"].drop_nulls().len() >= 400
     assert teams["game_rtg"].drop_nulls().len() == 30
-    for kind in ("sim", "awards", "games", "props", "injuries"):
+    for kind in ("sim", "awards", "games", "props", "injuries", "sim_adj", "returns"):   # sim v2: return dates
         assert (snap / f"{kind}.parquet").exists(), kind
+    returns = pl.read_parquet(snap / "returns.parquet")
+    assert returns.filter(pl.col("on_roster")).height > 0 and returns["delta"].is_finite().all()
+    assert meta["sim"].startswith("ok") and "return dates" in meta["sim"]
     games = pl.read_parquet(snap / "games.parquet")
     assert games.height > 0 and games["p_home"].is_between(0, 1).all()
     assert json.loads((snap / "meta.json").read_text(encoding="utf-8"))["coverage"] == "full"
@@ -98,3 +101,5 @@ def test_update_and_site_offline(offline_root):
     assert len(list((out / "games").glob("*.html"))) == games.height
     html = (out / "games.html").read_text(encoding="utf-8")
     assert "page_games.js?v=" in html and "Report card" in html
+    outlook = (out / "outlook.html").read_text(encoding="utf-8")
+    assert "Expected returns" in outlook and "reports/sim.md" in outlook

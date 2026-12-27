@@ -46,7 +46,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba site [--partial]   # build docs/ only, then check it (site/validate.py; exit 4 if broken)
 - uv run nba site-check ; uv run nba watchdog   # check a built docs/ ; stale-site alarm (read-only, exit 1 if stale)
 - uv run nba check              # Model Check suite
-- uv run nba top -n 20 ; uv run nba sim ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
+- uv run nba top -n 20 ; uv run nba sim [backtest] ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
 - uv run nba wins pull|fit|value|skills|formula|surplus|pull-aging   # win drivers (four factors → net rating), player skill wins, salary prices
 - uv run nba games pull-prev|ratings|strength|card   # last season's results ; game ratings tune + test → reports/game_ratings.md ;
   player-based strength + blend weights → reports/team_strength.md ; stored picks + props graded → reports/report_card.md
@@ -212,5 +212,11 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       (scripts load with ?v=js_ver); one copy of usd/signed (nba/fmt.py) and wcorr/bench_level (model/stats.py).
       tests/test_e2e.py: offline run_update + site.build from tests/fixtures/e2e (refresh with scripts/make_e2e_fixture.py;
       DARKO/CSV metrics never go in it). daily_update.ps1 pull --rebase now uses --autostash (Dec 21: a dirty tree blocked the push).
+- [x] S22 M3 sim v2 (2026-12-27, live): season.yaml `sim`: weekly rating drift 0.5 per √day (fitted on 2025-26, wins
+      on 2026-27) + ESPN return dates (ingest/espn.py keeps details.returnDate, never text; strength.return_schedule:
+      players ruled out stay off the roster rating until then; long-absent rejoin lost, off) → snapshots/<date>/
+      sim_adj.parquet + returns.parquet (Outlook "Expected returns"). sim_core.js mirrors (sched [h,a,week,adjH,adjA]).
+      `nba sim backtest` → reports/sim.md (model/sim_eval.py). Preseason roster prior (ratings.preseason_ratings,
+      game_ratings.preseason_weight) built but OFF: it lost after Oct. Return-date backtest needs the local ESPN cache.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

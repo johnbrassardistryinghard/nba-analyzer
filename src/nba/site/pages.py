@@ -36,6 +36,20 @@ def rating_note() -> str:
             "days). The weights were fitted game by game on earlier games only; the blend beat the results rating "
             "alone on every 2026-27 game (reports/team_strength.md).")
 
+def sim_note() -> str:
+    """How the season sim treats the future (Outlook, Methodology)."""
+    sc = load_season().sim
+    parts = ["Each simulation also draws every team's true strength from its uncertainty"]
+    if sc.drift > 0:
+        parts.append(f"lets it wander week by week ({sc.drift:g} points per 100 per √day, so games further away are "
+                     "less certain)")
+    if sc.return_dates:
+        parts.append("keeps players ruled out on ESPN's injury report out until ESPN's expected return date")
+    tail = ", ".join(parts[1:])
+    return (parts[0] + (f", {tail}" if tail else "") + ". Backtested on 2025-26 and on every 2026-27 date "
+            "(reports/sim.md).")
+
+
 def absence_note() -> str:
     """How a player ruled out moves his team's rating (Games page, Methodology)."""
     if load_season().team_strength.enabled:
@@ -315,8 +329,18 @@ def page_outlook(D) -> list[dict]:
         ("team", "Team", ""), ("conference", "Conf", ""), ("sim_rating", "Rating", "signed"), ("proj_w", "Proj W", "1"),
         ("proj_l", "Proj L", "1"), ("w_p10", "W 10%", "int"), ("w_p90", "W 90%", "int"), ("playoff_pct", "Playoffs %", "1"),
         ("playin_pct", "Play-in %", "1"), ("finals_pct", "Finals %", "1"), ("title_pct", "Title %", "1")],
-        heat_cols={"playoff_pct"}, root=""), rating_note() + " Each simulation also draws every team's true strength "
-        "from its uncertainty.", wide=True)]
+        heat_cols={"playoff_pct"}, root=""), rating_note() + " " + sim_note(), wide=True)]
+    ret = D.get("returns")
+    if ret is not None and ret.height and "on_roster" in ret.columns:
+        r = ret.filter(pl.col("on_roster")).sort("return_date", "delta").with_columns(
+            pl.col("return_date").map_elements(lambda d: f"{d:%b} {d.day}, {d.year}", return_dtype=pl.Utf8)
+            .alias("back"))
+        secs.append(section("Expected returns", table(r, [
+            ("name", "Player", ""), ("team", "Team", ""), ("back", "Back (ESPN)", ""),
+            ("delta", "Team rating while out", "signed")], link=True, root=""),
+            "Players ruled out this morning. Until ESPN's expected return date each one comes off his team's roster "
+            "rating in the simulations (his minutes go to his teammates); a date after the season means out for the "
+            "season. Rating change in points per 100.", wide=True))
     fig = go.Figure()
     s2 = s.sort("proj_w")
     fig.add_trace(go.Scatter(x=s2["proj_w"], y=s2["team"], mode="markers", marker=dict(size=11, color=theme.BLUE,

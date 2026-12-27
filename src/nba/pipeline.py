@@ -239,8 +239,15 @@ def add_game_ratings(teams: pl.DataFrame, through: dt.date, players: pl.DataFram
     box_p, box = load_box(through)
     if box.height == 0:
         return teams
+    pre = None
+    if cfg.preseason_weight > 0 and players is not None:
+        from nba.model.ratings import load_preseason
+        try:
+            pre = load_preseason(box_p, players, season.first_game_date, season.team_strength)
+        except Exception as exc:  # the rating still works with last season's prior alone
+            log.warning("preseason prior skipped: %s", exc)
     r = live_ratings(box, teams["team"].to_list(), through, cfg, home=load_weights().team_outlook.home_court_points,
-                     b2b=season.games.b2b_points, prev_rows=load_prev_games(cfg.prior_season))
+                     b2b=season.games.b2b_points, prev_rows=load_prev_games(cfg.prior_season), preseason=pre)
     col = lambda m, name: pl.col("team").replace_strict(m, default=None, return_dtype=pl.Float64).alias(name)  # noqa: E731
     ts = season.team_strength
     if not ts.enabled or players is None or box_p.height == 0:
@@ -291,17 +298,68 @@ def write_awards(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame) -> s
         return f"FAILED: {exc}"[:200]
 
 
-def run_sim(date: dt.date, teams: pl.DataFrame, schedule: pl.DataFrame) -> str:
-    """Monte Carlo rest of season → data/snapshots/<date>/{sim,seeds}.parquet."""
+def sim_returns(date: dt.date, players: pl.DataFrame, injuries: pl.DataFrame, schedule: pl.DataFrame
+                ) -> tuple[pl.DataFrame, pl.DataFrame] | None:
+    """(adj: team, date, level; players: player_id, player_key, name, team, return_date, on_roster, delta) from the
+    morning's ESPN injury report and its return dates (strength.return_schedule), or None without them."""
+    if injuries is None or injuries.height == 0 or "return_date" not in injuries.columns:
+        return None
+    season = load_season()
+    ts, sc = season.team_strength, season.sim
+    roster = strength_roster(players, date - dt.timedelta(days=1))
+    if roster is None or season.games is None:
+        return None
+    from nba.model.games import match_injuries
+    from nba.model.strength import impact_map, project_minutes, return_schedule
+    ids = players.filter(pl.col("player_id").is_not_null()).select("player_key", pl.col("player_id").cast(pl.Int64))
+    inj = match_injuries(players, injuries).join(ids, on="player_key", how="left")
+    ros: dict[str, list[int]] = {}
+    for t, pid in roster.select("team", "player_id").iter_rows():
+        ros.setdefault(t, []).append(int(pid))
+    minutes = dict(zip(roster["player_id"].to_list(), roster["pm"].to_list(), strict=True))
+    impact = dict(zip(roster["player_id"].to_list(), roster["x"].to_list(), strict=True))
+    if sc.rejoin_absent:
+        from nba.ingest.boxscores import load_box
+        proj = project_minutes(load_box(date - dt.timedelta(days=1))[0], date, ts)
+        minutes = {**dict(zip(proj["player_id"].to_list(), proj["proj_min"].to_list(), strict=True)), **minutes}
+        impact = {**impact_map(players, ts), **impact}
+    adj, who = return_schedule(ros, inj, minutes, impact, date, schedule["game_date"].max(), ts,
+                               season.games.out_statuses, returns=sc.rejoin_absent)
+    names = players.filter(pl.col("player_id").is_not_null()).select(
+        pl.col("player_id").cast(pl.Int64), "player_key", "name").unique("player_id")
+    return adj, who.join(names, on="player_id", how="left").sort("delta")
+
+
+def run_sim(date: dt.date, teams: pl.DataFrame, schedule: pl.DataFrame, players: pl.DataFrame | None = None,
+            injuries: pl.DataFrame | None = None) -> str:
+    """Monte Carlo rest of season → data/snapshots/<date>/{sim,seeds}.parquet; with season.yaml sim.return_dates
+    and the morning's injury report also sim_adj.parquet (team rating change by date) + returns.parquet
+    (who is out, until when)."""
     from nba.model.sim import simulate
     try:
         season = load_season()
+        sc = season.sim
         sd = season.game_ratings.margin_sd if season.game_ratings.enabled else None   # Games page formula
-        res = simulate(teams, schedule, load_weights().team_outlook, game_sd=sd)
         d = paths.snapshots_dir() / date.isoformat()
+        ret = None
+        if sc.return_dates and players is not None:
+            try:
+                ret = sim_returns(date, players, injuries, schedule)
+            except Exception as exc:  # the sim still runs without return dates
+                log.warning("return dates skipped: %s", exc)
+        for f in ("sim_adj.parquet", "returns.parquet"):
+            (d / f).unlink(missing_ok=True)
+        adj = None
+        if ret is not None:
+            adj, who = ret
+            adj.write_parquet(d / "sim_adj.parquet", compression="zstd")
+            who.write_parquet(d / "returns.parquet", compression="zstd")
+        res = simulate(teams, schedule, load_weights().team_outlook, game_sd=sd, drift=sc.drift,
+                       step_days=sc.step_days, adj=adj, start=date)
         res.teams.write_parquet(d / "sim.parquet", compression="zstd")
         res.seeds.filter(pl.col("pct") > 0).write_parquet(d / "seeds.parquet", compression="zstd")
-        return f"ok ({res.seconds:.1f}s)"
+        extra = f", {adj['team'].n_unique()} teams with return dates" if adj is not None else ""
+        return f"ok ({res.seconds:.1f}s{extra})"
     except Exception as exc:
         log.error("simulation failed: %s", exc)
         return f"FAILED: {exc}"[:200]
@@ -461,7 +519,8 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     snapshot.write_joined(run_date, players_j, teams_j)
     snapshot.write_snapshot(run_date, players, teams, meta, allow_downgrade=allow_downgrade)
     if "schedule" in ing.tables:          # sim first: the MVP voter model uses projected records
-        meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"])
+        meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"], players,
+                              None if backfill else ing.tables.get("espn_injuries"))   # the report is today's
         meta["lineups"] = write_lineups(run_date, players, ing.tables["schedule"], through)
     meta["awards"] = write_awards(run_date, players, teams)
     snapshot.write_snapshot(run_date, players, teams, meta, allow_downgrade=allow_downgrade)
@@ -489,6 +548,18 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     return RunSummary(run_date, coverage, players, teams, meta)
 
 
+def morning_injuries(date: dt.date) -> pl.DataFrame | None:
+    """That morning's ESPN injury report: the frozen snapshots/<date>/injuries.parquet when it has return dates,
+    else the same morning's payload from the local raw cache (never rewrites the frozen file), else what is stored."""
+    f = paths.snapshots_dir() / date.isoformat() / "injuries.parquet"
+    stored = pl.read_parquet(f) if f.exists() else None
+    if stored is not None and "return_date" in stored.columns:
+        return stored
+    from nba.ingest.espn import cached_injuries
+    cached = cached_injuries(date)
+    return cached if cached is not None else stored
+
+
 def rescore(date: dt.date) -> RunSummary:
     """Re-run models for one date from its stored joined tables (after a weight change)."""
     players_j, teams_j = snapshot.read_joined(date)
@@ -502,7 +573,7 @@ def rescore(date: dt.date) -> RunSummary:
     try:  # replay the schedule as of this snapshot (cached CDN schedule, no extra calls)
         through = dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1))))
         sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=through)["schedule"]
-        meta["sim"] = run_sim(date, teams, sched)
+        meta["sim"] = run_sim(date, teams, sched, players, morning_injuries(date))
         meta["lineups"] = write_lineups(date, players, sched, through)
     except Exception as exc:
         meta["sim"] = f"skipped: {exc}"[:120]

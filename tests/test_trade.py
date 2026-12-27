@@ -127,3 +127,42 @@ def test_js_phi_matches_python_sim_on_a_toy_league():
         assert js[tm]["proj_w"] == pytest.approx(r["proj_w"], abs=0.6), tm
         assert js[tm]["playoff_pct"] == pytest.approx(r["playoff_pct"], abs=4.0), tm
         assert js[tm]["title_pct"] == pytest.approx(r["title_pct"], abs=3.0), tm
+
+
+@needs_node
+def test_js_drift_and_adjustments_match_python_sim():
+    """Sim v2: weekly rating drift and per-game adjustments (return dates), JS against Python on a toy league."""
+    import datetime as dt
+
+    from nba.config import TeamOutlook
+    from nba.model.sim import adj_final, adj_levels, simulate, week_index
+    T = toy_league()
+    d0 = dt.date(2026, 12, 1)
+    dates = [d0 + dt.timedelta(days=(3 * j) % 140) for j in range(len(T["sched"]))]
+    codes = [t["team"] for t in T["teams"]]
+    adj = pl.DataFrame({"team": ["E0", "E0", "W3"], "date": [d0, d0 + dt.timedelta(days=50), d0],
+                        "level": [-6.0, 0.0, -3.0]})       # E0 out for 50 days, W3 out all season
+    wk, _ = week_index(dates, d0, 7)
+    lv = adj_levels(adj, codes, dates)
+    end = adj_final(adj, codes)
+    T["sched"] = [[h, a, int(k), float(lv[g, h]), float(lv[g, a])]
+                  for g, ((h, a), k) in enumerate(zip(T["sched"], wk.tolist(), strict=True))]
+    for i, t in enumerate(T["teams"]):
+        if end[i]:
+            t["adjEnd"] = float(end[i])
+    T["cfg"] |= {"sd": 12.0, "drift": 1.0, "step": 7}
+    cfg = TeamOutlook(recent_form_weight=0.0, games=82, win_pct_per_srs_point=0.033, regress_games=15,
+                      home_court_points=2.0, game_margin_sd=5.0, sims=5000, seed=7)
+    teams = pl.DataFrame([{"team": t["team"], "conference": t["conf"], "games": 10, "w": 5, "l": 5, "net_rtg": 0.0,
+                           "last10_mov": 0.0, "game_rtg": t["rating"]} for t in T["teams"]])
+    sched = pl.DataFrame([{"home": codes[h], "away": codes[a], "status": 1, "game_date": d}
+                          for (h, a, *_), d in zip(T["sched"], dates, strict=True)])
+    py = {r["team"]: r for r in simulate(teams, sched, cfg, game_sd=12.0, drift=1.0, adj=adj, start=d0)
+          .teams.iter_rows(named=True)}
+    js = {r["team"]: r for r in run_js(T, sims=5000)}
+    flat = {r["team"]: r for r in simulate(teams, sched, cfg, game_sd=12.0, start=d0).teams.iter_rows(named=True)}
+    assert py["E0"]["proj_w"] < flat["E0"]["proj_w"] - 1.5        # the adjustment really ran
+    for tm, r in py.items():
+        assert js[tm]["proj_w"] == pytest.approx(r["proj_w"], abs=0.6), tm
+        assert js[tm]["playoff_pct"] == pytest.approx(r["playoff_pct"], abs=4.0), tm
+        assert js[tm]["title_pct"] == pytest.approx(r["title_pct"], abs=3.0), tm

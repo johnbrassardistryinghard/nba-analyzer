@@ -53,6 +53,8 @@ def load(date: dt.date | None = None) -> dict:
         "date": d, "meta": meta, "players": players, "teams": teams, "hist_p": hist_p, "hist_t": hist_t,
         "sim": pl.read_parquet(snap / "sim.parquet") if (snap / "sim.parquet").exists() else pl.DataFrame(),
         "seeds": pl.read_parquet(snap / "seeds.parquet") if (snap / "seeds.parquet").exists() else pl.DataFrame(),
+        "sim_adj": pl.read_parquet(snap / "sim_adj.parquet") if (snap / "sim_adj.parquet").exists() else None,
+        "returns": pl.read_parquet(snap / "returns.parquet") if (snap / "returns.parquet").exists() else None,
         "awards": pl.read_parquet(snap / "awards.parquet") if (snap / "awards.parquet").exists() else pl.DataFrame(),
         "aw_hist": aw_hist, "history": history, "runs": runs, "pj": pj, "tj": tj,
         "sim_hist": read_history("sim", d),

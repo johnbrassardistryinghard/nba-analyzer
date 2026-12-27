@@ -1,10 +1,13 @@
 /* Season simulation core for the trade machine: a port of nba.model.sim.simulate.
-   T = {teams: [{team, conf, w, l, rating, sd}], sched: [[homeIdx, awayIdx], ...remaining games],
-        cfg: {coef, hca, seed, sd?}}. deltas = {team: rating change}. Each sim draws a "true" rating
+   T = {teams: [{team, conf, w, l, rating, sd, adjEnd?}], sched: [[homeIdx, awayIdx, week?, adjH?, adjA?], ...remaining
+        games], cfg: {coef, hca, seed, sd?, drift?, step?}}. deltas = {team: rating change}. Each sim draws a "true" rating
    ~ Normal(rating + delta, sd), plays the remaining schedule (p_home = 0.5 + coef * (rh - ra + hca), clipped
    to [0.02, 0.98]; with cfg.sd: Phi((rh - ra + hca) / cfg.sd), the Games page formula), seeds each conference (top 6 in, 7-10 play-in), plays the bracket (best of 7, home court
    to the better record) and the Finals. Every sim makes the same number of random draws whatever the ratings,
    so two runs with the same seed use common random numbers: before/after differ only by the trade.
+   Sim v2 (sim.py): with cfg.drift each team's rating also walks a step a week (drift * sqrt(step) * normal), a game
+   in week k uses rating + walk_k + its adjustment (adjH / adjA: injured players out until their return date), and
+   the playoffs use rating + walk one step past the last week + adjEnd.
    Shared by trade.html and tests/test_trade.py (run in node). */
 (function (root) {
   function mulberry32(a) {
@@ -39,6 +42,10 @@
       return w >= 4;
     };
     const base = teams.map(t => t.rating + ((deltas && deltas[t.team]) || 0));
+    const drift = cfg.drift || 0, dstep = drift * Math.sqrt(cfg.step || 7);
+    const nW = sched.reduce((m, g) => Math.max(m, (g[2] || 0) + 1), 1), W1 = nW + 1;
+    const walk = new Float64Array(n * W1);
+    const adjEnd = teams.map(t => t.adjEnd || 0);
     const confs = ["East", "West"].map(c => teams.map((t, i) => t.conf === c ? i : -1).filter(i => i >= 0));
     const acc = {w: new Float64Array(n), playoff: new Float64Array(n), top6: new Float64Array(n),
                  playin: new Float64Array(n), finals: new Float64Array(n), title: new Float64Array(n),
@@ -46,10 +53,15 @@
     const tru = new Float64Array(n), wins = new Float64Array(n), tb = new Float64Array(n);
     for (let s = 0; s < nSims; s++) {
       for (let i = 0; i < n; i++) { tru[i] = base[i] + normal() * teams[i].sd; wins[i] = teams[i].w; }
-      for (let g = 0; g < sched.length; g++) {
-        const h = sched[g][0], a = sched[g][1];
-        if (play(tru[h], tru[a])) wins[h]++; else wins[a]++;
+      if (drift > 0) {
+        for (let i = 0; i < n; i++) for (let k = 1; k < W1; k++) walk[i * W1 + k] = walk[i * W1 + k - 1] + dstep * normal();
       }
+      for (let g = 0; g < sched.length; g++) {
+        const row = sched[g], h = row[0], a = row[1], k = row[2] || 0;
+        const rh = tru[h] + walk[h * W1 + k] + (row[3] || 0), ra = tru[a] + walk[a * W1 + k] + (row[4] || 0);
+        if (play(rh, ra)) wins[h]++; else wins[a]++;
+      }
+      for (let i = 0; i < n; i++) tru[i] += walk[i * W1 + nW] + adjEnd[i];          // playoff strength
       for (let i = 0; i < n; i++) { tb[i] = wins[i] + rand() * 0.01; acc.w[i] += wins[i]; }
       const champs = [];
       for (const members of confs) {
