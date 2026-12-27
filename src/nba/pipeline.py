@@ -465,6 +465,9 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     ing = ingest(run_date, date_to=date_to, cloud_safe_only=cloud_safe_only, offline=offline, sources=sources)
 
     players_j, unmatched, xw = build_players(ing.tables, prior_xw=_prior_crosswalk())
+    if players_j.height == 0:   # Dec 27: BBRef (the cloud player base) served empty pages; stop before any write
+        raise PipelineError("no players from any source (" + "; ".join(f"{k}: {v}" for k, v in ing.status.items())
+                            + "); cloud runs take players from BBRef's advanced page")
     teams_j = build_teams(ing.tables)
     through = date_to or (run_date - dt.timedelta(days=1))
     players_j, rapm_status = add_rapm(players_j, ing.tables, through,

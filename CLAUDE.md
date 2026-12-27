@@ -222,5 +222,7 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       logged ok with every BPM/VORP/WS/PER/salary null. Fetcher.cached(valid=) retries and never caches a page that
       fails its check (refetches a bad cached copy); BBRef pages must parse to ≥ 1 row, else the source fails (partial).
       Model Check "BBRef advanced + contracts present" warns on any non-backfill snapshot without BPM or salary.
+      Same day the cloud refresh failed twice (issues #7, #8): BBRef is its player base, so 0 players and a site-build
+      crash. run_update now stops right after the join when no source gave players (PipelineError, nothing written).
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

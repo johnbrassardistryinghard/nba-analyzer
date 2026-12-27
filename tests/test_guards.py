@@ -152,3 +152,26 @@ def test_run_update_refuses_before_any_download(tmp_path, monkeypatch):
     with pytest.raises(AssertionError, match="ingest must not run"):        # flag given: goes on to ingest
         pipeline.run_update(D, cloud_safe_only=True, allow_downgrade=True)
     assert not (tmp_path / "data" / "warehouse").exists()
+
+
+def test_cloud_run_with_no_players_stops_before_writing(tmp_path, monkeypatch):
+    """Dec 27: BBRef (the cloud player base) served empty pages; the run wrote a 0-player snapshot on the runner
+    and crashed later in the site build. Now it stops at once, naming each source's status."""
+    import shutil
+    from pathlib import Path
+
+    from nba.ingest.http import IncompletePage
+    from nba.pipeline import PipelineError, run_update
+    shutil.copytree(Path(__file__).resolve().parents[1] / "config", tmp_path / "config")
+    monkeypatch.setenv("NBA_ROOT", str(tmp_path))
+
+    class EmptyBbref:
+        name, cloud_safe = "bbref", True
+
+        def fetch(self, run_date, date_to=None):
+            raise IncompletePage("bbref/advanced: payload failed its completeness check")
+
+    with pytest.raises(PipelineError, match=r"no players from any source.*bbref: FAILED: IncompletePage"):
+        run_update(D, cloud_safe_only=True, offline=True, sources=[EmptyBbref()])
+    assert not (tmp_path / "data" / "snapshots" / D.isoformat()).exists()
+    assert not (tmp_path / "data" / "warehouse").exists()
