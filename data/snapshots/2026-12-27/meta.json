@@ -23,8 +23,9 @@
   "cache_hits": 0,
   "boxscores": "ok (+8 games)",
   "shots": "ok (+8 games, 1 failed)",
-  "sim": "ok (0.4s)",
+  "sim": "ok (0.8s, 22 teams with return dates)",
   "lineups": "ok (1013 units)",
   "awards": "ok (6 awards)",
-  "games": "ok (12 games, 328 props)"
+  "games": "ok (12 games, 328 props)",
+  "rescored_at": "2026-12-27 10:06:32.655412"
 }
