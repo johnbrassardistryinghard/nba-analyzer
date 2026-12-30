@@ -83,7 +83,7 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   charts with a player menu in every box score.
   Goal: committed per-shot store data/shots_xy/ (backfill from the local ESPN cache); half-court chart on player
   pages and in box scores.
-- [~] **S27 · Site design pass** (2026-12-29, owner request, done ahead of S24): 18 tabs → 6 items with menus (one
+- [x] **S27 · Site design pass** (2026-12-29, owner request, done ahead of S24; owner approved the preview): 18 tabs → 6 items with menus (one
   Menu button on phones), 18 pages → 16 (Charts = Quadrants + Explore; Value is a switch on Player Rankings; old
   addresses redirect), calmer look (no stripes, glows or slanted ticks; red only for the current page and bad
   numbers), headers over their columns everywhere, panels that fill their rows, long footnotes behind "How this
