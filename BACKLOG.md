@@ -71,11 +71,11 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   end-to-end fixture test of `run_update` + `site.build`.
 - [x] **S22 · M3 Season sim v2** (2026-12-27). LIVE: weekly rating drift (0.5 per √day) + players ruled out
   stay out until ESPN's return date. First backtest (reports/sim.md): 2025-26 from 22 dates vs final standings,
-  final-wins CRPS 2.797 vs 2.861, 80% ranges cover 79.5% vs 70.9% (top-10 log loss slightly worse 0.140 vs 0.136);
+  final-wins CRPS 2.796 vs 2.861, 80% ranges cover 79.5% vs 70.9% (top-10 log loss slightly worse 0.140 vs 0.136);
   2026-27 from 63 days, window CRPS 1.400 vs 1.412, per-game log loss 0.6669 vs 0.6687 (equal at 0–7 days, better further out);
   return dates on 12 cached days 0.6641 vs 0.6647, both halves (adding long-absent players back lost: off).
   Preseason roster + age-curve prior built, OFF: tuned on games before Nov 1 (0.618 vs 0.634) it lost after
-  (0.648 vs 0.643). Starting-uncertainty grid: sd x2 without drift ties drift (CRPS 2.793 vs 2.797), no proposal.
+  (0.648 vs 0.643). Starting-uncertainty grid: sd x2 without drift ties drift (CRPS 2.793 vs 2.796), no proposal.
   Goal: sim on the M2 ratings with injury return dates, rating drift and a preseason prior (roster + age curve);
   backtest from every daily snapshot (it has never been backtested).
 - [ ] **S23 · F3 Shot charts**

@@ -97,7 +97,8 @@ def backtest(write: bool = typer.Option(True, help="Write reports/sim.md."),
     # ---- preseason prior: the M1 prior with the opening roster's strength (walk-forward on this season)
     from nba.clean.snapshot import read_snapshot, snapshot_dates
     from nba.model.ratings import load_preseason
-    pre = load_preseason(bp, read_snapshot(snapshot_dates()[-1])[0], season.first_game_date, ts)
+    pre = load_preseason(bp, read_snapshot(snapshot_dates()[-1])[0], season.first_game_date, ts,
+                         days=gcfg.opening_roster_days)
     pgrid = None
     if pre is not None and gcfg.carryover_tune_until:
         console.print("preseason prior grid ...")

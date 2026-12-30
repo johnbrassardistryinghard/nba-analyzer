@@ -234,7 +234,7 @@ def preseason_ratings(roster: pl.DataFrame, prev: pl.DataFrame, rapm_prior: pl.D
     return {t: v - mean for t, v in raw.items()}
 
 
-def opening_roster(box_players: pl.DataFrame, first_day: dt.date, days: int = 14) -> pl.DataFrame:
+def opening_roster(box_players: pl.DataFrame, first_day: dt.date, days: int) -> pl.DataFrame:
     """player_id, team: each player's team in his first game, for players seen in the season's first `days` days
     (the opening rosters; published before tip-off, so no performance look-ahead)."""
     b = box_players.filter(pl.col("player_id").is_not_null()
@@ -244,7 +244,7 @@ def opening_roster(box_players: pl.DataFrame, first_day: dt.date, days: int = 14
 
 
 def load_preseason(box_players: pl.DataFrame, players: pl.DataFrame, first_day: dt.date,
-                   cfg: TeamStrength) -> dict[str, float] | None:
+                   cfg: TeamStrength, *, days: int) -> dict[str, float] | None:
     """preseason_ratings from the committed ref files (last season's minutes and RAPM, the age curve), the opening
     rosters from the box store and ages from a snapshot's players. None when the ref files are missing."""
     from nba.model.surplus import prev_totals
@@ -256,7 +256,7 @@ def load_preseason(box_players: pl.DataFrame, players: pl.DataFrame, first_day: 
     rp = pl.read_parquet(ref / "rapm_prior.parquet") if (ref / "rapm_prior.parquet").exists() else None
     ages = players.filter(pl.col("player_id").is_not_null()).select(
         pl.col("player_id").cast(pl.Int64), pl.col("age").cast(pl.Float64)) if "age" in players.columns else None
-    roster = opening_roster(box_players, first_day)
+    roster = opening_roster(box_players, first_day, days)
     roster = roster.join(ages, on="player_id", how="left") if ages is not None else \
         roster.with_columns(pl.lit(None, dtype=pl.Float64).alias("age"))
     if roster.height == 0:

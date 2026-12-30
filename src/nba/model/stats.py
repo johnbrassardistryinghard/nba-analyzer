@@ -6,6 +6,18 @@ import numpy as np
 import polars as pl
 
 
+def logloss(p: np.ndarray, y: np.ndarray) -> float:
+    """Mean log loss of probabilities p for outcomes y (0/1 or bool); p clipped to [1e-6, 1 - 1e-6]."""
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    y = np.asarray(y, dtype=float)
+    return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
+
+
+def brier(p: np.ndarray, y: np.ndarray) -> float:
+    """Mean squared error of probabilities p for outcomes y (0/1 or bool)."""
+    return float(np.mean((np.asarray(p, dtype=float) - np.asarray(y, dtype=float)) ** 2))
+
+
 def wcorr(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> float:
     """Weighted Pearson correlation; NaN when either side is constant (no correlation to speak of)."""
     mx, my = np.average(x, weights=w), np.average(y, weights=w)

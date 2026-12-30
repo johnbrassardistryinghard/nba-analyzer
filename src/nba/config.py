@@ -242,6 +242,7 @@ class GameRatings(BaseModel):
     margin_sd: float = Field(12.0, gt=0)       # game margin SD tuned with the rating (replaces games.margin_sd when on)
     preseason_weight: float = Field(0.0, ge=0)  # weight of the opening roster's strength in the prior (0 = off)
     preseason_grid: list[float] = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5]
+    opening_roster_days: int = Field(14, ge=1)  # opening roster = each player's first team in these first days
 
 
 class TeamStrength(BaseModel):

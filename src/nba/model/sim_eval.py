@@ -23,6 +23,7 @@ import polars as pl
 
 from nba.config import TeamOutlook
 from nba.model.sim import game_probs, simulate
+from nba.model.stats import brier, logloss
 
 
 def crps(samples: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -33,16 +34,6 @@ def crps(samples: np.ndarray, y: np.ndarray) -> np.ndarray:
     i = np.arange(1, m + 1)[:, None]
     spread = 2.0 * ((2 * i - m - 1) * x).sum(axis=0) / (m * m)       # E|X - X'| from the order statistics
     return term1 - 0.5 * spread
-
-
-def logloss(p: np.ndarray, y: np.ndarray) -> float:
-    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
-    y = np.asarray(y, dtype=float)
-    return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
-
-
-def brier(p: np.ndarray, y: np.ndarray) -> float:
-    return float(np.mean((np.asarray(p, dtype=float) - np.asarray(y, dtype=float)) ** 2))
 
 
 # ---------------------------------------------------------------- inputs

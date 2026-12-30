@@ -138,10 +138,11 @@ game_ratings:          # team rating from game results (src/nba/model/ratings.py
   carryover_tune_until: 2026-11-01   # the carry-over share is picked on this season's games before this date only
   preseason_weight: 0.0  # opening-roster prior (ratings.preseason_ratings). Off: tuned on games before Nov 1 it
                         # helps there (log loss 0.618 vs 0.634) but loses after (0.648 vs 0.643): reports/sim.md
+  opening_roster_days: 14  # preseason prior: each player's team = his first team in the season's first 14 days
 
 sim:                   # season sim v2 (src/nba/model/sim.py; `nba sim backtest` -> reports/sim.md)
   drift: 0.5             # rating random walk, points per 100 per sqrt(day). Live since 2026-12-27: fitted on 2025-26
-                         # (final-wins CRPS 2.797 vs 2.861, 80% ranges cover 79.5% vs 70.9%), then on 2026-27 windows
+                         # (final-wins CRPS 2.796 vs 2.861, 80% ranges cover 79.5% vs 70.9%), then on 2026-27 windows
                          # CRPS 1.400 vs 1.412, per-game log loss 0.6669 vs 0.6687; owner rule: switch when it wins
   step_days: 7
   return_dates: true     # players ruled out stay out until ESPN's expected return date. Live since 2026-12-27: 12 days

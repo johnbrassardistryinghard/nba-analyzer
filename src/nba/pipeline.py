@@ -243,7 +243,8 @@ def add_game_ratings(teams: pl.DataFrame, through: dt.date, players: pl.DataFram
     if cfg.preseason_weight > 0 and players is not None:
         from nba.model.ratings import load_preseason
         try:
-            pre = load_preseason(box_p, players, season.first_game_date, season.team_strength)
+            pre = load_preseason(box_p, players, season.first_game_date, season.team_strength,
+                                 days=cfg.opening_roster_days)
         except Exception as exc:  # the rating still works with last season's prior alone
             log.warning("preseason prior skipped: %s", exc)
     r = live_ratings(box, teams["team"].to_list(), through, cfg, home=load_weights().team_outlook.home_court_points,
@@ -551,16 +552,11 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     return RunSummary(run_date, coverage, players, teams, meta)
 
 
-def morning_injuries(date: dt.date) -> pl.DataFrame | None:
-    """That morning's ESPN injury report: the frozen snapshots/<date>/injuries.parquet when it has return dates,
-    else the same morning's payload from the local raw cache (never rewrites the frozen file), else what is stored."""
+def stored_injuries(date: dt.date) -> pl.DataFrame | None:
+    """That morning's frozen ESPN injury report (snapshots/<date>/injuries.parquet), the same on a PC and in the cloud.
+    Days frozen before 2026-12-27 have no return_date column, so a rescore gives them no return-date adjustment."""
     f = paths.snapshots_dir() / date.isoformat() / "injuries.parquet"
-    stored = pl.read_parquet(f) if f.exists() else None
-    if stored is not None and "return_date" in stored.columns:
-        return stored
-    from nba.ingest.espn import cached_injuries
-    cached = cached_injuries(date)
-    return cached if cached is not None else stored
+    return pl.read_parquet(f) if f.exists() else None
 
 
 def rescore(date: dt.date) -> RunSummary:
@@ -576,7 +572,7 @@ def rescore(date: dt.date) -> RunSummary:
     try:  # replay the schedule as of this snapshot (cached CDN schedule, no extra calls)
         through = dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1))))
         sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=through)["schedule"]
-        meta["sim"] = run_sim(date, teams, sched, players, morning_injuries(date))
+        meta["sim"] = run_sim(date, teams, sched, players, stored_injuries(date))
         meta["lineups"] = write_lineups(date, players, sched, through)
     except Exception as exc:
         meta["sim"] = f"skipped: {exc}"[:120]

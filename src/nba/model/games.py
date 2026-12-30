@@ -23,6 +23,7 @@ import polars as pl
 
 from nba.config import Games, TeamOutlook, TeamStrength, Trade
 from nba.model.sim import team_ratings
+from nba.model.stats import logloss
 from nba.model.trade import _value
 
 
@@ -178,11 +179,6 @@ def _rec(teams: pl.DataFrame, t: str) -> float:
     return (r["w"] or 0) / g if g else 0.5
 
 
-def _logloss(p: np.ndarray, y: np.ndarray) -> float:
-    p = np.clip(p, 1e-6, 1 - 1e-6)
-    return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
-
-
 def evaluate_games(bt: pl.DataFrame, split: dt.date, cfg: Games) -> dict:
     """Score the configured model (margin_sd, b2b_points) on games from `split` on, against baselines; estimate
     the back-to-back effect and home residual on all games; show how the test log loss moves with margin_sd.
@@ -210,17 +206,17 @@ def evaluate_games(bt: pl.DataFrame, split: dt.date, cfg: Games) -> dict:
         "last": bt["game_date"].max(), "margin_sd": cfg.margin_sd, "b2b_points": cfg.b2b_points,
         "b2b_est": b2b, "b2b_se": b2b_se, "b2b_games": int((x != 0).sum()),
         "home_resid": float(np.mean(resid)), "slope_test": float(slope[0]),
-        "brier": float(np.mean((p - y) ** 2)), "logloss": _logloss(p, y), "accuracy": float(np.mean((p > 0.5) == y)),
-        "brier_home": float(np.mean((home_rate - y) ** 2)), "logloss_home": _logloss(np.full_like(y, home_rate), y),
+        "brier": float(np.mean((p - y) ** 2)), "logloss": logloss(p, y), "accuracy": float(np.mean((p > 0.5) == y)),
+        "brier_home": float(np.mean((home_rate - y) ** 2)), "logloss_home": logloss(np.full_like(y, home_rate), y),
         "accuracy_home": float(np.mean(y == 1.0)), "home_rate": home_rate,
-        "brier_rec": float(np.mean((p_rec - y) ** 2)), "logloss_rec": _logloss(p_rec, y),
+        "brier_rec": float(np.mean((p_rec - y) ** 2)), "logloss_rec": logloss(p_rec, y),
         "accuracy_rec": float(np.mean((p_rec > 0.5) == y)),
         "margin_rmse": float(np.sqrt(np.mean((te["margin"].to_numpy() - m_te) ** 2))),
         "margin_rmse_zero": float(np.sqrt(np.mean(te["margin"].to_numpy() ** 2))),
         "total_mae": float(np.mean(np.abs(te["total"].to_numpy() - te["total_pred"].to_numpy()))),
         "total_mae_lg": float(np.mean(np.abs(te["total"].to_numpy() - te["lg_total"].to_numpy()))),
         "total_bias": float(np.mean(te["total"].to_numpy() - te["total_pred"].to_numpy())),
-        "sd_sensitivity": [{"sd": sd, "logloss": _logloss(np.array([phi(v / sd) for v in m_te]), y)}
+        "sd_sensitivity": [{"sd": sd, "logloss": logloss(np.array([phi(v / sd) for v in m_te]), y)}
                            for sd in (9.0, 10.5, 12.0, 12.5, 13.0, 14.5, 16.0)],
     }
     bins = [(0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 1.01)]

@@ -20,15 +20,11 @@ import numpy as np
 import polars as pl
 
 from nba.model.props import ALL, p_over
+from nba.model.stats import logloss
 
 ATS_MIN_EDGE = 0.5
 PICK_BINS = [(0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 1.01)]
 PROP_BINS = [(0.0, 0.35), (0.35, 0.45), (0.45, 0.55), (0.55, 0.65), (0.65, 1.01)]
-
-
-def _logloss(p: np.ndarray, y: np.ndarray) -> float:
-    p = np.clip(p, 1e-6, 1 - 1e-6)
-    return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
 
 
 def finals(box_teams: pl.DataFrame) -> pl.DataFrame:
@@ -101,7 +97,7 @@ def summarize_picks(rows: pl.DataFrame) -> dict | None:
     p = rows["p_home"].to_numpy()
     out = {"n": rows.height, "first": rows["game_date"].min(), "last": rows["game_date"].max(),
            "accuracy": float(np.mean((p >= 0.5) == (y == 1))), "brier": float(np.mean((p - y) ** 2)),
-           "logloss": _logloss(p, y), "margin_mae": float(rows["margin_err"].mean()),
+           "logloss": logloss(p, y), "margin_mae": float(rows["margin_err"].mean()),
            "total_mae": float(rows["total_err"].mean()),
            "total_bias": float((rows["total_act"] - rows["total"]).mean())}
     m = rows.filter(pl.col("mkt_spread").is_not_null())
@@ -121,8 +117,8 @@ def summarize_picks(rows: pl.DataFrame) -> dict | None:
             yy = (ml["margin"] > 0).cast(float).to_numpy()
             pm, pp = ml["mkt_p_home"].to_numpy(), ml["p_home"].to_numpy()
             mk.update({"n_ml": ml.height, "brier": float(np.mean((pp - yy) ** 2)),
-                       "brier_mkt": float(np.mean((pm - yy) ** 2)), "logloss": _logloss(pp, yy),
-                       "logloss_mkt": _logloss(pm, yy)})
+                       "brier_mkt": float(np.mean((pm - yy) ** 2)), "logloss": logloss(pp, yy),
+                       "logloss_mkt": logloss(pm, yy)})
         out["market"] = mk
     fav_p, fav_won = np.maximum(p, 1 - p), np.where(p >= 0.5, y, 1 - y)
     out["calibration"] = []

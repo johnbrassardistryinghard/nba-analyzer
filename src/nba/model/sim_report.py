@@ -126,7 +126,8 @@ def report(*, sum25: pl.DataFrame, joint: pl.DataFrame | None, sum26: pl.DataFra
               "The game-results rating (M1) starts each season from a prior. Today: carryover × last season's final "
               "rating. Tested: + preseason_weight × the opening roster's strength (last season's RAPM o + d plus the "
               "age-curve change from win_drivers.yaml surplus.aging, weighted by last season's minutes per game; "
-              "opening rosters = each player's team in his first game in the season's first 14 days). Walk-forward "
+              "opening rosters = each player's team in his first game in the season's first "
+              f"{gcfg.opening_roster_days} days). Walk-forward "
               f"M1 predictions of every 2026-27 game; weights picked on games before {gcfg.carryover_tune_until} "
               "(as the carry-over was), tested on the rest.", ""]
         L += _table(pgrid.sort("ll_tune").head(6).vstack(pl.DataFrame([cur])).unique(maintain_order=True),
