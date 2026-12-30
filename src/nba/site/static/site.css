@@ -397,6 +397,7 @@ details summary{cursor:pointer;color:var(--blue-hi);font-size:12px;margin:6px 0 
     border-bottom:1px solid var(--line)}
   .sres{position:fixed;top:110px;left:10px;right:10px;width:auto}
   .two{grid-template-columns:1fr}h1{font-size:26px}
+  .card .v{font-size:20px;gap:8px;overflow-wrap:anywhere}.card .v img{width:26px;height:26px}
   .dash-top .cards{grid-template-columns:1fr}.matchup{grid-template-columns:1fr}.vs{text-align:center}
   .lb li{grid-template-columns:22px 34px minmax(0,1fr) 48px 40px}.lb.aw li{grid-template-columns:38px 34px minmax(0,1fr) 48px 40px}
 }
