@@ -11,9 +11,9 @@ import plotly.io as pio
 
 BG, PANEL, GRID, AXIS = "#08101d", "#0f182b", "#1c2741", "#28365a"
 TEXT, TEXT2, MUTED = "#eef2f8", "#b9c3d6", "#7f8ca6"
-ACCENT, GOLD = "#ff3d55", "#f5b324"
+GOLD = "#f5b324"
 BLUE, ORANGE = "#3987e5", "#d95926"
-GOOD, BAD = "#0ca30c", "#d03b3b"
+GOOD, BAD = "#3ccb7f", "#ff6b6b"   # same as --good / --bad in site.css
 CATEGORICAL = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
 # one-hue sequential ramp for dark mode: low values recede toward the surface
 SEQ_BLUE = [[0.0, "#0f182b"], [0.15, "#104281"], [0.4, "#1c5cab"], [0.65, "#3987e5"], [0.85, "#86b6ef"],
@@ -39,8 +39,6 @@ pio.templates["nba_broadcast"] = TEMPLATE
 
 def apply(fig: go.Figure, height: int = 520) -> go.Figure:
     fig.update_layout(template="nba_broadcast", height=height)
-    if fig.layout.title.text:
-        fig.update_layout(title_text=str(fig.layout.title.text).upper())
     return fig
 
 

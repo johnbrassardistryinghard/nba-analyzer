@@ -17,20 +17,20 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from nba import paths
 from nba.config import load_season
-from nba.site.components import NAV, cloud_banner
+from nba.site.components import NAV_GROUPS, REDIRECTS, cloud_banner, fill_rows, nav_section, redirect_html
 from nba.site.data import load, remaining_schedule
 from nba.site.pages import (
     _standings,
     absence_note,
+    chart_sections,
     page_awards,
     page_dashboard,
     page_methodology,
     page_money,
     page_outlook,
-    page_quadrants,
     page_roles,
     page_teams,
-    page_value,
+    value_note,
 )
 from nba.site.payloads import players_js, search_js, studio_js, trade_payload
 from nba.site.player_pages import player_pages
@@ -51,6 +51,8 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     persist_r = persistence(D["hist_p"], D["hist_t"], wcfg.window_days, wcfg.pool_rank)["r_players"] \
         if wcfg and D["week"] else None
     env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]))
+    env.globals.update(nav_groups=NAV_GROUPS, nav_section=nav_section)
+    env.filters["fill_rows"] = fill_rows
     # a changed stylesheet gets a new URL, so a phone never mixes a cached old site.css with a new page
     env.globals["css_ver"] = hashlib.sha1((HERE / "static" / "site.css").read_bytes()).hexdigest()[:8]
     # same for scripts: site.js and the page_*.js files that use its helpers always come from one build
@@ -96,44 +98,50 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
         through_s = f"{dt.date.fromisoformat(str(through)[:10]):%b} {dt.date.fromisoformat(str(through)[:10]).day}"
     except ValueError:
         through_s = str(through)
-    updated = f"Thru {through_s}"
-    kickers = {"index.html": f"Stats through {through_s} · 2026-27 season",
+    updated = f"Through {through_s}"
+    kickers = {"index.html": f"2026-27 season, stats through {through_s}",
                "thisweek.html": f"Games {D['week']['span']}" if D["week"] else "Week over week",
-"value.html": "Who carries his team", "money.html": "What wins, and what the market pays for it",
-               "roles.html": "The glue guys, clustered", "awards.html": f"Races as of {through_s}",
-               "teams.html": "All 30 teams", "outlook.html": "10,000 simulated seasons",
-               "quadrants.html": "Two stats, four stories", "methodology.html": "How every number is built",
-               "players.html": "Every player, ranked", "explore.html": "Build your own chart",
-               "h2h.html": "Pick any two players", "weights.html": "Build your own ranking",
-               "trade.html": "Make a deal, re-simulate the season",
-               "games.html": "Odds, spreads and player props",
-               "standings.html": "Conference tables, magic numbers, tiebreakers"}
+               "money.html": "What wins, and what the market pays for it",
+               "roles.html": "Players outside the stars, grouped by the job they do",
+               "awards.html": f"Races as of {through_s}",
+               "teams.html": "All 30 teams by power score", "outlook.html": "From 10,000 simulated seasons",
+               "charts.html": "Every team and player on two stats at a time",
+               "methodology.html": "How every number is built",
+               "players.html": "Every player, ranked", "h2h.html": "Any two players, side by side",
+               "weights.html": "Build your own ranking",
+               "trade.html": "Make a deal and re-simulate the season",
+               "games.html": "Win odds, spreads and player props",
+               "standings.html": "Conference tables, magic numbers and tiebreakers"}
     banner = cloud_banner(D["meta"]) if partial or coverage == "partial" else ""
 
     pages = {"index.html": ("Dashboard", page_dashboard),
              "thisweek.html": ("This Week", lambda D: page_thisweek(D, D["week"], persist_r)),
-"value.html": ("Most Valuable", page_value), "money.html": ("Moneyball", page_money),
+             "money.html": ("Moneyball", page_money),
              "roles.html": ("Role Players", page_roles), "awards.html": ("Award Races", page_awards),
-             "teams.html": ("Teams", page_teams), "outlook.html": ("Team Outlook", page_outlook),
+             "teams.html": ("Team Ratings", page_teams), "outlook.html": ("Season Outlook", page_outlook),
              "standings.html": ("Standings", lambda D: _standings(D)),
-             "quadrants.html": ("Quadrants", page_quadrants), "methodology.html": ("Methodology", page_methodology)}
+             "methodology.html": ("Methodology", page_methodology)}
     for fname, (title, fn) in pages.items():
         (out / fname).write_text(env.get_template("page.html").render(
-            root="", nav=NAV, active=fname, title=title, sections=fn(D), footer=footer, banner=banner,
+            root="", active=fname, title=title, sections=fn(D), footer=footer, banner=banner,
             updated=updated, kicker=kickers.get(fname, "")), encoding="utf-8")
     from nba.model.report_card import summarize_props
     card = card_html(P["picks"], summarize_props(P["prop_rows"], load_season().games.dispersion)
                      if P["prop_rows"].height else None, preview_ids)
-    previews = build_previews(D, env, out, footer, updated, banner, NAV, P)
+    previews = build_previews(D, env, out, footer, updated, banner, P)
     write_feed(out, previews, D["date"])
-    for fname, title in (("players.html", "Player Rankings"), ("explore.html", "Explore"),
-                         ("h2h.html", "Head-to-Head"), ("weights.html", "Weights Studio"),
+    team_c, player_c = chart_sections(D)
+    for fname, title in (("players.html", "Player Rankings"), ("charts.html", "Charts"),
+                         ("h2h.html", "Compare"), ("weights.html", "Weights Studio"),
                          ("trade.html", "Trade Machine"), ("games.html", "Games")):
         (out / fname).write_text(env.get_template(fname).render(
-            root="", nav=NAV, active=fname, title=title, footer=footer, banner=banner, updated=updated,
-            kicker=kickers.get(fname, ""), absence_note=absence_note(), card=card), encoding="utf-8")
+            root="", active=fname, title=title, footer=footer, banner=banner, updated=updated,
+            kicker=kickers.get(fname, ""), absence_note=absence_note(), card=card, value_note=value_note(),
+            team_sections=team_c, player_sections=player_c), encoding="utf-8")
+    for old, new in REDIRECTS.items():
+        (out / old).write_text(redirect_html(new), encoding="utf-8")
     player_pages(D, env, out, footer, updated)
-    build_posts(env, out, footer, updated, banner, NAV)
+    build_posts(env, out, footer, updated, banner)
     from nba.site.team_pages import build_team_pages
     build_team_pages(D, env, out, footer, updated, banner)
     return out

@@ -21,6 +21,15 @@ class Chart:
     title: str
     caption: str
     fig: go.Figure
+    how: str = ""   # longer note, behind the "How this works" toggle
+
+
+# Longer notes by chart key, shown behind the toggle.
+HOW = {
+    "shot_quality_off": "Team shot making barely carries over from one half of the season to the other; shot "
+                        "selection does.",
+    "shot_quality": "Selection is stable. Making is mostly noise this early in a season, so it is shrunk toward 0.",
+}
 
 
 def _need(df: pl.DataFrame, *cols: str) -> bool:
@@ -55,8 +64,7 @@ def team_charts(teams: pl.DataFrame, team_history: pl.DataFrame | None = None) -
          dict(x_title="Shot selection (expected eFG vs league, pts)", y_title="Shot making (eFG above expected, pts)",
               quadrant_labels=("Good looks, finishes them", "Good looks, misses", "Tough shots, makes them",
                                "Tough shots, misses")),
-         "Right = the offense creates better looks; up = it converts them above the league rate. Team shot making "
-         "barely carries over from one half of the season to the other; selection does."),
+         "Right = the offense creates better looks; up = it converts them above the league rate."),
         ("shot_quality_def", "Shot quality: defense", "opp_sel_pp", "opp_make_pp",
          dict(reverse_x=True, reverse_y=True, x_title="Shot quality allowed (reversed: right = tougher shots)",
               y_title="Opponent shot making (reversed: up = opponents miss more)",
@@ -72,7 +80,7 @@ def team_charts(teams: pl.DataFrame, team_history: pl.DataFrame | None = None) -
     for key, title, x, y, kw, cap in specs:
         if _need(t, x, y):
             out.append(Chart(key, title, cap, quadrant(t, x, y, label="team", annotate_top=30, hover=hover,
-                                                     title=title, logos=logos, height=600, **kw)))
+                                                     title=title, logos=logos, height=600, **kw), HOW.get(key, "")))
     if team_history is not None and _need(team_history, "ortg", "drtg"):
         out.append(Chart("efficiency_season", "Efficiency map — season replay", "Press play to watch each team "
                          "move through the season, one frame per daily snapshot.",
@@ -108,7 +116,7 @@ def player_charts(p: pl.DataFrame) -> list[Chart]:
         ("two_way", "Two-way", "offense_score", "defense_score",
          dict(size="mpg", color="pos_group", x_title="Offense score", y_title="Defense score",
               quadrant_labels=("Two-way stars", "Offense-first", "Defense-first", "Developing")),
-         "His Two-Way idea, visual: the two-way score leans on the weaker end, so only the top-right is safe.", None),
+         "The two-way score leans on the weaker end, so only the top-right is safe.", None),
         ("load", "Load vs efficiency", "usg_pct", "ts_vs_lg",
          dict(size="total_min", x_title="Usage rate", y_title="TS% minus league average",
               quadrant_labels=("Efficient stars", "Volume scorers", "Efficient role players", "Struggling")),
@@ -139,12 +147,13 @@ def player_charts(p: pl.DataFrame) -> list[Chart]:
               quadrant_labels=("Good looks, finishes them", "Good looks, misses", "Tough shots, makes them",
                                "Tough shots, misses")),
          "Right = better looks (rim and corner threes); up = makes more than a league-average shooter would from "
-         "the same spots. Selection is stable; making is mostly noise this early, so it is shrunk toward 0.", None),
+         "the same spots.", None),
     ]
     out: list[Chart] = []
     for key, title, x, y, kw, cap, _ in specs:
         if _need(q, x, y):
-            out.append(Chart(key, title, cap, quadrant(q, x, y, hover=hover, title=title, **kw)))
+            out.append(Chart(key, title, cap, quadrant(q, x, y, hover=hover, title=title, **kw),
+                             HOW.get(key, "")))
     rook = p.filter(pl.col("is_rookie").fill_null(False) & (pl.col("gp") >= 5)) if "is_rookie" in p.columns \
         else pl.DataFrame()
     if rook.height > 5 and _need(rook, "age", "best_player"):

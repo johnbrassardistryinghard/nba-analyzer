@@ -1,8 +1,7 @@
-/* NBA Season Analyzer: Explore page. Shared helpers come from site.js (NBA.u), which loads first. */
+/* NBA Season Analyzer: Charts page, "Build your own" view. Shared helpers come from site.js (NBA.u), which loads first. */
 (function () {
   const NBA = window.NBA, {TIER, C, TIER_COLOR, f1, esc, chip, teams, tcolor, shotUrl, ini, avatar, teamCell, sortable, fitCharts, logoOverlay, getMy, setMy, syncMyTeam, axis, plotLayout, title} = NBA.u;
 
-  // ---- Explore
   NBA.explorePage = function () {
     const P = window.PLAYERS, F = window.META.fields, $ = id => document.getElementById(id);
     Object.entries(F).forEach(([k, v]) => { $("x").add(new Option(v, k)); $("y").add(new Option(v, k)); $("size").add(new Option(v, k)); });

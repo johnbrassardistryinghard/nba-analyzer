@@ -113,7 +113,8 @@ def page_thisweek(D, rep: dict | None, persistence_r: float | None = None) -> li
         secs.append(section("Award races", table(a, [
             ("award", "Award", ""), ("rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""),
             ("score", "Score", "1"), ("d_score", "±", "signed"), ("ago", "A week ago", "")], link=True),
-            "Top 3 in each race (top 5 in the Monday post). MVP = chance to win the vote (%); the others are race "
+            "Top 3 in each race. MVP is the chance to win the vote (%); the others are race scores (0–100).",
+            how="Top 3 in each race (top 5 in the Monday post). MVP = chance to win the vote (%); the others are race "
             "scores (0–100). >#N = outside the top N kept for that race a week ago.", wide=True))
     cap = ""
     if persistence_r is not None and persistence_r == persistence_r:
@@ -148,7 +149,7 @@ def dashboard_teaser(rep: dict | None) -> dict | None:
     return section("This week's risers", body)
 
 
-def build_posts(env, out: Path, footer: str, updated: str, banner: str, nav) -> int:
+def build_posts(env, out: Path, footer: str, updated: str, banner: str) -> int:
     dates = post_dates()
     if not dates:
         return 0
@@ -162,7 +163,7 @@ def build_posts(env, out: Path, footer: str, updated: str, banner: str, nav) -> 
                f'{archive_list("../")}'
         title = md.splitlines()[0].lstrip("# ").strip()
         (pdir / f"{d.isoformat()}.html").write_text(env.get_template("page.html").render(
-            root="../", nav=nav, active="thisweek.html", title=title, sections=[section("", body, wide=True)],
+            root="../", active="thisweek.html", title=title, sections=[section("", body, wide=True)],
             footer=footer, banner=banner, updated=updated, kicker=f"Monday post · {d:%b} {d.day}"),
             encoding="utf-8")
     return len(dates)

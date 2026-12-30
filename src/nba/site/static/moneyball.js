@@ -40,7 +40,7 @@ function card(p) {
     `<div class="card"><div class="k">Worth vs salary</div><div class="v">${usd(p.worth)}</div><div class="s">paid ${usd(p.sal)}. ${verdict}</div></div></div>` + rep +
     `<div class="tablewrap"><table class="data"><thead><tr><th>Stat</th><th>His per 36</th><th>League avg</th><th>Weight</th><th>Points per 100</th><th>Wins</th></tr></thead>` +
     `<tbody>${rows}<tr><td class="l"><b>Total</b></td><td></td><td></td><td></td><td><b>${sg(p.rt - F.repl)}</b></td><td><b>${sg(p.wins, 1)}</b></td></tr></tbody></table></div>` +
-    `<p class="caption">Wins × ${usd(F.rate)} per win + the ${usd(F.minsal)} minimum salary = worth ${usd(p.worth)}. ` +
+    `<p class="cap">Wins × ${usd(F.rate)} per win + the ${usd(F.minsal)} minimum salary = worth ${usd(p.worth)}. ` +
     `Points per 100 here are counted above a bench player (replacement level ${sg(F.repl)}).${p.k ? ` <a href="players/${p.k}.html">Player page</a>.` : ""}</p>`;
 }
 MB.showPlayer = function (id) {
@@ -115,7 +115,7 @@ MB.team = function (T) {
         `<td>${usd(p.sal)}</td><td class="${cls(p.sur)}">${p.sur == null ? "—" : usd(p.sur)}</td></tr>`).join("") +
       `</tbody></table></div>`;
     $("mbteam").innerHTML = head + `<div class="mbt-list">${rows}</div>` +
-      `<p class="caption">${ps.length} players, ${sg(tot, 1)} wins over bench players in all. Tap a name for the full formula.</p>` + tbl;
+      `<p class="cap">${ps.length} players, ${sg(tot, 1)} wins over bench players in all. Tap a name for the full formula.</p>` + tbl;
   };
   sel.addEventListener("change", draw);
   $("mbteam").addEventListener("click", e => { const a = e.target.closest("a[data-pid]"); if (!a) return;

@@ -13,10 +13,42 @@ from jinja2 import Undefined
 from nba.fmt import signed
 from nba.site import brand, theme
 
-NAV = [("index.html", "Dashboard"), ("thisweek.html", "This Week"), ("games.html", "Games"), ("standings.html", "Standings"), ("team.html", "My Team"), ("players.html", "Players"), ("weights.html", "Weights"), ("value.html", "Value"), ("money.html", "Money"),
-       ("roles.html", "Roles"), ("awards.html", "Awards"), ("teams.html", "Teams"),
-       ("outlook.html", "Outlook"), ("trade.html", "Trade"), ("quadrants.html", "Quadrants"), ("explore.html", "Explore"),
-       ("h2h.html", "Compare"), ("methodology.html", "Methodology")]
+# The header: six items, each one page or a menu of pages (href, label). A page belongs to the section it sits in;
+# player, team and game pages pass their section's page as `active`, so the right item is highlighted.
+NAV_GROUPS = [
+    ("Home", [("index.html", "Dashboard")]),
+    ("Games", [("games.html", "Games")]),
+    ("Players", [("players.html", "Rankings"), ("awards.html", "Award Races"), ("roles.html", "Role Players"),
+                 ("h2h.html", "Compare")]),
+    ("Teams", [("team.html", "My Team"), ("standings.html", "Standings"), ("teams.html", "Team Ratings"),
+               ("outlook.html", "Season Outlook")]),
+    ("Money", [("money.html", "Moneyball"), ("trade.html", "Trade Machine")]),
+    ("Tools", [("charts.html", "Charts"), ("weights.html", "Weights Studio"), ("methodology.html", "Methodology")]),
+]
+# Pages with a section but no menu entry: linked from the dashboard and the footer.
+NAV_EXTRA = [("thisweek.html", "This Week", "Home")]
+# Every page of the site, for the site check and the header search.
+NAV = [p for _, pages in NAV_GROUPS for p in pages] + [(href, label) for href, label, _ in NAV_EXTRA]
+# Pages merged into another one: a small redirect stays at the old address so old links keep working.
+REDIRECTS = {"value.html": "players.html?view=value", "quadrants.html": "charts.html",
+             "explore.html": "charts.html#build"}
+
+
+def nav_section(page: str) -> str:
+    """Header item a page belongs to ("" if none)."""
+    for name, pages in NAV_GROUPS:
+        if page in (href for href, _ in pages):
+            return name
+    return next((sec for href, _, sec in NAV_EXTRA if href == page), "")
+
+
+def redirect_html(to: str) -> str:
+    u = html.escape(to)
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Moved · NBA Season Analyzer</title>'
+            f'<meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url={u}">'
+            f'<script>location.replace("{u}")</script></head><body><p>This page moved: <a href="{u}">open it</a>.</p>'
+            '</body></html>')
+
 
 TIER_CLASS = {"MVP Tier": "t1", "All-NBA": "t2", "All-Star": "t3", "Starter": "t4", "Quality Starter": "t5",
               "Rotation": "t6", "Bench/Developing": "t7"}
@@ -105,28 +137,31 @@ def fmt(v, kind: str = "1") -> str:
 
 def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[str] = frozenset(),
           link: bool = False, row_attr: str | None = None, root: str = "") -> str:
-    """cols: (column, header, format). Server-rendered sortable table."""
-    th = "".join(f"<th>{h}</th>" for _, h, _ in cols)
+    """cols: (column, header, format). Server-rendered sortable table; text columns (format "") are left-aligned,
+    numbers right-aligned, header and cells alike."""
+    def is_text(c: str, f: str) -> bool:
+        return f == "" or c in ("name", "team", "tier")
+    th = "".join(f'<th class="l">{h}</th>' if is_text(c, f) else f"<th>{h}</th>" for c, h, f in cols)
     body = []
     for r in df.iter_rows(named=True):
         tds = []
         for c, _, f in cols:
             v = r.get(c)
             text = fmt(v, f)
-            cls = ""
+            cls = ' class="l"' if is_text(c, f) else ""
             if c == "name":
                 nm = (f'<a href="{root}players/{r["player_key"]}.html">{html.escape(str(v))}</a>'
                       if link and r.get("player_key") else html.escape(str(v)))
                 text = f'<span class="pl">{avatar(r.get("player_id"), r.get("team"), v)}{nm}</span>'
-                cls = ' class="l"'
             elif c == "team" and v:
-                text, cls = team_cell(v, root), ' class="l"'
+                text = team_cell(v, root)
             elif c == "tier" and v:
                 text = f'<span class="tier {TIER_CLASS.get(v, "")}">{html.escape(v)}</span>'
             elif c in heat_cols and isinstance(v, int | float):
                 text = chip(v, text)
             elif f in ("signed", "usd_signed", "pp") and isinstance(v, int | float) and v == v:
-                text = f'<span class="{"pos" if v > 0 else "neg" if v < 0 else ""}">{text}</span>'
+                zero = not any(ch in "123456789" for ch in text)   # rounds to 0: no color
+                text = f'<span class="{"" if zero else "pos" if v > 0 else "neg"}">{text}</span>'
             if (f == "int" and c.endswith("rank")) or c == "rank":
                 cls = ' class="rkc"'
             sort = f' data-v="{v}"' if isinstance(v, int | float) else ""
@@ -136,8 +171,40 @@ def table(df: pl.DataFrame, cols: list[tuple[str, str, str]], *, heat_cols: set[
     return f'<div class="tablewrap"><table class="data sortable"><thead><tr>{th}</tr></thead>' \
            f'<tbody>{"".join(body)}</tbody></table></div>'
 
-def section(title: str, body: str, caption: str = "", wide: bool = False, bare: bool = False) -> dict:
-    return {"title": title, "body": body, "caption": caption, "wide": wide, "bare": bare}
+def section(title: str, body: str, caption: str = "", wide: bool = False, bare: bool = False, how: str = "",
+            cls: str = "") -> dict:
+    """A page panel. caption = one plain sentence under the body; how = the full method, behind a toggle."""
+    return {"title": title, "body": body, "caption": caption, "wide": wide, "bare": bare, "how": how, "cls": cls}
+
+def fill_rows(sections: list[dict]) -> list[dict]:
+    """Panel widths, so every row of the three-column grid is full: a run of narrow panels is laid out in thirds,
+    and the last two (or four) become halves when the run does not divide by three; a lone panel takes the row.
+    "solo" marks the last panel of an odd run, which takes the row on two-column screens. Panels that already ask
+    for a half (wide tables, in pairs) keep it."""
+    def fixed(s: dict) -> bool:
+        return s["wide"] or "half" in s["cls"].split()
+    out = [dict(s) for s in sections]
+    i = 0
+    while i < len(out):
+        j = i
+        while j < len(out) and not fixed(out[j]):
+            j += 1
+        run = out[i:j]
+        halves = {0: 0, 1: 4, 2: 2}[len(run) % 3]
+        if len(run) == 1:
+            run[0]["wide"] = True
+        else:
+            for s in run[len(run) - halves:] if halves else []:
+                s["cls"] = f"{s['cls']} half".strip()
+            if len(run) % 2:
+                run[-1]["cls"] = f"{run[-1]['cls']} solo".strip()
+        i = j + 1
+    return out
+
+def note(caption: str, how: str) -> str:
+    """The same caption + toggle as section(), for text inside a body (plain text, escaped here)."""
+    return (f'<p class="cap">{html.escape(caption, quote=False)}</p><details class="how"><summary>How this works'
+            f'</summary><p>{html.escape(how, quote=False)}</p></details>')
 
 def chart(fig: go.Figure, keep_title: bool = False) -> str:
     """Panels carry the chart title in their header, so the in-chart title is dropped (no duplicate)."""
@@ -180,7 +247,7 @@ def shot_band(r: dict, lg: dict[str, float] | None, min_fga: float, tc: str = ""
         return f'<b class="{"pos" if v > 0 else "neg" if v < 0 else ""}">{100 * v:+.1f}</b>'
 
     mine = {z: r.get(f"{z}_freq") or 0.0 for z in ZONES}
-    note = (f' <small>small sample ({r["zone_fga"]:.0f} shots): read with care</small>'
+    size = (f' <small>small sample ({r["zone_fga"]:.0f} shots): read with care</small>'
             if r["zone_fga"] < min_fga else f' <small>{r["zone_fga"]:.0f} shots</small>')
     legend = "".join(f'<span><i class="z-{z}"></i>{ZONE_LABEL[z]}</span>' for z in ZONES)
     return (
@@ -188,12 +255,13 @@ def shot_band(r: dict, lg: dict[str, float] | None, min_fga: float, tc: str = ""
         f'<span>Expected eFG <b>{fmt(r.get("xefg"), "pct")}</b></span>'
         f'<span>Actual <b>{fmt(r.get("efg_zones"), "pct")}</b></span>'
         f'<span>Selection {pp(r.get("shot_selection"))}</span>'
-        f'<span>Making {pp(r.get("shot_making"))}</span>{note}</div>'
+        f'<span>Making {pp(r.get("shot_making"))}</span>{size}</div>'
         f'<div class="diet">{diet_bar(mine, "Shots")}{diet_bar(lg, "League")}'
         f'<div class="dleg">{legend}</div></div>'
-        '<p class="muted">Selection = how good the looks are (expected eFG from where the shots come, vs league). '
-        'Making = how much better than the league rate they go in, shrunk toward 0 for small samples. '
-        'Both in eFG% points.</p></div>')
+        + note("Selection = how good his looks are. Making = how much better than the league they go in.",
+               "Selection is the expected eFG% from where the shots come, against the league. Making is how much "
+               "better than the league rate they go in, pulled toward 0 for small samples. Both in eFG% points.")
+        + '</div>')
 
 CARRY_GROUPS = (("position", ("position", "height", "draft_year", "draft_number", "is_rookie")),
                 ("RAPM", ("rapm", "rapm_o", "rapm_d", "rapm_se", "xrapm", "mrapm")),

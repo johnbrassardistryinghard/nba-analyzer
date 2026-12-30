@@ -206,9 +206,9 @@ def team_log_html(log: pl.DataFrame, top: pl.DataFrame, team: str, preds: dict[s
             f'<td class="l">{pick}</td><td>{r["reb"]}</td><td>{r["ast"]}</td>'
             f'<td data-v="{r["fgm"] / r["fga"] if r["fga"] else 0:.3f}">{r["fgm"]}-{r["fga"]}</td>'
             f'<td>{r["fg3m"]}-{r["fg3a"]}</td><td>{r["ftm"]}-{r["fta"]}</td><td>{r["tov"]}</td></tr>')
-    return ('<div class="tablewrap"><table class="data sortable glog"><thead><tr><th>Date</th><th>Opp</th>'
-            '<th>Result</th><th class="r">Record</th><th>Top scorer</th><th>Our pick</th>'
-            + "".join(f'<th class="r">{h}</th>' for h in ("REB", "AST", "FG", "3PT", "FT", "TOV"))
+    return ('<div class="tablewrap"><table class="data sortable glog"><thead><tr><th>Date</th><th class="l">Opp</th>'
+            '<th class="l">Result</th><th>Record</th><th class="l">Top scorer</th><th class="l">Our pick</th>'
+            + "".join(f"<th>{h}</th>" for h in ("REB", "AST", "FG", "3PT", "FT", "TOV"))
             + f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
 
 
@@ -272,9 +272,10 @@ def player_log_html(rows: pl.DataFrame, teams_box: pl.DataFrame, recent: list[in
                     f'{ma(r["ftm"], r["fta"])}<td>{r["oreb"]}</td><td>{r["pf"]}</td>'
                     f'<td data-v="{pm or 0}" class="{"pos" if (pm or 0) > 0 else "neg" if (pm or 0) < 0 else ""}">'
                     f'{fmt(pm, "int") if pm is None or pm <= 0 else f"+{pm}"}</td></tr>')
-    head = ("<th>Date</th>" + ("<th>Team</th>" if multi else "") + "<th>Opp</th><th>Result</th>"
-            + "".join(f'<th class="r">{h}</th>' for h in ("MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG",
-                                                          "3PT", "FT", "OREB", "PF", "+/-")))
+    head = ("<th>Date</th>" + ('<th class="l">Team</th>' if multi else "")
+            + '<th class="l">Opp</th><th class="l">Result</th>'
+            + "".join(f"<th>{h}</th>" for h in ("MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG", "3PT", "FT",
+                                                "OREB", "PF", "+/-")))
     return (avg_t + f'<div class="tablewrap" style="margin-top:12px"><table class="data sortable glog"><thead><tr>'
             f'{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
             '<p class="cap">* started. Click a date for the full box score. Box scores from ESPN.</p>')

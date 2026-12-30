@@ -13,20 +13,31 @@
 <body data-root="{{ root }}">
 <header class="top">
   <a class="brand" href="{{ root }}index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
-  <nav>{% for href, label in nav %}<a href="{{ root }}{{ href }}" class="{{ 'on' if active == href else '' }}">{{ label }}</a>{% endfor %}</nav>
+  {%- set here = nav_section(active or '') %}
+  <nav id="sitenav" aria-label="Main">
+  {%- for name, pages in nav_groups %}
+    {%- if pages | length == 1 %}
+    <a class="navt{{ ' on' if name == here }}" href="{{ root }}{{ pages[0][0] }}">{{ name }}</a>
+    {%- else %}
+    <div class="navg"><button class="navt{{ ' on' if name == here }}" type="button" aria-expanded="false" aria-controls="nm-{{ name | lower }}">{{ name }}<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-{{ name | lower }}">{% for href, label in pages %}<a href="{{ root }}{{ href }}"{% if active == href %} class="on"{% endif %}>{{ label }}</a>{% endfor %}</div></div>
+    {%- endif %}
+  {%- endfor %}
+  </nav>
   <div class="search" role="search">
     <button class="sbtn" type="button" aria-label="Search players and teams"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <input type="search" placeholder="Search players, teams" autocomplete="off" spellcheck="false" aria-label="Search players, teams and pages"><kbd>/</kbd>
     <ul class="sres" hidden></ul>
   </div>
-  {% if updated %}<span class="live"><i></i>{{ updated }}</span>{% endif %}
+  {% if updated %}<span class="thru">{{ updated }}</span>{% endif %}
+  <button class="nbtn" type="button" aria-expanded="false" aria-controls="sitenav"><svg viewBox="0 0 18 14" width="17" height="13" aria-hidden="true"><path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</button>
 </header>
 {% if banner %}<div class="banner">{{ banner }}</div>{% endif %}
 <main>
-{% block head %}<div class="pagehead">{% if kicker %}<div class="kicker">{{ kicker }}</div>{% endif %}<h1>{{ title }}</h1></div>{% endblock %}
+{% block head %}<div class="pagehead"><h1>{{ title }}</h1>{% if kicker %}<p class="subtitle">{{ kicker }}</p>{% endif %}</div>{% endblock %}
 {% block content %}{% endblock %}
 </main>
-<footer>{{ footer }} · <a href="{{ root }}methodology.html">Methodology</a> · <a href="{{ root }}feed.xml">RSS</a>
+<footer><span class="flinks"><a href="{{ root }}thisweek.html">This Week</a><a href="{{ root }}methodology.html">Methodology</a><a href="{{ root }}feed.xml">RSS</a></span>{{ footer }}
 <span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
 <script src="{{ root }}search_core.js?v={{ js_ver }}"></script>
 <script src="{{ root }}site.js?v={{ js_ver }}"></script>

@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import shutil
 import socket
+from html.parser import HTMLParser
 from pathlib import Path
 
 import polars as pl
@@ -38,6 +39,45 @@ class ReplaySource:
 def _sources() -> list[ReplaySource]:
     return [ReplaySource(d.name, {f.stem: pl.read_parquet(f) for f in sorted(d.glob("*.parquet"))})
             for d in sorted(p for p in FIXTURE.iterdir() if p.is_dir())]
+
+
+class _Tables(HTMLParser):
+    """(header cells, body rows) of every table.data, each cell as (class "l"?, colspan?)."""
+
+    def __init__(self):
+        super().__init__()
+        self.tables, self._open = [], None
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or "" for k, v in attrs}
+        cls = a.get("class", "").split()
+        if tag == "table" and "data" in cls and "tape" not in cls:   # the tape is centred, header and cells
+            self._open = ([], [])
+        elif self._open is None:
+            return
+        elif tag == "tr":
+            self._row = []
+            self._open[1].append(self._row)
+        elif tag in ("th", "td"):
+            self._row.append((tag, "l" in cls, "colspan" in a))
+
+    def handle_endtag(self, tag):
+        if tag == "table" and self._open is not None:
+            self.tables.append(self._open[1])
+            self._open = None
+
+
+def _misaligned(html: str) -> list[int]:
+    """Column numbers whose header is on the other side than a cell below it (first column: always left)."""
+    p = _Tables()
+    p.feed(html)
+    bad = []
+    for rows in p.tables:
+        head = next((r for r in rows if r and all(c[0] == "th" for c in r)), None)
+        for r in rows if head else []:
+            if len(r) == len(head) and not any(c[2] for c in r):
+                bad += [j for j in range(1, len(r)) if r[j][1] != head[j][1]]
+    return bad
 
 
 @pytest.fixture
@@ -70,7 +110,7 @@ def test_update_and_site_offline(offline_root):
     from nba.config import SiteCheck
     from nba.pipeline import run_update
     from nba.site.build import build
-    from nba.site.components import NAV
+    from nba.site.components import NAV, NAV_GROUPS, REDIRECTS
     from nba.site.validate import check_docs
 
     day = dt.date.fromisoformat((FIXTURE / "DATE").read_text(encoding="utf-8").strip())
@@ -109,3 +149,16 @@ def test_update_and_site_offline(offline_root):
     assert "shotchart.js?v=" in html
     box = sorted((out / "data" / "box").glob("*.js"))[-1].read_text(encoding="utf-8")
     assert '"s":{' in box
+    # header: six items on every page; merged pages redirect; Charts holds the three views
+    index = (out / "index.html").read_text(encoding="utf-8")
+    assert index.count('class="navt') == len(NAV_GROUPS) == 6 and index.count('class="navm"') == 4
+    for page, to in REDIRECTS.items():
+        assert f"url={to}" in (out / page).read_text(encoding="utf-8")
+    charts = (out / "charts.html").read_text(encoding="utf-8")
+    assert [charts.count(f'data-name="{n}"') for n in ("team", "player", "build")] == [1, 1, 1]
+    search = (out / "data" / "search.js").read_text(encoding="utf-8")
+    assert all(f'"{n}"' in search for n in ("Most Valuable", "This Week", "Charts", "Quadrants"))
+    # every server-built table: a header sits over its column
+    pages = [*out.glob("*.html"), *(out / "teams").glob("*.html"), *(out / "games").glob("*.html"),
+             *sorted((out / "players").glob("*.html"))[:40]]
+    assert {f.name: b for f in pages if (b := _misaligned(f.read_text(encoding="utf-8")))} == {}

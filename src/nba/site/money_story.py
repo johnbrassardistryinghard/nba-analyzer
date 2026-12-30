@@ -40,11 +40,11 @@ def shrink_chart(p: pl.DataFrame, base: dict) -> go.Figure:
                     colorbar=dict(title=dict(text="Minutes,<br>2 seasons"), thickness=10)),
         text=[f"{n} ({t})<br>{m:,.0f} minutes" for n, t, m in zip(q["name"], q["team"], mins, strict=True)],
         hovertemplate="%{text}<br>Before: %{x:+.1f}<br>Used: %{y:+.1f}<extra></extra>", showlegend=False))
-    fig.add_hline(y=base["r0"], line=dict(color=theme.ACCENT, width=1),
-                  annotation=dict(text="typical player", font=dict(color=theme.ACCENT), xanchor="left"),
+    fig.add_hline(y=base["r0"], line=dict(color=theme.TEXT2, width=1),
+                  annotation=dict(text="typical player", font=dict(color=theme.TEXT2), xanchor="left"),
                   annotation_position="top left")
     theme.apply(fig, height=380)
-    fig.update_layout(xaxis_title="Rating from the raw numbers (points per 100 possessions)",
+    fig.update_layout(xaxis_title="Rating from the raw numbers (per 100)",
                       yaxis_title="Rating we use", xaxis_range=[lo, hi], yaxis_range=[-4, 7])
     return fig
 

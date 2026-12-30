@@ -1,5 +1,5 @@
-"""Server-rendered pages built from section lists: Dashboard, Value, Roles, Awards, Money, Teams, Outlook,
-Quadrants, Methodology, Standings, plus the shared model notes."""
+"""Server-rendered pages built from section lists: Dashboard, Roles, Awards, Money, Team Ratings, Outlook, Charts,
+Methodology, Standings, plus the shared model notes."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from nba.config import load_rapm, load_season, load_shrinkage, load_weights
 from nba.site import brand, theme
 from nba.site.charts.catalog import player_charts, team_charts
 from nba.site.charts.quadrant import quadrant
-from nba.site.components import avatar, chart, fmt, leaderboard, section, table
+from nba.site.components import avatar, chart, fmt, leaderboard, note, section, table
 
 
 def rating_note() -> str:
@@ -142,15 +142,11 @@ def page_dashboard(D) -> list[dict]:
         secs.append(section("Efficiency map", chart(eff.fig), eff.caption, wide=True))
     return secs
 
-def page_value(D) -> list[dict]:
-    q = D["players"].filter(pl.col("qualified") & pl.col("mv_rank").is_not_null()).sort("mv_rank").head(30)
-    return [section("Most Valuable to his team", table(q, [
-        ("mv_rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("most_valuable", "Most Valuable", "1"),
-        ("best_player", "Best Player", "1"), ("vorp", "VORP", "1"), ("ws", "WS", "1"), ("on_off", "On-off", "signed"),
-        ("team_load", "Team load", "pct"), ("team_win_pct", "Team W%", "pct"), ("availability", "Avail.", "pct")],
-        heat_cols={"most_valuable", "best_player"}, link=True),
-        "VORP 25%, Win Shares 20%, on-off 15%, share of team minutes/points/assists 25%, team win % 5%, "
-        "availability 10% — percentiles among qualified players.", wide=True)]
+def value_note() -> str:
+    """What goes into Most Valuable, for the Player Rankings page (weights from config/weights.yaml)."""
+    parts = ", ".join(f"{m.note if any(ch.isupper() for ch in m.note[1:]) else m.note.lower()} ({m.weight:.0%})"
+                      for m in load_weights().blocks["most_valuable"])
+    return f"Most Valuable is how much his team leans on him: {parts}, each as a percentile among qualified players."
 
 def page_roles(D) -> list[dict]:
     r = D["players"].filter(pl.col("role_eligible").fill_null(False)).sort("role_rank")
@@ -158,13 +154,15 @@ def page_roles(D) -> list[dict]:
         return [section("Role players", "<p>No role-player clustering for this snapshot.</p>")]
     opts = "".join(f'<option value="{html.escape(a)}">{html.escape(a)} ({n})</option>' for a, n in
                    r.group_by("archetype").len().sort("len", descending=True).iter_rows())
-    sel = f'<label>Archetype <select class="rowfilter"><option value="">All</option>{opts}</select></label>'
-    return [section("Role players", sel + table(r, [
+    sel = (f'<div class="controls"><label>Archetype <select class="rowfilter"><option value="">All</option>{opts}'
+           '</select></label></div>')
+    return [section("Ranked by role score", sel + table(r, [
         ("role_rank", "#", "int"), ("name", "Player", ""), ("team", "Tm", ""), ("archetype", "Archetype", ""),
         ("role_traits", "Defining traits", ""), ("role_score", "Role score", "1"), ("impact_score", "Impact", "1"),
         ("defense_score", "Def", "1"), ("mpg", "MPG", "1"), ("usg_pct", "USG", "pct")],
         heat_cols={"role_score", "impact_score", "defense_score"}, link=True, row_attr="archetype"),
-        f"Players with usage ≤ 20% outside the top 30, clustered (Gaussian mixture, k = "
+        "Complementary players, grouped by how they play and ranked within the league.",
+        how=f"Players with usage ≤ 20% outside the top 30, clustered (Gaussian mixture, k = "
         f"{r['role_k'][0] if 'role_k' in r.columns else '?'} by BIC) on shot diet, playmaking, rebounding, defense, "
         "hustle and size. Archetype names come from matching each cluster to templates.", wide=True)]
 
@@ -184,12 +182,14 @@ def page_awards(D) -> list[dict]:
             body = ('<div class="tabs"><button class="on" data-tab="0">Likely winner</button>'
                     '<button data-tab="1">Who deserves it</button></div>'
                     f'<div class="tabpane">{leaderboard(x, "score", vfmt="odds", vmax=None, sub=sub)}'
-                    '<p class="cap">Win probability from a voter model fit to real MVP ballots (2017-18 to 2025-26): '
-                    'points per game, conference seed, team record, BPM, VORP and our scores. It picked 7 of 9 '
-                    'past winners out of sample. Team records use the projected final standings from the simulation.</p></div>'
+                    + note("Chance to win the vote, from a model fit to real MVP ballots.",
+                           "The voter model is fit to the ballots of 2017-18 to 2025-26: points per game, conference "
+                           "seed, team record, BPM, VORP and our scores. It picked 7 of 9 past winners out of sample. "
+                           "Team records use the projected final standings from the simulation.") + '</div>'
                     f'<div class="tabpane" hidden>{leaderboard(d, "score", sub=sub)}'
-                    '<p class="cap">Our analytical view: 70% Best Player + 30% Most Valuable. It rates who is best, '
-                    'which is not always who wins the vote: see Methodology → MVP voter model.</p></div>')
+                    + note("Our view of who is best: 70% Best Player + 30% Most Valuable.",
+                           "It rates who is best, which is not always who wins the vote: see Methodology → MVP voter "
+                           "model.") + '</div>')
             secs.append(section("MVP", body))
             continue
         secs.append(section(award, leaderboard(x, "score", sub=sub)))
@@ -206,14 +206,15 @@ def page_awards(D) -> list[dict]:
                 fig.add_trace(go.Scatter(x=s["snapshot_date"], y=s["score"], mode="lines", name=n,
                                          line=dict(width=3 if k == 0 else 1.8, color=theme.CATEGORICAL[k]),
                                          hovertemplate=f"{n}: %{{y:.1f}}<extra></extra>"))
-                if s.height:
+                if s.height and k == 0:   # the legend names the rest: their end labels would overlap
                     fig.add_annotation(x=s["snapshot_date"][-1], y=s["score"][-1], text=n.split()[-1], showarrow=False,
                                        xanchor="left", xshift=6, font=dict(size=11, color=theme.TEXT2))
             fig.update_layout(title=f"{award} race over the season", hovermode="x unified",
                               yaxis_title="Win probability (%)" if award == "MVP" else "Award score",
                               margin=dict(r=110))
             secs.append(section(f"{award} race over time", chart(theme.apply(fig, 380)),
-                                "Each line is a current top-6 candidate's award score in every daily snapshot "
+                                "Each line is one of today's top six candidates, day by day.",
+                                how="Each line is a current top-6 candidate's award score in every daily snapshot "
                                 "(a candidate disappears on days he was not top 10 or not yet eligible)."
                                 + (" MVP: win probability; days rebuilt from the opening-night backfill lack BPM and "
                                    "VORP, so their odds are flatter." if award == "MVP" else ""), wide=True))
@@ -238,7 +239,7 @@ def page_money(D) -> list[dict]:
     def card(k, team, v, s):
         lg = brand.logo_url(team) if team else None
         img = f'<img src="{lg}" alt="" onerror="this.remove()">' if lg else ""
-        return (f'<div class="card" style="--tc:{brand.team_color(team) if team else "var(--accent)"}">'
+        return (f'<div class="card" style="--tc:{brand.team_color(team) if team else "var(--blue)"}">'
                 f'<div class="k">{k}</div><div class="v">{img}{html.escape(v)}</div><div class="s">{s}</div></div>')
     cards = [card("Market price of a win", None, f"{fmt(rate, 'usd')} per WAR",
                   f"league money above the minimum ÷ wins above replacement ({games} games in)"),
@@ -260,7 +261,8 @@ def page_money(D) -> list[dict]:
            "(WAR = our impact-ensemble VORP × 2.7). Salaries: Basketball-Reference, 2026-27. Qualified players only; "
            f"after {games} games the pace is still noisy.")
     secs.append(section("Bargains", table(q.sort("surplus", descending=True).head(20), MONEY_COLS,
-                                          heat_cols={"best_player"}, link=True), cap, wide=True))
+                                          heat_cols={"best_player"}, link=True),
+                        "Paid less than their play is worth at the market price of a win.", how=cap, wide=True))
     secs.append(section("Overpays", table(q.sort("surplus").head(20), MONEY_COLS, heat_cols={"best_player"},
                                           link=True), "Same scale. Long injuries show up here: a max salary with "
                                                       "few games played is worth little so far.", wide=True))
@@ -271,7 +273,8 @@ def page_money(D) -> list[dict]:
             ("payroll", "Payroll", "usd"), ("team_value", "Value produced", "usd"),
             ("team_surplus", "Surplus", "usd_signed"), ("payroll_per_win", "Payroll per win", "usd"),
             ("payroll_rank", "Payroll rank", "int")]),
-            "Value produced = the worth of this season's contracted players at full-season pace. Payroll includes "
+            "What each team's contracted players are worth against what they are paid.",
+            how="Value produced = the worth of this season's contracted players at full-season pace. Payroll includes "
             "players who have not played, so injured salary counts against the team. Payroll per win = payroll "
             "spent so far ÷ wins. Traded players count for their current team.", wide=True))
     return secs
@@ -329,7 +332,9 @@ def page_outlook(D) -> list[dict]:
         ("team", "Team", ""), ("conference", "Conf", ""), ("sim_rating", "Rating", "signed"), ("proj_w", "Proj W", "1"),
         ("proj_l", "Proj L", "1"), ("w_p10", "W 10%", "int"), ("w_p90", "W 90%", "int"), ("playoff_pct", "Playoffs %", "1"),
         ("playin_pct", "Play-in %", "1"), ("finals_pct", "Finals %", "1"), ("title_pct", "Title %", "1")],
-        heat_cols={"playoff_pct"}, root=""), rating_note() + " " + sim_note(), wide=True)]
+        heat_cols={"playoff_pct"}, root=""),
+        "Every remaining game played 10,000 times. W 10% and W 90% are a bad and a good season for that team.",
+        how=rating_note() + " " + sim_note(), wide=True)]
     ret = D.get("returns")
     if ret is not None and ret.height and "on_roster" in ret.columns:
         r = ret.filter(pl.col("on_roster")).sort("return_date", "delta").with_columns(
@@ -338,7 +343,8 @@ def page_outlook(D) -> list[dict]:
         secs.append(section("Expected returns", table(r, [
             ("name", "Player", ""), ("team", "Team", ""), ("back", "Back (ESPN)", ""),
             ("delta", "Team rating while out", "signed")], link=True, root=""),
-            "Players ruled out this morning. Until ESPN's expected return date each one comes off his team's roster "
+            "Players ruled out this morning, with ESPN's return date and what the team's rating loses until then.",
+            how="Players ruled out this morning. Until ESPN's expected return date each one comes off his team's roster "
             "rating in the simulations (his minutes go to his teammates); a date after the season means out for the "
             "season. Rating change in points per 100.", wide=True))
     fig = go.Figure()
@@ -367,19 +373,21 @@ def page_outlook(D) -> list[dict]:
             secs.append(section(f"{conf} seeds", chart(theme.apply(fig, 520))))
     return secs
 
-def page_quadrants(D) -> list[dict]:
+def chart_sections(D) -> tuple[list[dict], list[dict]]:
+    """Charts page: (team charts, player charts), one panel each."""
     th = D["hist_t"].filter(pl.col("ortg").is_not_null())
-    charts = team_charts(D["teams"], th) + player_charts(D["players"])
-    return [section(c.title, chart(c.fig), c.caption, wide=True) for c in charts]
+    return tuple([section(c.title, chart(c.fig), c.caption, wide=True, how=c.how) for c in cs]
+                 for cs in (team_charts(D["teams"], th), player_charts(D["players"])))
 
 def page_methodology(D) -> list[dict]:
     w = load_weights()
     secs = []
     for name, metrics in w.blocks.items():
         rows = "".join(f"<tr><td>{m.metric}</td><td>{m.weight:.1%}</td><td>{'+1' if m.direction > 0 else '−1'}</td>"
-                       f"<td>{html.escape(m.note)}</td></tr>" for m in metrics)
-        secs.append(section(name.replace("_", " ").title(), '<div class="tablewrap"><table class="data">'
-                            "<thead><tr><th>metric</th><th>weight</th><th>direction</th><th>note</th></tr></thead>"
+                       f'<td class="l wrap">{html.escape(m.note)}</td></tr>' for m in metrics)
+        title = name.upper() if name in ("roy", "mip", "dpoy", "mvp") else name.replace("_", " ").title()
+        secs.append(section(title, '<div class="tablewrap"><table class="data">'
+                            "<thead><tr><th>metric</th><th>weight</th><th>direction</th><th class=\"l\">note</th></tr></thead>"
                             f"<tbody>{rows}</tbody></table></div>"))
     rel = w.reliability.model_dump()
     secs.insert(0, section("How scores work", (
@@ -502,10 +510,10 @@ def page_methodology(D) -> list[dict]:
         "folder; the daily update imports it and uses it only inside the impact ensemble. Without it the "
         "ensemble re-weights its other members (DARKO, our mRAPM, BPM).</p>"), wide=True))
     sk = load_shrinkage()
-    rows = "".join(f"<tr><td>{k}</td><td>{m.type}</td><td>{m.method}</td><td>{fmt(m.k, 'int')}</td>"
+    rows = "".join(f'<tr><td>{k}</td><td class="l">{m.type}</td><td class="l">{m.method}</td><td>{fmt(m.k, "int")}</td>'
                    f"<td>{fmt(m.reliability_half, '3')}</td></tr>" for k, m in sk.metrics.items())
     secs.append(section("Shrinkage k (minutes)", '<div class="tablewrap"><table class="data"><thead><tr><th>metric'
-                        "</th><th>type</th><th>method</th><th>k</th><th>reliability</th></tr></thead>"
+                        '</th><th class="l">type</th><th class="l">method</th><th>k</th><th>reliability</th></tr></thead>'
                         f"<tbody>{rows}</tbody></table></div>"))
     secs.append(section("RAPM settings", f"<pre>{html.escape(yaml.safe_dump(load_rapm().model_dump(by_alias=True)))}</pre>"))
     reports = sorted((paths.root() / "reports").glob("backtest_*.md"))

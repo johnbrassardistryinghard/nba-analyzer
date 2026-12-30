@@ -117,8 +117,13 @@ def md_to_html(md: str) -> str:
                 rows.append(lines[i])
                 i += 1
             head, body = _cells(rows[0]), [r for r in rows[1:] if not re.fullmatch(r"[|\-\s:]+", r)]
-            th = "".join(f"<th>{_inline(c)}</th>" for c in head)
-            tb = "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in _cells(r)) + "</tr>" for r in body)
+            cells = [_cells(r) for r in body]
+            left = [j > 0 and any(re.match(r"[*\[]*[A-Za-z]", r[j]) for r in cells if j < len(r))
+                    for j in range(len(head))]   # text columns; the first is always left-aligned
+            cl = [' class="l"' if x else "" for x in left] + [""] * 20
+            th = "".join(f"<th{cl[j]}>{_inline(c)}</th>" for j, c in enumerate(head))
+            tb = "".join("<tr>" + "".join(f"<td{cl[j]}>{_inline(c)}</td>" for j, c in enumerate(r)) + "</tr>"
+                         for r in cells)
             out.append(f'<div class="tablewrap"><table class="data"><thead><tr>{th}</tr></thead>'
                        f"<tbody>{tb}</tbody></table></div>")
         else:

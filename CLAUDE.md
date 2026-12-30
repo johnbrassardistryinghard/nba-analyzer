@@ -230,5 +230,11 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       481/481 games, zone counts identical in 480/480). model/shot_chart.py: pointy-top hexes (season.yaml `shot_chart`),
       FG% vs league per hex shrunk by shrink_fga. static/shotchart.js draws player hexes (player pages, ≥ min_fga) and
       box-score dots (data/box/<date>.js `s`, player menu); node-tested. daily_update.ps1 + fallback.yml git add it.
+- [x] S27 design pass (2026-12-29): components.py NAV_GROUPS (six header items; the flat NAV, search and the site check
+      derive from it), REDIRECTS (value/quadrants/explore.html), charts.html (three views), Best Player / Most Valuable
+      switch on players.html (page_players.js VIEWS). Panels: section(..., how="") = one plain sentence + "How this
+      works" toggle; fill_rows() picks thirds/halves so rows have no gap. Tables: text columns carry class `l` on BOTH
+      th and td, everything else is right-aligned (e2e test checks every server-built table). Red (--accent) = current
+      page only; --good/--bad = theme.GOOD/BAD.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

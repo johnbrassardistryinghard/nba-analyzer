@@ -24,17 +24,43 @@
   const teamCell = t => { if (!t) return ""; const lg = (teams()[t] || [])[1];
     return `<span class="tm">${lg ? `<img src="${lg}" alt="" loading="lazy" onerror="this.remove()">` : `<i class="tdot" style="--tc:${tcolor(t)}"></i>`}${esc(t)}</span>`; };
 
-  // ---- nav: when the links overflow, fade the right edge (more to scroll) and keep the current page in view
-  const nav = document.querySelector("header nav") || document.querySelector("nav");
-  if (nav) {
-    const on = nav.querySelector("a.on");
-    if (on) {  // positions relative to the nav's visible box (offsetLeft would count the logo too)
-      const nr = nav.getBoundingClientRect(), r = on.getBoundingClientRect();
-      if (r.right > nr.right) nav.scrollLeft += r.left - nr.left - 24;
-    }
-    const fade = () => nav.classList.toggle("more", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
-    nav.addEventListener("scroll", fade, {passive: true}); window.addEventListener("resize", fade); fade();
+  // ---- header menus. Mouse: open on hover (a click keeps the menu open). Touch and keyboard: the button toggles.
+  // Escape and a click elsewhere close. Narrow screens: one Menu button shows every group at once (site.css).
+  const head = document.querySelector("header.top"), groups = [...document.querySelectorAll("header .navg")];
+  const wide = window.matchMedia("(min-width: 901px)"), hover = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const setOpen = (g, on, how) => { g.classList.toggle("open", on); g.dataset.how = on ? how || "" : "";
+    g.querySelector("button").setAttribute("aria-expanded", String(on)); };
+  const closeMenus = except => groups.forEach(g => { if (g !== except) setOpen(g, false); });
+  groups.forEach(g => {
+    const btn = g.querySelector("button"), links = [...g.querySelectorAll("a")];
+    let t = 0;
+    g.addEventListener("mouseenter", () => { clearTimeout(t); if (!wide.matches || !hover.matches) return;
+      closeMenus(g); if (!g.classList.contains("open")) setOpen(g, true, "hover"); });
+    g.addEventListener("mouseleave", () => { if (g.dataset.how === "hover") t = setTimeout(() => setOpen(g, false), 140); });
+    btn.addEventListener("click", () => { if (!wide.matches) return;
+      if (g.dataset.how === "hover") { g.dataset.how = "click"; return; }
+      const on = !g.classList.contains("open"); closeMenus(g); setOpen(g, on, "click"); });
+    g.addEventListener("keydown", e => {
+      const i = links.indexOf(document.activeElement);
+      if (e.key === "Escape") { setOpen(g, false); btn.focus(); }
+      else if (wide.matches && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault(); if (!g.classList.contains("open")) { closeMenus(g); setOpen(g, true, "click"); }
+        links[(i + (e.key === "ArrowDown" ? 1 : links.length - 1) + (i < 0 && e.key === "ArrowUp" ? 1 : 0)) % links.length].focus();
+      }
+    });
+    g.addEventListener("focusout", e => { if (wide.matches && e.relatedTarget && !g.contains(e.relatedTarget) && g.dataset.how === "click") setOpen(g, false); });
+  });
+  const nbtn = document.querySelector("header .nbtn");
+  const setNav = on => { head.classList.toggle("navopen", on); nbtn.setAttribute("aria-expanded", String(on)); };
+  if (nbtn) {
+    nbtn.addEventListener("click", () => setNav(!head.classList.contains("navopen")));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && head.classList.contains("navopen")) { setNav(false); nbtn.focus(); } });
+    wide.addEventListener("change", () => { setNav(false); closeMenus(); });
   }
+  // Escape also closes a menu that has no focus inside (opened by hover, or by a click in Safari)
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
+  document.addEventListener("click", e => { if (!e.target.closest("header .navg")) closeMenus();
+    if (nbtn && !e.target.closest("#sitenav, .nbtn")) setNav(false); });
 
   // ---- generic: sortable server-rendered tables + row filters
   function sortable(table) {
@@ -56,7 +82,8 @@
 
   // Plotly sizes a chart when its markup is parsed, before later grid columns exist; re-fit every chart
   // to its final container once the page has laid out, and whenever a container changes size.
-  const fitCharts = () => window.Plotly && document.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
+  // Charts in a hidden tab are skipped (Plotly rejects them) and fitted when the tab opens.
+  const fitCharts = () => window.Plotly && document.querySelectorAll(".js-plotly-plot").forEach(el => { if (el.offsetParent) Plotly.Plots.resize(el); });
   window.addEventListener("load", fitCharts);
 
   // Team logos as quadrant markers: plain <img> overlays positioned on trace 0's points (see quadrant.py).
@@ -81,16 +108,24 @@
     if (gd.on) gd.on("plotly_afterplot", () => logoOverlay(gd));
   }));
   if (window.ResizeObserver) {
-    const ro = new ResizeObserver(entries => entries.forEach(e => window.Plotly && Plotly.Plots.resize(e.target)));
+    const ro = new ResizeObserver(entries => entries.some(e => e.contentRect.width) && fitCharts());
     window.addEventListener("load", () => document.querySelectorAll(".js-plotly-plot").forEach(el => ro.observe(el.parentElement)));
   }
 
-  // simple tabs: <div class="tabs"><button data-tab="0">…</button>…</div> followed by .tabpane siblings
-  document.querySelectorAll(".tabs").forEach(tabs => tabs.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  // simple tabs: <div class="tabs"><button data-tab="0">…</button>…</div> followed by .tabpane siblings.
+  // With data-hash, a tab's data-name is its link: charts.html#player opens that tab.
+  document.querySelectorAll(".tabs").forEach(tabs => {
+    const btns = [...tabs.querySelectorAll("button[data-tab]")];
     const panes = [...tabs.parentElement.querySelectorAll(":scope > .tabpane")];
-    tabs.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-    panes.forEach((p, i) => { p.hidden = String(i) !== b.dataset.tab; });
-  })));
+    const show = b => { btns.forEach(x => x.classList.toggle("on", x === b));
+      panes.forEach((p, i) => { p.hidden = String(i) !== b.dataset.tab; }); fitCharts(); };
+    btns.forEach(b => b.addEventListener("click", () => { show(b);
+      if (tabs.hasAttribute("data-hash")) history.replaceState(null, "", "#" + b.dataset.name); }));
+    if (tabs.hasAttribute("data-hash")) {
+      const go = () => { const b = btns.find(x => "#" + x.dataset.name === location.hash); if (b) show(b); };
+      go(); window.addEventListener("hashchange", go);
+    }
+  });
 
   // ---- My Team: remember the picked team on this device; the nav "My Team" link goes straight to it
   const MY = "nbaMyTeam";
@@ -128,7 +163,7 @@
     font: {color: C.text2, family: "Inter, Segoe UI, sans-serif"}, margin: {l: 60, r: 20, t: 44, b: 52},
     hoverlabel: {bgcolor: "#050913", bordercolor: C.axis, font: {color: C.text}},
     legend: {bgcolor: "rgba(0,0,0,0)", font: {color: C.text2}}}, extra);
-  const title = t => ({text: t.toUpperCase(), x: 0.01, xanchor: "left", font: {family: "Oswald, Arial Narrow, sans-serif", size: 17, color: C.text}});
+  const title = t => ({text: t, x: 0.01, xanchor: "left", font: {family: "Oswald, Arial Narrow, sans-serif", size: 17, color: C.text}});
 
   // helpers for the per-page scripts (static/page_*.js), which load after this file
   NBA.u = {TIER, C, TIER_COLOR, f1, esc, chip, teams, tcolor, shotUrl, ini, avatar, teamCell, sortable, fitCharts, logoOverlay, getMy, setMy, syncMyTeam, axis, plotLayout, title};

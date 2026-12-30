@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="tabs big" data-hash>
+  <button class="on" data-tab="0" data-name="team">Team charts</button><button data-tab="1" data-name="player">Player charts</button><button data-tab="2" data-name="build">Build your own</button>
+</div>
+<div class="tabpane"><div class="grid">{% set sections = team_sections %}{% include "_sections.html" %}</div></div>
+<div class="tabpane" hidden><div class="grid">{% set sections = player_sections %}{% include "_sections.html" %}</div></div>
+<div class="tabpane" hidden>
+  <div class="controls">
+    <label>X <select id="x"></select></label><label>Y <select id="y"></select></label>
+    <label>Size <select id="size"><option value="">—</option></select></label>
+    <label>Color <select id="color"><option value="pos_group">Position</option><option value="conference">Conference</option><option value="tier">Tier</option></select></label>
+    <label><input type="checkbox" id="qual" checked> Qualified only</label>
+  </div>
+  <section class="wide"><div id="plot" style="height:640px"></div>
+  <p class="cap">Pick any two stats. The crossing lines are medians; hover a dot for the player.</p></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="data/players.js"></script><script src="page_explore.js?v={{ js_ver }}"></script><script>NBA.explorePage();</script>{% endblock %}

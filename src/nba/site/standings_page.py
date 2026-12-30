@@ -87,7 +87,7 @@ def conference_table(t: pl.DataFrame, root: str = "") -> str:
             cells.append(f'<td>{"✓" if c == "clinch_6" and v <= 0 else "out" if v is not None and v <= 0 else v}</td>')
         cls = ' class="cut6"' if r["seed"] == 6 else ' class="cut10"' if r["seed"] == 10 else ""
         body.append(f"<tr{cls}>{''.join(cells)}</tr>")
-    th = "".join(f"<th>{h}</th>" for h in head)
+    th = "".join('<th class="l">Team</th>' if h == "Team" else f"<th>{h}</th>" for h in head)
     return (f'<div class="tablewrap"><table class="data standings"><thead><tr>{th}</tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table></div>')
 
@@ -101,13 +101,13 @@ def matchups(t: pl.DataFrame) -> str:
 
 
 def sos_chart(sos: pl.DataFrame) -> go.Figure:
-    s = sos.sort("opp_rtg")
+    s = sos.sort("opp_rtg", descending=True)
     fig = go.Figure(go.Bar(
-        x=s["opp_rtg"], y=s["team"], orientation="h", marker=dict(color=theme.BLUE),
+        x=s["team"], y=s["opp_rtg"], marker=dict(color=theme.BLUE),
         customdata=list(zip(s["games_left"], s["home_left"], s["sos_rank"], strict=True)),
-        hovertemplate="%{y}: opponents %{x:+.2f} per 100 · %{customdata[0]} games left, %{customdata[1]} at home"
+        hovertemplate="%{x}: opponents %{y:+.2f} per 100 · %{customdata[0]} games left, %{customdata[1]} at home"
                       " · %{customdata[2]} of 30 hardest<extra></extra>"))
-    fig.update_layout(title="Remaining opponents' average rating", xaxis_title="Points per 100 vs an average team",
+    fig.update_layout(title="Remaining opponents' average rating", yaxis_title="Points per 100",
                       bargap=0.25)
     return fig
 
@@ -125,15 +125,12 @@ def page_standings(D) -> list[dict]:
                     f'<span class="muted">({html.escape(n["detail"])})</span></li>' for n in notes)
     secs.append(section("How ties break today", f'<ul class="ties">{items}</ul>' if items else
                         '<p class="muted">No two teams in the same conference have the same record today.</p>',
-                        "NBA rules, in order. Two teams: head-to-head, division leader, division record (same "
+                        "Head-to-head first, then division and conference record.",
+                        how="NBA rules, in order. Two teams: head-to-head, division leader, division record (same "
                         "division), conference record, point differential. Three or more: division leader first, then "
                         "head-to-head among all of them, and so on; once a rule separates some, the rest start over. "
                         "Not modelled: record against playoff teams (the official steps 5-6), so a late-season tie "
                         "can differ."))
-    if st["sos"] is not None:
-        secs.append(section("Remaining schedule", chart(theme.apply(sos_chart(st["sos"]), 760)),
-                            "Average rating (the Outlook rating, points per 100 vs an average team) of every opponent "
-                            "left on the schedule; longer bar = harder road. Hover for games and home games left."))
     g = st["games"]
     secs.append(section("Reading the table", (
         "<p><b>GB</b> = games behind the conference leader. Lines under 6th (straight into the playoffs) and 10th (the "
@@ -144,5 +141,11 @@ def page_standings(D) -> list[dict]:
         "count for falling out of the top 10 (its losses plus wins by the 10th team ahead of it). Both ignore "
         "tiebreakers, so a tie counts against the team. Badges: <b>x</b> clinched a top-6 seed, <b>pi</b> clinched at "
         "least the play-in, <b>e</b> eliminated, <b>d</b> division leader, <b>*</b> placed by a tiebreaker (hover the "
-        "team). Odds columns come from the 10,000 simulated seasons on the Outlook page.</p>"), bare=False))
+        "team). Odds columns come from the 10,000 simulated seasons on the Outlook page.</p>")))
+    if st["sos"] is not None:
+        secs.append(section("Remaining schedule", chart(theme.apply(sos_chart(st["sos"]), 340)),
+                            "Average rating of every opponent left. Higher bar = harder road.",
+                            how="Average rating (the Outlook rating, points per 100 vs an average team) of every "
+                                "opponent left on the schedule; higher bar = harder road. Hover for games and "
+                                "home games left.", wide=True))
     return secs

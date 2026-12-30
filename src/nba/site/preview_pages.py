@@ -146,7 +146,7 @@ def hero(g: dict, names: dict[str, str], graded: dict | None) -> str:
         f'<a class="wbtn" href="{ROOT}games.html#m={_e(a)}%40{_e(h)}">Matchup tool</a>'
     title = f'{_e(names.get(a) or a)} <small>at</small> {_e(names.get(h) or h)}'
     kick = f'Game preview · {d:%A}, {d:%b} {d.day}' + (" · final" if final else "")
-    return (f'<div class="pagehead"><div class="kicker">{kick}</div><h1 class="ptitle">{title}</h1></div>'
+    return (f'<div class="pagehead"><h1 class="ptitle">{title}</h1><p class="subtitle">{kick}</p></div>'
             f'<div class="card gc phero" style="--th:{brand.team_color(h)};--ta:{brand.team_color(a)}">'
             f'<div class="gtop">{top}</div><div class="pbar">'
             f'<i style="width:{100 * (1 - ph):.1f}%;background:var(--ta)">'
@@ -295,7 +295,8 @@ def preview_page(g: dict, P: dict, box_t: pl.DataFrame, names: dict[str, str], n
     props_g = _day(P["props"], d).filter(pl.col("game_id") == g["game_id"]) if P["props"].height else P["props"]
     graded = P["prop_rows"].filter(pl.col("game_id") == g["game_id"]) if P["prop_rows"].height else None
     secs = [section("Who's out", absences_html(g, inj_d),
-                    "ESPN's injury report the morning of the game. The number is the change in the team's rating "
+                    "ESPN's injury report that morning. The number is how the team's rating changes with him out.",
+                    how="ESPN's injury report the morning of the game. The number is the change in the team's rating "
                     "(points per 100 possessions) with him out: his projected minutes go to his teammates, so a "
                     "player who rates below them can cost nothing or even help. \"Already out\" = no game in the "
                     "last 21 days, so the rating already plays without him. Listed players are assumed to play."),
@@ -309,9 +310,9 @@ def preview_page(g: dict, P: dict, box_t: pl.DataFrame, names: dict[str, str], n
     ph = props_html(props_g, graded, final)
     if ph:
         secs.append(section("Player props", ph,
-                            "Projection and 80% range frozen the morning of the game." +
-                            (" Under each: the actual line (green above the projection, red below; ✓ inside the "
-                             "range)." if final else " Price any line on the Games page.") + f" {DISCLAIMER}",
+                            f"Projection and 80% range, frozen the morning of the game. {DISCLAIMER}",
+                            how="Under each projection: the actual line, green above the projection, red below; "
+                                "✓ = inside the range." if final else "Price any line on the Games page.",
                             wide=True))
     return hero(g, names, gr), secs
 
@@ -326,7 +327,7 @@ def summary(g: dict, graded: dict | None) -> str:
     return s
 
 
-def build_previews(D, env, out: Path, footer: str, updated: str, banner: str, nav, P: dict | None = None
+def build_previews(D, env, out: Path, footer: str, updated: str, banner: str, P: dict | None = None
                    ) -> list[dict]:
     """Write docs/games/<id>.html for every stored own-day prediction; returns one meta dict per page."""
     from nba.config import load_season
@@ -345,7 +346,7 @@ def build_previews(D, env, out: Path, footer: str, updated: str, banner: str, na
         head, secs = preview_page(g, P, D["box_t"], names, n_form)
         title = f"{g['away']} at {g['home']}"
         (gdir / f"{g['game_id']}.html").write_text(tmpl.render(
-            root=ROOT, nav=nav, active="games.html", title=title, hero=head, sections=secs, footer=footer,
+            root=ROOT, active="games.html", title=title, hero=head, sections=secs, footer=footer,
             banner=banner, updated=updated), encoding="utf-8")
         meta.append({"id": g["game_id"], "date": g["game_date"], "home": g["home"], "away": g["away"],
                      "title": f"{names.get(g['away']) or g['away']} at {names.get(g['home']) or g['home']}",
@@ -405,8 +406,8 @@ def card_html(picks_rows: pl.DataFrame, props_sum: dict | None, previews: set[st
                     f'<td class="{"pos" if r["pick_ok"] else "neg"}">{"✓" if r["pick_ok"] else "✗"}</td>'
                     f'<td>{r["margin_err"]:.1f}</td><td>{ats}</td></tr>')
     out += (f'<h3>Last {days} days</h3><div class="tablewrap"><table class="data sortable"><thead><tr><th>Date</th>'
-            '<th>Game</th><th>Our pick</th><th>Final</th><th class="r">Winner</th><th class="r">Margin off</th>'
-            f'<th class="r">vs market</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+            '<th class="l">Game</th><th class="l">Our pick</th><th class="l">Final</th><th>Winner</th>'
+            f'<th>Margin off</th><th>vs market</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
     return out
 
 

@@ -19,7 +19,7 @@
 {% endblock %}
 {% block content %}
 {% if r.status and r.status != 'OK' %}<p class="warn">⚠ {{ r.status }}</p>{% endif %}
-<div class="cards" style="margin-bottom:18px">
+<div class="cards six" style="margin-bottom:18px">
 {% for k, c in [('Offense','offense_score'),('Defense','defense_score'),('Impact','impact_score'),('Two-Way','two_way_score'),('Workload','workload_score'),('Most Valuable','most_valuable')] %}
  <div class="card" style="--tc:{{ tc }}"><div class="k">{{ k }}</div><div class="n">{{ fmt(r[c]) }}</div>
  <div class="bar" style="margin-top:10px"><i style="width:{{ (r[c] or 0)|round(1) }}%"></i></div></div>
@@ -28,7 +28,7 @@
 <div class="statline"><span><b>{{ fmt(r.mpg) }}</b> MPG</span><span><b>{{ fmt(r.gp,'int') }}</b> games</span>
  <span>BPM <b>{{ fmt(r.bpm,'signed') }}</b></span>
  <span>RAPM <b>{{ fmt(r.rapm,'signed') }}</b>{% if r.rapm_se %} ±{{ fmt(r.rapm_se) }}{% endif %}</span>
- {% if r.mrapm is defined and r.mrapm is not none %}<span title="Multi-season RAPM: last season's RAPM as the prior (comparison only; rankings use RAPM)">mRAPM <b>{{ fmt(r.mrapm,'signed') }}</b></span>{% endif %}
+ {% if r.mrapm is defined and r.mrapm is not none %}<span title="Multi-season RAPM: last season's RAPM as the prior ; the rankings use this one">mRAPM <b>{{ fmt(r.mrapm,'signed') }}</b></span>{% endif %}
  {% if r.darko_dpm is defined and r.darko_dpm is not none %}<span>DARKO <b>{{ fmt(r.darko_dpm,'signed') }}</b></span>{% endif %}
  {% if r.usg_pct is not none %}<span>USG <b>{{ fmt(r.usg_pct,'pct') }}</b></span>{% endif %}
  {% if r.archetype %}<span>Role: <b>{{ r.archetype }}</b></span>{% endif %}</div>
@@ -43,15 +43,17 @@
 {% endif %}
 {{ shotq | safe }}
 <div class="grid" style="margin-top:14px">
-<section><h2>Skill profile</h2>{{ bars | safe }}
-{% if shothex %}<h2 style="margin-top:14px">Shot chart</h2><div class="shotchart" id="shotchart"></div>
-<p class="cap">{{ shotatt }} located shots this season (ESPN spots). Bigger hex = more of his shots from there; color = his FG% there vs the league's at that spot (blue above, red below; hexes with few shots lean toward the league average). Hover a hex for the numbers.</p>{% endif %}</section>
-<section><h2>Best Player score by day</h2>{{ spark | safe }}
-<h2 style="margin-top:14px">Most similar this season</h2><div class="tablewrap"><table class="data"><tbody>
-{% for n, t, k, s, pid in comps %}<tr><td class="l"><span class="pl">{{ avatar(pid, t, n) | safe }}<a href="{{ k }}.html">{{ n }}</a></span></td><td class="l">{{ team_cell(t) | safe }}</td><td>{{ '%.3f' % s }}</td></tr>{% endfor %}
-</tbody></table></div>
-<h2 style="margin-top:18px">Most similar player-seasons (2017–26)</h2><div class="tablewrap"><table class="data"><tbody>
-{% for n, t, s, v, pid in hcomps %}<tr><td class="l"><span class="pl">{{ avatar(pid, t, n) | safe }}{{ n }}</span></td><td class="l">{{ team_cell(t) | safe }}</td><td>{{ s }}</td><td>{{ '%.3f' % v }}</td></tr>{% endfor %}
+<section{% if not shothex %} class="half"{% endif %}><h2>Skill profile</h2>{{ bars | safe }}
+<p class="cap">League percentile among qualified players. The line marks the average player.</p></section>
+{% if shothex %}<section><h2>Shot chart</h2><div class="shotchart" id="shotchart"></div>
+<p class="cap">Bigger hex = more shots from there. Blue = above the league's FG% at that spot, red = below.</p>
+<details class="how"><summary>How this works</summary><p>{{ shotatt }} located shots this season (ESPN spots). Color is his FG% at a spot against the league's at the same spot; hexes with few shots lean toward the league average. Hover a hex for the numbers.</p></details></section>{% endif %}
+<section class="{{ 'solo' if shothex else 'half' }}"><h2>Best Player score by day</h2>{{ spark | safe }}</section>
+<section class="half"><h2>Most similar this season</h2><div class="tablewrap"><table class="data"><thead><tr><th>Player</th><th class="l">Team</th><th>Similarity</th></tr></thead><tbody>
+{% for n, t, k, s, pid in comps %}<tr><td><span class="pl">{{ avatar(pid, t, n) | safe }}<a href="{{ k }}.html">{{ n }}</a></span></td><td class="l">{{ team_cell(t) | safe }}</td><td>{{ '%.3f' % s }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="half"><h2>Most similar player-seasons (2017–26)</h2><div class="tablewrap"><table class="data"><thead><tr><th>Player</th><th class="l">Team</th><th>Similarity</th></tr></thead><tbody>
+{% for n, t, s, v, pid in hcomps %}<tr><td><span class="pl">{{ avatar(pid, t, n) | safe }}<span>{{ n }}<small class="sub">{{ s }}</small></span></span></td><td class="l">{{ team_cell(t) | safe }}</td><td>{{ '%.3f' % v }}</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% if glog %}<section class="wide" id="gamelog"><h2>Game log</h2>{{ glog | safe }}</section>{% endif %}
 </div>

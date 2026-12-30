@@ -23,7 +23,16 @@ EXPLORE_FIELDS = {
     "xefg": "Expected eFG%", "shot_selection": "Shot selection", "shot_making": "Shot making",
 }
 
+# extra columns of the Most Valuable view on Player Rankings (page_players.js); not offered as chart axes or sorts
+VALUE_FIELDS = ("ws", "team_win_pct", "availability")
+
 SHOT_FIELDS = ("xefg", "shot_selection", "shot_making")  # sent to JS in eFG percentage points
+
+# more names for pages in the header search: views inside a page, and what merged pages used to be called
+SEARCH_NAMES = {"players.html": "Player Rankings"}     # the menu just says "Rankings"
+SEARCH_PAGES = [("players.html?view=value", "Most Valuable"),
+                ("charts.html", "Quadrants"), ("charts.html#build", "Explore: build your own chart"),
+                ("h2h.html", "Head-to-Head")]
 
 def players_js(D) -> str:
     p = D["players"].with_columns(pl.col("team").replace_strict(
@@ -40,7 +49,7 @@ def players_js(D) -> str:
     for i, r in enumerate(p.iter_rows(named=True)):
         rec = {k: r.get(k) for k in ("player_key", "player_id", "name", "team", "conference", "pos_group", "tier",
                                      "status", "qualified", "rank", "pos_rank", "gp", "archetype")}
-        rec.update({c: _num(r.get(c)) for c in cols})
+        rec.update({c: _num(r.get(c)) for c in [*cols, *(c for c in VALUE_FIELDS if c in p.columns)]})
         rec["pct"] = {c: _num(float(P[i, j])) for j, (c, _, _) in enumerate(h2h_cols)}
         recs.append(rec)
     meta = {"fields": {c: EXPLORE_FIELDS[c] for c in cols},
@@ -57,7 +66,8 @@ def search_js(D) -> str:
     items += [{"k": "p", "n": r["name"], "a": r.get("team") or "", "u": f'players/{r["player_key"]}.html',
                "i": r.get("player_id"), "s": r.get("tier") or ""}
               for r in p.iter_rows(named=True) if r.get("player_key") and r.get("name")]
-    items += [{"k": "g", "n": label, "a": "", "u": href} for href, label in NAV]
+    items += [{"k": "g", "n": SEARCH_NAMES.get(href, label), "a": "", "u": href}
+              for href, label in [*NAV, *SEARCH_PAGES]]
     for it in items:   # drop empty fields: the file is fetched on every first search
         for k in [k for k, v in it.items() if v in ("", None)]:
             del it[k]

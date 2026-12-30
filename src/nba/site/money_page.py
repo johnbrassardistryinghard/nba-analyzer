@@ -44,7 +44,7 @@ def overview(p: pl.DataFrame, f: dict, fi: dict, cfg: dict, fmt) -> str:
     def card(k, team, v, s):
         lg = brand.logo_url(team) if team else None
         img = f'<img src="{lg}" alt="" onerror="this.remove()">' if lg else ""
-        return (f'<div class="card" style="--tc:{brand.team_color(team) if team else "var(--accent)"}">'
+        return (f'<div class="card" style="--tc:{brand.team_color(team) if team else "var(--blue)"}">'
                 f'<div class="k">{k}</div><div class="v">{img}{html.escape(v)}</div><div class="s">{s}</div></div>')
     cards = [card("Price of one win", None, fmt(rate, "usd"),
                   "what NBA teams pay, on average, for each win above a bench player"),
@@ -138,7 +138,8 @@ def leaders_table(p: pl.DataFrame, n: int = 5) -> str:
                         f"<span class='pos'>{r[col]:+.1f}</span></td>" for r in top.iter_rows(named=True))
         label = "Defense (on-court results)" if c == "defense" else LABELS[c]
         rows.append(f"<tr><td class='l'><b>{label}</b></td>{cells}</tr>")
-    head = "<tr><th>Stat</th>" + "".join(f"<th>{i}</th>" for i in ("1st", "2nd", "3rd", "4th", "5th")[:n]) + "</tr>"
+    places = ("1st", "2nd", "3rd", "4th", "5th")[:n]
+    head = "<tr><th>Stat</th>" + "".join(f"<th class='l'>{i}</th>" for i in places) + "</tr>"
     return (f'<div class="tablewrap"><table class="data"><thead>{head}</thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
 
@@ -261,20 +262,23 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
                         "Choose a player to see each stat against the league average, the points it adds, and the "
                         "wins and dollars that follow. Players are ordered by wins added.", wide=True))
     secs.append(section("Replace a star cheaply", replace_section(p, wd.formula_replace_stars),
-                        "The film's 'replace him in the aggregate' idea: the cheapest one or two players on other "
+                        "The cheapest one or two players on other teams whose wins add up to the star's.",
+                        how="The film's 'replace him in the aggregate' idea: the cheapest one or two players on other "
                         "teams whose wins add up to the star's. Wins over bench players add up, so this works if "
                         "their minutes come from the bench, not from each other. Ignores fit, position and "
                         "whether the trade is possible. Tap a name to see that player's formula.", wide=True))
     tw, r = team_wins_check(p, D["teams"], wpp, m.wins_intercept)
     if tw.height > 2:
         secs.append(section("Team evaluation: who adds wins and who costs them", team_section(tw, D["teams"]),
-                            "Pick a team. Each bar is a player's wins at full-season pace against a bench player "
+                            "Pick a team. Green bars add wins against a bench player; red bars cost them.",
+                            how="Pick a team. Each bar is a player's wins at full-season pace against a bench player "
                             "playing the same minutes: green adds wins, red costs them (a bench-level player would do "
                             "better). Under each name: the stat that helps him most and the one that hurts most. "
                             "Players with few minutes are faded, because their numbers are mostly noise.", wide=True))
     secs.append(section("The player formula", formula_table(f, fi, wpp, fmt),
-                        f"Weights come from regressing last season's on-court offense (RAPM) of {f['n']} players on "
-                        f"their box-score stats per 36 minutes. A weight is the points per 100 possessions a player "
+                        "What one more of each stat is worth, learned from last season's results.",
+                        how=f"Weights come from regressing last season's on-court offense (RAPM) of {f['n']} players "
+                        f"on their box-score stats per 36 minutes. A weight is the points per 100 possessions a player "
                         f"adds for each extra 1 of that stat every 36 minutes; the uncertainty is ± 1 standard error, "
                         f"and every weight is more than twice its error. The formula tracks last season's on-court "
                         f"offense with r = {f['cv_r']:.2f} on players it had not seen.{test} The last two columns show "
@@ -289,19 +293,22 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
                         "The qualified players who add the most wins through each stat, at full-season pace, against "
                         "a league-average player at the same minutes.", wide=True))
     secs.append(section("Team wins built from players", chart(team_build_chart(p)),
-                        "Each bar is a team's wins added over bench players, split by player, biggest first (the "
+                        "Each team's wins over bench players, split by player. Even stripes mean depth.",
+                        how="Each bar is a team's wins added over bench players, split by player, biggest first (the "
                         "name is the top contributor; hover for the rest). Long bars with one big piece lean on a "
                         "star; even stripes mean depth.", wide=True))
     if tw.height > 2:
         secs.append(section("Team wins: formula vs actual", chart(team_check_chart(tw)),
-                            f"Each team's expected wins from adding up its players' ratings (weighted by minutes), "
+                            "Teams above the dashed line win more than their players' numbers suggest.",
+                            how=f"Each team's expected wins from adding up its players' ratings (weighted by minutes), "
                             f"against its real win pace: r = {r:.2f}. Teams above the dashed line win more than their "
                             "players' numbers suggest (close games, luck); teams below win less. Defense is measured "
                             "on these same games, so this check flatters the formula; the half-season test above is "
                             "the fair one.", wide=True))
     s0, s1 = cfg["seasons"]
     secs.append(section("Background: what wins NBA games", chart(prices_chart(cfg)),
-                        f"The team-level version behind the formula: {cfg['n_team_seasons']} team-seasons "
+                        "What each of the four factors is worth to a team. Blue = offense, orange = defense.",
+                        how=f"The team-level version behind the formula: {cfg['n_team_seasons']} team-seasons "
                         f"({season_label(s0)} to {season_label(s1)}), net rating regressed on Dean Oliver's four "
                         f"factors at both ends: R² {cfg['r2']:.3f}, {wpp:.2f} wins per point of net rating. "
                         "Blue = offense, orange = defense.", wide=True))
@@ -309,8 +316,9 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
     if sp:
         from nba.model.factor_value import SKILL_LABELS
         secs.append(section("Background: what the salary market pays for", chart(skill_price_chart(sp, SKILL_LABELS)),
-                            f"{sp['n']} veterans' salaries regressed on the wins each skill added in {sp['season']} "
-                            "(the Hakes-Sauer test from the Moneyball research). Green = paid well under half the "
-                            "price of a win: the skills a Moneyball team would buy.", wide=True))
+                            "Green = skills paid well under half the price of a win.",
+                            how=f"{sp['n']} veterans' salaries regressed on the wins each skill added in "
+                            f"{sp['season']} (the Hakes-Sauer test from the Moneyball research). Green = paid well "
+                            "under half the price of a win: the skills a Moneyball team would buy.", wide=True))
     secs.append(section("How Moneyball really worked", MONEYBALL_TEXT, wide=True))
     return secs

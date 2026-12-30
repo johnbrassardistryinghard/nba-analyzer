@@ -222,6 +222,11 @@ These are percentiles among the 30 teams.
 
 ## 4. Page by page
 
+The header has six items: Home, Games, Players (Rankings, Award Races, Role Players, Compare), Teams (My Team,
+Standings, Team Ratings, Season Outlook), Money (Moneyball, Trade Machine) and Tools (Charts, Weights Studio,
+Methodology). This Week is linked from the dashboard and the footer, and the search box finds every page. A long
+footnote shows one sentence; "How this works" opens the rest.
+
 | Page | What it shows | How it is made |
 |---|---|---|
 | **Dashboard** | Top players and teams, this week's biggest risers, headline numbers | Today's scores and simulation |
@@ -230,10 +235,9 @@ These are percentiles among the 30 teams.
 | **Game previews** | One page per game (`games/<id>.html`, linked from slate and result cards and team game logs): the pick against the market, who's out and what it costs, form, season series, tale of the tape, props; once final, the result and each prop's actual line | [5.12](#512-game-previews-and-the-report-card) |
 | **My Team** | Pick a team (remembered in your browser) and open its page | Team pages are described below |
 | **Team pages** | Record and projection, net rating, offense/defense ranks, playoff/title odds; best players; who carries the load; payroll and bargains; lineups (most-used units, best units on paper, closing lineups); shot profile; a link to the trade machine | Combines the player model, simulation, Moneyball, lineups and shot quality |
-| **Players** | Every player, sortable and filterable, with all scores | Player model |
+| **Player Rankings** (Players menu) | Every player, sortable and filterable, with a Best Player / Most Valuable switch | Player model and [Section 3](#3-the-scores-and-how-they-are-built). The old Value page redirects to the second view |
 | **Player pages** | Skill profile (percentile bars), Best Player by day, shot profile, impact models side by side, the 5 most similar current players and 5 most similar past seasons (2017-18 to 2025-26) | Similarity = cosine similarity of the percentile profiles |
 | **Weights** (Weights Studio) | Rebuild the whole ranking with your own weights; presets including "Front Office" | Recomputes Best Player in the browser from the same inputs; at default weights it reproduces the published scores (tested to within 0.05) |
-| **Value** | Most Valuable ranking | [Section 3](#3-the-scores-and-how-they-are-built) |
 | **Money** | Player worth vs 2026-27 salary: bargains, overpays, team payroll efficiency | [5.9](#59-moneyball) |
 | **Roles** | Role players grouped into archetypes (Rim-Protecting Big, Energy Big, 3&D Wing, Floor Spacer, Defensive Stopper, Connector, Slasher, Impact Glue Guy) with each player's 3 most distinctive traits | [5.10](#510-role-players) |
 | **Awards** | MVP, DPOY, ROY, Sixth Man, Most Improved, Clutch races, plus an MVP "how voters will actually vote" model | [Section 6](#6-awards) |
@@ -241,8 +245,7 @@ These are percentiles among the 30 teams.
 | **Standings** | Both conferences with games back, the play-in line, home / away / conference / division / last-10 records, streak, point differential, sim odds (top 6, play-in, playoffs, #1 seed), magic and elimination numbers, today's tiebreaks, remaining schedule strength. Every page also has a header search (players, teams, pages; press `/`) | model/standings.py |
 | **Outlook** | Projected wins (with a 10th–90th percentile range), playoff %, top-6 %, play-in %, Finals %, title %, average seed, seed distribution | [5.4](#54-season-simulation-outlook) |
 | **Trade** | Build a 2- or 3-team trade, check salaries, re-simulate the season before and after | [5.7](#57-trade-machine) |
-| **Quadrants** | Two stats plotted against each other, split into four stories (e.g. "efficient high-volume scorers") | Ready-made charts |
-| **Explore** | Build your own chart from any two stats | Browser-side |
+| **Charts** (Tools menu) | Three views: team charts and player charts (two stats against each other, split into four stories, e.g. "efficient high-volume scorers"), and Build your own from any two stats. Replaces Quadrants and Explore; the old addresses redirect | Ready-made charts; Build your own runs in the browser |
 | **Compare** | Head-to-head of any two players across categories, with a verdict | Category percentiles |
 | **Methodology** | Every weight, shrinkage value and model setting in use | Generated from the config files each build |
 

@@ -44,9 +44,9 @@
         {type: "bar", orientation: "h", name: B.name, y: labels, x: H.map(h => B.pct[h.col]), marker: {color: C.cat[1], cornerradius: 3},
          hovertemplate: `${esc(B.name)} · %{y}: %{x:.0f}th pct<extra></extra>`}],
         plotLayout({barmode: "group", bargap: 0.3, bargroupgap: 0.12, title: title("League percentiles"),
-                    xaxis: axis({range: [0, 100]}), yaxis: axis({autorange: "reversed", gridcolor: "rgba(0,0,0,0)"}),
-                    legend: {orientation: "h", y: 1.06, x: 1, xanchor: "right", font: {color: C.text2}}, height: 640,
-                    shapes: [{type: "line", x0: 50, x1: 50, yref: "paper", y0: 0, y1: 1, line: {color: C.axis, width: 1.2}}]}),
+                    xaxis: axis({range: [0, 100]}), yaxis: axis({autorange: "reversed", gridcolor: "rgba(0,0,0,0)", automargin: true}),
+                    legend: {orientation: "h", y: -0.05, yanchor: "top", x: 0, font: {color: C.text2}}, height: 640,
+                    shapes: [{type: "line", x0: 50, x1: 50, yref: "paper", y0: 0, y1: 1, layer: "below", line: {color: C.axis, width: 1.2}}]}),
         {displaylogo: false, responsive: true});
     }
     ["a", "b"].forEach(id => $(id).addEventListener("change", render));

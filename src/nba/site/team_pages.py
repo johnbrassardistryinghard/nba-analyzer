@@ -16,7 +16,7 @@ import polars as pl
 from nba.site import brand, theme
 from nba.site.charts.catalog import player_frame
 from nba.site.charts.quadrant import _positions, quadrant
-from nba.site.components import NAV, avatar, chart, fmt, leaderboard, section, table
+from nba.site.components import avatar, chart, fmt, leaderboard, section, table
 
 ROOT = "../"
 LEAGUE_DOT = "#33415f"
@@ -262,7 +262,8 @@ def lineup_sections(lu: pl.DataFrame, players: pl.DataFrame, team: str) -> list[
                      + (" · <b>same five they close with</b>" if same else "") + "</div></div>")
     if cards:
         secs.append(section("Closing lineups", f'<div class="cards two-up">{"".join(cards)}</div>',
-                            "Closing = the last 5 minutes of the 4th quarter and overtime with the score within 5. "
+                            "The five they finish close games with, and the best five on paper.",
+                            how="Closing = the last 5 minutes of the 4th quarter and overtime with the score within 5. "
                             "On paper = the best expected net among fives that have played at least 20 minutes "
                             "together. Expected net = the sum of the five players' RAPM.", wide=True))
 
@@ -281,7 +282,8 @@ def lineup_sections(lu: pl.DataFrame, players: pl.DataFrame, team: str) -> list[
     if five.height:
         secs.append(section("Most-used five-man units", unit_table(five.sort("minutes", descending=True).head(8),
                                                                    "Lineup"),
-                            "Per 100 possessions. Expected = the five players' RAPM added up; in our out-of-sample "
+                            "Per 100 possessions. Expected = the five players' RAPM added up.",
+                            how="Per 100 possessions. Expected = the five players' RAPM added up; in our out-of-sample "
                             "check it predicts a lineup's later results better than its own net rating so far "
                             "(reports/lineups.md).", wide=True))
     for size, title in ((2, "Best pairs"), (3, "Best trios")):
@@ -290,7 +292,7 @@ def lineup_sections(lu: pl.DataFrame, players: pl.DataFrame, team: str) -> list[
             secs.append(section(title, unit_table(g.sort("exp_net", descending=True).head(5),
                                                   "Pair" if size == 2 else "Trio"),
                                 "Ranked by expected net (the RAPM of the five on court with them), among "
-                                f"{'pairs' if size == 2 else 'trios'} with enough minutes together."))
+                                f"{'pairs' if size == 2 else 'trios'} with enough minutes together.", cls="half"))
     return secs
 
 
@@ -303,14 +305,17 @@ def box_sections(D, team: str) -> list[dict]:
     out = []
     ts = team_stats_html(stats, team, brand.team_color(team), D.get("box_last_n", 10))
     if ts:
-        out.append(section("Team stats", ts, "Per game, from every box score this season. Rank = league rank out "
+        out.append(section("Team stats", ts,
+                           "Per game, with the league rank out of 30 (green = top 10, red = bottom 10).",
+                           how="Per game, from every box score this season. Rank = league rank out "
                            "of 30 (1st = best; green top 10, red bottom 10). The Opponents column is what this "
                            "team allows, ranked for the defense. Attempts are style, not ranked.", wide=True))
     if "top" not in D:
         D["top"] = top_scorers(D["box_p"], key_map(D["players"]))
     lg = team_log_html(D["team_log"], D["top"], team, D.get("preds", {}), ROOT)
     if lg:
-        out.append(section("Game log", lg, "Newest first. Click a date for the box score. Our pick = the win "
+        out.append(section("Game log", lg, "Newest first. Click a date for the box score.",
+                            how="Newest first. Click a date for the box score. Our pick = the win "
                            "probability we gave this team before tip-off (shown from the day we started "
                            "storing predictions).", wide=True))
     return out
@@ -403,7 +408,8 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
     idf = identity_chart(t, team)
     if idf is not None:
         secs.append(section("Team identity vs the league", chart(idf),
-                            "Each bar is a league percentile; the label is the value and its rank (1st = best). "
+                            "Each bar is a league percentile; the label is the value and its rank (1st = best).",
+                            how="Each bar is a league percentile; the label is the value and its rank (1st = best). "
                             "Four factors and shot quality (how good the looks are, how well they go in; "
                             "eFG% points) on both ends, plus pace and schedule as style rows."))
     aw = award_list(D["awards"], team, p)
@@ -501,10 +507,10 @@ def build_team_pages(D, env, out: Path, footer: str, updated: str, banner: str =
     for team in D["teams"]["team"].to_list():
         head, secs = team_sections(D, team)
         (tdir / f"{team}.html").write_text(tmpl.render(
-            root=ROOT, nav=NAV, active="team.html", title=D["teams"].filter(pl.col("team") == team)["name"][0] or team,
+            root=ROOT, active="team.html", title=D["teams"].filter(pl.col("team") == team)["name"][0] or team,
             hero=head, sections=secs, footer=footer, banner=banner, updated=updated), encoding="utf-8")
         n += 1
     (out / "team.html").write_text(env.get_template("page.html").render(
-        root="", nav=NAV, active="team.html", title="My Team", sections=picker(D), footer=footer, banner=banner,
+        root="", active="team.html", title="My Team", sections=picker(D), footer=footer, banner=banner,
         updated=updated, kicker="All 30 teams, one page each"), encoding="utf-8")
     return n

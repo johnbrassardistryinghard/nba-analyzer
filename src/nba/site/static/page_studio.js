@@ -90,7 +90,7 @@
       $("movers").innerHTML = mv.length ? `<div><span class="mk">Biggest risers</span>${up.map(chipM).join("")}</div>` +
         `<div><span class="mk">Biggest fallers</span>${dn.map(chipM).join("")}</div>` :
         `<div class="muted">Same order as the default ranking. Pick a preset or move a slider.</div>`;
-      $("wtable").tHead.innerHTML = "<tr><th>#</th><th>Δ</th><th>Player</th><th>Tm</th><th>Your score</th><th>Default</th>" +
+      $("wtable").tHead.innerHTML = "<tr><th>#</th><th>Δ</th><th class='l'>Player</th><th class='l'>Tm</th><th>Your score</th><th>Default</th>" +
         S.blocks.map(b => `<th>${esc(b.label.slice(0, 3))}</th>`).join("") + "</tr>";
       $("wtable").tBodies[0].innerHTML = rows.slice(0, 300).map(r => `<tr><td class="rkc">${r.rank || "—"}</td>${delta(r)}` +
         `<td class="l"><span class="pl">${avatar({name: r.p.n, team: r.p.t, player_id: r.p.id})}<a href="players/${r.p.k}.html">${esc(r.p.n)}</a></span></td>` +

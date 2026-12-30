@@ -9,9 +9,10 @@
     <span class="muted" id="rnote"></span>
   </div>
   <div class="slate rslate" id="rlist"></div>
-  <p class="cap">Final scores and box scores from ESPN. "Our pick" is the prediction frozen before tip-off (stored
+  <p class="cap">Final scores and box scores from ESPN. ✓ = our pick won.</p>
+  <details class="how"><summary>How this works</summary><p>Final scores and box scores from ESPN. "Our pick" is the prediction frozen before tip-off (stored
     since we started saving each morning's slate); ✓ = picked the winner, and the miss is how far the final margin
-    landed from our spread.</p>
+    landed from our spread.</p></details>
 </section>
 <section class="wide" id="matchup"><h2>Matchup tool</h2>
   <div class="controls tctl mctl">
@@ -24,18 +25,21 @@
   </div>
   <div id="mres"></div>
   <div class="tcols" id="mcols"></div>
-  <p class="cap">Tick a player to sit him: {{ absence_note }}. Today's injury report is ticked in for you.</p>
+  <p class="cap">Tick a player to sit him. Today's injury report is ticked in for you.</p>
+  <details class="how"><summary>How this works</summary><p>Tick a player to sit him: {{ absence_note }}.</p></details>
 </section>
 <section class="wide" id="card"><h2>Report card</h2>{{ card | safe }}
-  <p class="cap">Every pick and prop above was frozen before tip-off and is graded against the ESPN box score. Brier and
+  <p class="cap">Every pick and prop was frozen before tip-off and graded against the box score.</p>
+  <details class="how"><summary>How this works</summary><p>Every pick and prop above was frozen before tip-off and is graded against the ESPN box score. Brier and
     log loss: lower is better (a coin flip scores 0.250 and 0.693). "Side vs the market line": where our spread and the
     sportsbook's differ by at least half a point, whether our side covered the sportsbook line. A few weeks of games is
-    a small sample: see reports/report_card.md.</p>
+    a small sample: see reports/report_card.md.</p></details>
   <div id="grec"></div></section>
-<p class="cap">Analysis for fun, not betting advice. Win probability = Φ(margin ÷ <span id="gsd">the game SD</span>): the model's margin from
+<p class="cap">Analysis for fun, not betting advice.</p>
+  <details class="how"><summary>How this works</summary><p>Win probability = Φ(margin ÷ <span id="gsd">the game SD</span>): the model's margin from
   team ratings (game results blended with each roster's players; see Methodology), pace, home court and back-to-backs, minus
   players ruled out on ESPN's injury report. The market line (when shown) is the sportsbook line ESPN publishes,
   shown only for comparison. Player props come from each player's recent minutes and per-minute production, with
-  a negative-binomial spread fitted to this season's games. See Methodology and reports/games.md.</p>
+  a negative-binomial spread fitted to this season's games. See Methodology and reports/games.md.</p></details>
 {% endblock %}
 {% block scripts %}<script src="games_core.js?v={{ js_ver }}"></script><script src="data/games.js"></script><script src="shotchart.js?v={{ js_ver }}"></script><script src="page_games.js?v={{ js_ver }}"></script><script>NBA.gamesPage();</script>{% endblock %}

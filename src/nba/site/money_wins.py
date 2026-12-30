@@ -118,17 +118,19 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
     ols = cfg.get("cv", {}).get("ols", {}).get("loso_rmse")
     shoot = 100 * (sh.get("efg_pct", 0) + sh.get("opp_efg_pct", 0))
     secs.append(section("What wins NBA games", chart(prices_chart(cfg)),
-                        f"{cfg['n_team_seasons']} team-seasons, {season_label(s0)} to {season_label(s1)}. Net rating "
-                        f"regressed on the eight four-factor stats (league-relative): R² {cfg['r2']:.3f}, "
+                        "What each of the four factors is worth to a team. Blue = offense, orange = defense.",
+                        how=f"{cfg['n_team_seasons']} team-seasons, {season_label(s0)} to {season_label(s1)}. Net "
+                        f"rating regressed on the eight four-factor stats (league-relative): R² {cfg['r2']:.3f}, "
                         f"{'about ' + format(ols, '.1f') + ' points of error on a season left out, ' if ols else ''}"
                         f"{cfg['wins_per_point']:.2f} wins per point of net rating. Blue = offense, orange = defense. "
                         f"Shooting on both ends explains {shoot:.0f}% "
                         f"of the spread between teams; offense as a whole {100 * off:.0f}%.", wide=True))
     if cfg.get("era"):
         secs.append(section("How the price of each skill has changed", chart(era_chart(cfg)),
-                            "Each point refits the model on the five seasons ending that year. Offensive rebounding "
-                            "got more valuable as teams stopped chasing them (the rare ones matter more); free "
-                            "throws lost value.", wide=True))
+                            "Offensive rebounding got more valuable over the years; free throws lost value.",
+                            how="Each point refits the model on the five seasons ending that year. Offensive "
+                            "rebounding got more valuable as teams stopped chasing them (the rare ones matter more); "
+                            "free throws lost value.", wide=True))
     try:
         from nba.model.factor_value import SKILL_LABELS, skill_wins_pace, team_contributions
         from nba.model.wins_data import current_value
@@ -139,7 +141,8 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
     m = info["model"]
     contrib = team_contributions(tf, m)
     secs.append(section("Where each team's margin comes from", chart(contributions_chart(contrib)),
-                        "This season's four factors (both ends) × the prices above, in net rating points vs an "
+                        "Each team's margin split into the four factors. The tick is the total the model predicts.",
+                        how="This season's four factors (both ends) × the prices above, in net rating points vs an "
                         "average team. The tick is the total the model predicts; teams far from their real net "
                         "rating are winning or losing close games, not the factor battle.", wide=True))
     sp = cfg.get("skill_prices")
@@ -157,7 +160,8 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
             cap += f" and very little for {_names(cheap, labels)}. " if cheap else ". "
         cap += ("Getting to the line tracks scoring volume and shot creation, which the box score cannot value. One "
                 "salary year and max contracts capped by rule: read it as where to look, not proof.")
-        secs.append(section("What the salary market pays for", chart(skill_price_chart(sp, labels)), cap, wide=True))
+        secs.append(section("What the salary market pays for", chart(skill_price_chart(sp, labels)),
+                            "Green = skills paid well under half the price of a win.", how=cap, wide=True))
         q = p.filter(pl.col("qualified") & pl.col("salary").is_not_null() & pl.col("r_off").is_not_null())
         by = "pos_group" if "pos_group" in q.columns else None
         if cheap and q.height:
@@ -170,7 +174,8 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
             cols += [("value_usd", "Worth", "usd"), ("surplus", "Surplus", "usd_signed")]
             names = _names(cheap, labels)
             secs.append(section("Moneyball shortlist", table(short, cols, link=True),
-                                f"Qualified players paid at or under the median salary ({fmt(med, 'usd')}), ranked "
+                                "Players at or under the median salary, ranked by wins from underpaid skills.",
+                                how=f"Qualified players paid at or under the median salary ({fmt(med, 'usd')}), ranked "
                                 f"by full-season-pace wins from the skills the market underpays ({names}), each "
                                 "measured against players at the same position (guards, wings, bigs) so centers' "
                                 "rebounds don't crowd the list. Worth and surplus are the impact-model numbers used "
@@ -181,7 +186,8 @@ def sections(D, section, chart, table, fmt) -> list[dict]:
             cols += [(f"w_{k}", labels[k], "signed") for k in ("shooting", "free_throws", "ball_security",
                                                                "off_rebounding", "defense")]
             secs.append(section("Where the top players' value comes from", table(prof, cols, link=True),
-                                "The 30 most valuable players by worth, with full-season-pace wins from each part "
+                                "The 30 most valuable players, with the wins that come from each part of their game.",
+                                how="The 30 most valuable players by worth, with full-season-pace wins from each part "
                                 "of the four factors against players at the same position (offense from their own "
                                 "box score, defense from RAPM). The box score cannot see shot creation, so "
                                 "ball-dominant creators look worse here than they are. That is why worth itself "

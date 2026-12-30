@@ -1,0 +1,8 @@
+{% for s in sections | fill_rows %}
+<section class="{{ 'wide' if s.wide }}{{ ' bare' if s.bare }}{{ ' ' ~ s.cls if s.cls }}">
+  {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+  {{ s.body | safe }}
+  {% if s.caption %}<p class="cap">{{ s.caption }}</p>{% endif %}
+  {% if s.how %}<details class="how"><summary>How this works</summary><p>{{ s.how }}</p></details>{% endif %}
+</section>
+{% endfor %}
