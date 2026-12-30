@@ -6,7 +6,7 @@ window.MB = {};
 (function () {
 const $ = id => document.getElementById(id);
 const usd = v => v == null ? "—" : (v < 0 ? "−" : "") + "$" + (Math.abs(v) / 1e6).toFixed(1) + "M";
-const usds = v => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + (Math.abs(v) / 1e6).toFixed(1) + "M";
+const usds = v => v == null ? "—" : (Math.abs(v) < 5e4 ? "" : v > 0 ? "+" : "−") + "$" + (Math.abs(v) / 1e6).toFixed(1) + "M";
 const zero = (v, d) => Math.abs(v) < 0.5 * 10 ** -d;   // rounds to zero: no sign, no color
 const sg = (v, d = 2) => v == null ? "—" : (zero(v, d) ? "" : v > 0 ? "+" : "−") + Math.abs(v).toFixed(d);
 const cls = (v, d = 1) => v == null || zero(v, d) ? "" : v > 0 ? "pos" : "neg";
@@ -75,8 +75,11 @@ function tiles(p) {
   if (p.tot) {
     const n = p.s.length, last = p.s[n - 1], range = p.tot[2] - p.tot[1] > 5e5 ? ` Likely between ${usds(p.tot[1])} and ${usds(p.tot[2])}.` : "";
     let o = "";
-    if (n > 1 && last[3] === "player") o = " The last season is his choice" + (last[4] < .005 ? ", and he leaves in every simulation." : `; he stays in ${pct(100 * last[4])} of our simulations.`);
-    if (n > 1 && last[3] === "team") o = " The last season is the team's choice" + (last[4] < .005 ? ", and it lets him go in every simulation." : `; it keeps him in ${pct(100 * last[4])} of our simulations.`);
+    if (n > 1 && last[3]) {   // an option for next season is decided on the projection alone: all or nothing
+      const his = last[3] === "player", k = last[4], [stay, go] = his ? ["him to stay", "him to leave"] : ["it to keep him", "it to let him go"];
+      o = ` The last season is ${his ? "his" : "the team's"} choice; ` + (k > .9 ? `we expect ${stay}.` : k < .1 ? `we expect ${go}.` :
+        `${his ? "he stays" : "it keeps him"} in ${pct(100 * k)} of our simulations.`);
+    }
     t.push([`Contract value`, `<span class="${cls(p.tot[0])}">${usds(p.tot[0])}</span>`,
       (n > 1 ? `worth minus salary over ${n} seasons.` : `worth minus salary over the rest of this season, his last under contract.`) + range + o]);
   }
