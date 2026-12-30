@@ -1,15 +1,15 @@
-# Most underpaid players: two seasons, age-adjusted (2026-12-16)
+# Most underpaid players: two seasons, age-adjusted (2026-12-29)
 
-Owner choices 2026-12-16: this season and last (a minute this season counts 2x, last season 1x), rookie-scale and minimum deals in their own list, age-adjusted. Ratings are the player formula's (net points per 100 possessions); model/surplus.py.
+Owner choices 2026-12-16: this season and last (a minute this season counts 2x, last season 1x), rookie-scale and minimum deals in their own list, age-adjusted. Since 2026-12-30 the rating is the site's impact rating; the blend has no history, so last season's is rebuilt from its BPM and RAPM (-0.06 +0.43 BPM +0.36 RAPM, the weights that best rebuild this season's blend). Dollars use the site's price of a win ($6.0M); model/surplus.py.
 
 ## Pull toward a typical player
 
-Last season's rating, shrunk toward r0 with k minutes, predicting this season's (425 players, weights = this season's minutes): best **k = 1995 minutes**, **r0 = +0.07**, weighted MSE 2.737 (no shrinkage, k = 100: 3.625).
+Last season's rating, shrunk toward r0 with k minutes, predicting this season's (428 players, weights = this season's minutes): best **k = 891 minutes**, **r0 = -0.47**, weighted MSE 2.117 (no shrinkage, k = 100: 2.423).
 
 ## Age curve
 
 Source: BBRef BPM, back-to-back seasons 2005-2026 (6837 pairs). g(a) = -0.111 -0.1263 (a - 27) +0.00923 (a - 27)^2, flat outside 20-36.
-
+ The story uses 0.74 of it: the impact rating is less spread out than BPM.
 | Age | Mean change | Curve |
 |---:|---:|---:|
 | 20 | +1.17 | +1.23 |
@@ -36,54 +36,54 @@ Source: BBRef BPM, back-to-back seasons 2005-2026 (6837 pairs). g(a) = -0.111 -0
 
 | Player | Team | Age | Talent | Age adj | Wins pace | Worth | Salary | Surplus |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Dyson Daniels | ATL | 23 | +2.31 | +0.35 | 5.4 | $59.9M | $25.0M | $34.9M |
-| Derrick White | BOS | 32 | +3.25 | -0.54 | 5.0 | $55.0M | $30.3M | $24.7M |
-| Landry Shamet | NYK | 29 | +1.57 | -0.41 | 2.5 | $28.9M | $5.4M | $23.5M |
-| Daniss Jenkins | DET | 25 | +0.83 | +0.02 | 2.3 | $26.4M | $4.0M | $22.4M |
-| Jonathan Kuminga | MIN | 24 | +0.83 | +0.18 | 2.5 | $28.2M | $6.1M | $22.2M |
-| Shai Gilgeous-Alexander | OKC | 28 | +3.05 | -0.33 | 5.6 | $62.3M | $40.8M | $21.5M |
-| Collin Gillespie | PHX | 27 | +1.74 | -0.23 | 2.8 | $31.3M | $10.7M | $20.6M |
-| Ryan Rollins | MIL | 24 | +0.98 | +0.18 | 2.1 | $24.0M | $4.0M | $20.0M |
-| Davion Mitchell | MIA | 28 | +1.33 | -0.33 | 2.9 | $32.4M | $12.4M | $20.0M |
-| Ayo Dosunmu | MIN | 26 | +1.55 | -0.11 | 3.4 | $38.4M | $19.3M | $19.0M |
-| Day'Ron Sharpe | BKN | 25 | +1.08 | +0.02 | 2.2 | $25.1M | $10.0M | $15.1M |
-| Ty Jerome | MEM | 29 | +1.81 | -0.41 | 2.1 | $24.0M | $9.2M | $14.8M |
-| Paul Reed | DET | 27 | +1.24 | -0.23 | 1.7 | $20.1M | $5.6M | $14.5M |
-| Jabari Smith Jr. | HOU | 23 | +1.07 | +0.35 | 3.4 | $37.8M | $23.6M | $14.2M |
-| Tyrese Maxey | PHI | 26 | +2.29 | -0.11 | 4.8 | $53.6M | $40.8M | $12.8M |
+| Shai Gilgeous-Alexander | OKC | 28 | +5.25 | -0.24 | 12.8 | $78.0M | $40.8M | $37.2M |
+| Nikola Jokić | DEN | 31 | +6.13 | -0.38 | 15.6 | $94.9M | $59.0M | $35.9M |
+| Deni Avdija | POR | 25 | +1.98 | +0.02 | 7.1 | $44.0M | $13.1M | $30.9M |
+| Dyson Daniels | ATL | 23 | +2.01 | +0.26 | 7.8 | $47.9M | $25.0M | $22.9M |
+| Day'Ron Sharpe | BKN | 25 | +1.31 | +0.02 | 4.7 | $29.6M | $10.0M | $19.6M |
+| Julian Champagnie | SAS | 25 | +1.13 | +0.02 | 5.1 | $31.8M | $13.9M | $17.9M |
+| Paul Reed | DET | 27 | +1.47 | -0.17 | 3.7 | $23.4M | $5.6M | $17.8M |
+| Ryan Rollins | MIL | 24 | +0.24 | +0.13 | 3.3 | $21.1M | $4.0M | $17.1M |
+| Payton Pritchard | BOS | 28 | +0.77 | -0.24 | 3.7 | $23.5M | $7.8M | $15.8M |
+| Daniss Jenkins | DET | 25 | -0.29 | +0.02 | 3.1 | $19.7M | $4.0M | $15.7M |
+| Collin Gillespie | PHX | 27 | +1.54 | -0.17 | 4.1 | $25.7M | $10.7M | $15.0M |
+| Landry Shamet | NYK | 29 | +0.52 | -0.30 | 3.1 | $19.8M | $5.4M | $14.5M |
+| Derrick White | BOS | 32 | +2.90 | -0.40 | 7.2 | $44.8M | $30.3M | $14.5M |
+| Davion Mitchell | MIA | 28 | +0.48 | -0.24 | 4.2 | $26.7M | $12.4M | $14.3M |
+| Nickeil Alexander-Walker | ATL | 28 | +0.71 | -0.24 | 4.4 | $27.8M | $14.4M | $13.4M |
 
 ## Rookie-scale and minimum deals
 
 | Player | Team | Age | Talent | Age adj | Wins pace | Worth | Salary | Surplus |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Victor Wembanyama | SAS | 22 | +5.28 | +0.54 | 9.8 | $106.9M | $16.9M | $90.1M |
-| Cooper Flagg | DAL | 19 | +1.53 | +1.23 | 5.7 | $63.2M | $14.5M | $48.7M |
-| Stephon Castle | SAS | 22 | +1.77 | +0.54 | 4.5 | $50.3M | $10.0M | $40.3M |
-| Brandin Podziemski | GSW | 23 | +1.66 | +0.35 | 4.1 | $45.3M | $5.7M | $39.6M |
-| Ajay Mitchell | OKC | 24 | +1.50 | +0.18 | 3.2 | $35.8M | $2.9M | $32.9M |
-| Dylan Harper | SAS | 20 | +1.94 | +0.98 | 4.0 | $44.9M | $13.0M | $31.9M |
-| Amen Thompson | HOU | 23 | +1.47 | +0.35 | 3.9 | $43.8M | $12.3M | $31.6M |
-| Cam Spencer | MEM | 26 | +1.79 | -0.11 | 2.9 | $33.0M | $2.4M | $30.6M |
-| Donovan Clingan | POR | 22 | +1.24 | +0.54 | 3.3 | $37.4M | $7.5M | $29.9M |
-| Neemias Queta | BOS | 27 | +2.17 | -0.23 | 2.8 | $32.1M | $2.7M | $29.4M |
-| VJ Edgecombe | PHI | 21 | +0.79 | +0.75 | 3.6 | $40.2M | $11.7M | $28.6M |
-| Darius Acuff Jr. | SAC | 20 | +0.03 | +0.98 | 3.0 | $33.8M | $8.0M | $25.8M |
-| Brandon Miller | CHA | 24 | +1.54 | +0.18 | 3.5 | $38.6M | $15.1M | $23.5M |
-| Moussa Diabaté | CHA | 24 | +0.69 | +0.18 | 2.0 | $22.8M | $2.5M | $20.3M |
-| Ausar Thompson | DET | 23 | +0.92 | +0.35 | 2.7 | $31.0M | $11.1M | $19.9M |
+| Victor Wembanyama | SAS | 22 | +6.49 | +0.40 | 14.1 | $85.8M | $16.9M | $69.0M |
+| Cooper Flagg | DAL | 20 | +1.90 | +0.72 | 8.9 | $54.6M | $14.5M | $40.1M |
+| Amen Thompson | HOU | 23 | +1.74 | +0.26 | 7.0 | $43.6M | $12.3M | $31.4M |
+| Cedric Coward | MEM | 23 | +1.36 | +0.26 | 5.8 | $36.3M | $6.0M | $30.3M |
+| Stephon Castle | SAS | 22 | +1.36 | +0.40 | 6.5 | $40.2M | $10.0M | $30.2M |
+| Ausar Thompson | DET | 23 | +1.74 | +0.26 | 6.5 | $40.3M | $11.1M | $29.2M |
+| Cam Spencer | MEM | 26 | +1.37 | -0.08 | 4.9 | $30.9M | $2.4M | $28.5M |
+| Neemias Queta | BOS | 27 | +2.20 | -0.17 | 4.9 | $30.6M | $2.7M | $27.9M |
+| Donovan Clingan | POR | 22 | +1.31 | +0.40 | 5.7 | $35.3M | $7.5M | $27.8M |
+| Moussa Diabaté | CHA | 24 | +1.19 | +0.13 | 4.5 | $28.1M | $2.5M | $25.6M |
+| Brandin Podziemski | GSW | 23 | +0.45 | +0.26 | 4.8 | $30.0M | $5.7M | $24.3M |
+| Ajay Mitchell | OKC | 24 | +1.21 | +0.13 | 4.2 | $26.8M | $2.9M | $24.0M |
+| VJ Edgecombe | PHI | 21 | +0.29 | +0.55 | 5.3 | $33.2M | $11.7M | $21.5M |
+| Dylan Harper | SAS | 20 | +1.29 | +0.72 | 5.5 | $34.4M | $13.0M | $21.4M |
+| LeBron James | PHI | 41 | +0.91 | -0.37 | 3.5 | $22.5M | $3.9M | $18.6M |
 
 ## Robustness: change one choice at a time
 
 | Version | Our #1's rank | Our #1's surplus | Our top 10 still in top 10 |
 |---|---:|---:|---:|
-| Our model | 1 | $34.9M | 10 |
-| Both seasons count the same | 1 | $29.4M | 9 |
-| This season only | 1 | $28.5M | 6 |
-| Twice the pull toward typical | 1 | $24.8M | 9 |
-| Half the pull toward typical | 1 | $42.8M | 9 |
-| No age adjustment | 3 | $28.5M | 9 |
-| A win costs 20% less | 1 | $23.2M | 9 |
-| A win costs 20% more | 1 | $46.6M | 10 |
-| Bench level 0.5 points higher | 1 | $25.8M | 10 |
-| Bench level 0.5 points lower | 1 | $44.0M | 10 |
-| Defense counts half | 3 | $15.7M | 9 |
+| Our model | 1 | $37.2M | 10 |
+| Both seasons count the same | 1 | $37.3M | 9 |
+| This season only | 4 | $18.3M | 7 |
+| Twice the pull toward typical | 1 | $28.1M | 10 |
+| Half the pull toward typical | 2 | $43.0M | 9 |
+| No age adjustment | 2 | $39.9M | 8 |
+| A win costs 20% less | 2 | $21.9M | 10 |
+| A win costs 20% more | 2 | $52.6M | 8 |
+| Bench level 0.5 points higher | 1 | $31.7M | 9 |
+| Bench level 0.5 points lower | 1 | $42.7M | 10 |
+| Box-score formula instead of the impact rating | 4 | $25.8M | 6 |

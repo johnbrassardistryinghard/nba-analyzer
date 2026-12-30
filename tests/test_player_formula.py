@@ -84,9 +84,21 @@ def test_stat_wins_sum_to_wins_pace() -> None:
     assert a["w_defense"] == pytest.approx(2.5 * 1.0 * 360 / 480)  # wins per point x rating x on-court share
 
 
+def test_stat_wins_adds_up_to_the_impact_rating() -> None:
+    # impact 3.0 against a formula rating of 1.0 + 0.5 + 0.7 = 2.2: the box score misses 0.8 points.
+    # k = 2.7 x 984 / (48 x 41) = 1.35 wins per point; wins = 1.35 x (3.0 + 2.0) = 6.75
+    zero = {f"pf_{c}": [0.0] for c in pf.FEATURES}
+    p = pl.DataFrame({**zero, "pf_base": [1.0], "pf_def": [0.7], "impact_ensemble": [3.0], "total_min": [984.0],
+                      "team_games": [41]}).with_columns(pf_ast36=pl.lit(0.5), pf_rating=pl.lit(2.2))
+    r = pf.stat_wins(p, 2.7, -2.0, "impact_ensemble", "total_min").row(0, named=True)
+    assert r["pf_rest"] == pytest.approx(0.8) and r["w_rest"] == pytest.approx(1.35 * 0.8)
+    assert r["w_minutes"] == pytest.approx(1.35 * 3.0)
+    assert sum(r[f"w_{c}"] for c in [*pf.FEATURES, "defense", "rest", "minutes"]) == pytest.approx(6.75)
+
+
 def test_team_wins_check() -> None:
     # league-average rating (minutes-weighted) = (2 x 480 + 0 x 480 + -2 x 480 + 0 x 480) / 1920 = 0
-    p = pl.DataFrame({"team": ["A", "A", "B", "B"], "pf_rating": [2.0, 0.0, -2.0, 0.0],
+    p = pl.DataFrame({"team": ["A", "A", "B", "B"], "impact_ensemble": [2.0, 0.0, -2.0, 0.0],
                       "min": [480.0] * 4, "team_games": [10] * 4})
     teams = pl.DataFrame({"team": ["A", "B"], "win_pct": [0.6, 0.4]})
     t, _ = pf.team_wins_check(p, teams, wins_per_point=2.5, wins_intercept=41.0)
@@ -98,7 +110,7 @@ def test_team_wins_check() -> None:
 def test_replace_star_cheapest_combos() -> None:
     p = pl.DataFrame({"player_id": [1, 2, 3, 4, 5, 6], "name": list("SABCDE"),
                       "team": ["X", "Y", "Y", "Z", "Z", "X"],
-                      "pf_wins_pace": [10.0, 6.0, 5.0, 4.0, 11.0, 9.0],
+                      "war_pace": [10.0, 6.0, 5.0, 4.0, 11.0, 9.0],
                       "salary": [40e6, 8e6, 3e6, 2e6, 45e6, 1e6]})
     out = pf.replace_star(p, 1, n=3)
     # E alone is too expensive; teammate F (team X) is left out; pairs reaching 10 wins: A+B $11M, A+C $10M

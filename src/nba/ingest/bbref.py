@@ -136,24 +136,91 @@ def _money(cell) -> float | None:
         return None
 
 
-def parse_contracts(page: str) -> pl.DataFrame:
-    """/contracts/players.html: one row per player under contract. salary = this season (y1);
-    contract_years = seasons left including this one (y1..y6 with an amount); remain_gtd = guaranteed money left."""
+CONTRACT_YEARS = 6   # BBRef lists this season (y1) and up to five more
+_CONTRACT_SCHEMA = {"bbref_id": pl.Utf8, "name": pl.Utf8, "team_bbref": pl.Utf8, "salary": pl.Float64,
+                    "contract_years": pl.Int64, "remain_gtd": pl.Float64,
+                    **{f"y{i}": pl.Float64 for i in range(1, CONTRACT_YEARS + 1)},
+                    **{f"o{i}": pl.Utf8 for i in range(1, CONTRACT_YEARS + 1)}, "dead": pl.Boolean,
+                    "two_teams": pl.Boolean}
+
+
+def _option(cell) -> str | None:
+    """A season's option from the cell's color class: 'player', 'team' or None (no option)."""
+    cls = (cell.get("class") or "") if cell is not None else ""
+    return "player" if "salary-pl" in cls or "salary-et" in cls else "team" if "salary-tm" in cls else None
+
+
+def _bbref_id(cell) -> str | None:
+    """A player cell's BBRef id: the league page has it as an attribute, the team pages only in the link."""
+    if cell is None:
+        return None
+    href = next(iter(cell.xpath(".//a/@href")), "")
+    return cell.get("data-append-csv") or (href.rsplit("/", 1)[-1].removesuffix(".html") if "/players/" in href
+                                           else None)
+
+
+def _contract_row(cells: dict, player_cell, team: str, dead: bool) -> dict:
+    years = [_money(cells.get(f"y{i}")) for i in range(1, CONTRACT_YEARS + 1)]
+    opts = [_option(cells.get(f"y{i}")) if years[i - 1] is not None else None for i in range(1, CONTRACT_YEARS + 1)]
+    return {"bbref_id": _bbref_id(player_cell), "name": player_cell.text_content().strip(),
+            "team_bbref": team, "salary": years[0], "contract_years": sum(v is not None for v in years),
+            "remain_gtd": _money(cells.get("remain_gtd")), "dead": dead, "two_teams": False,
+            **{f"y{i}": v for i, v in enumerate(years, 1)}, **{f"o{i}": v for i, v in enumerate(opts, 1)}}
+
+
+def _contract_rows(page: str, table: str, team: str | None = None) -> list[dict]:
     doc = lhtml.fromstring(page.replace("<!--", "").replace("-->", ""))
     recs = []
-    for tr in doc.xpath('//table[@id="player-contracts"]/tbody/tr[not(contains(@class,"thead"))]'):
+    for tr in doc.xpath(f'//table[@id="{table}"]/tbody/tr[not(contains(@class,"thead"))]'):
         cells = {c.get("data-stat"): c for c in tr.xpath("./th|./td")}
         pc = cells.get("player")
-        if pc is None or not pc.get("data-append-csv"):
+        if _bbref_id(pc) is None:
             continue
-        years = [_money(cells.get(f"y{i}")) for i in range(1, 7)]
-        recs.append({"bbref_id": pc.get("data-append-csv"), "name": pc.text_content().strip(),
-                     "team_bbref": cells["team_id"].text_content().strip() if "team_id" in cells else "",
-                     "salary": years[0], "contract_years": sum(v is not None for v in years),
-                     "remain_gtd": _money(cells.get("remain_gtd"))})
-    schema = {"bbref_id": pl.Utf8, "name": pl.Utf8, "team_bbref": pl.Utf8, "salary": pl.Float64,
-              "contract_years": pl.Int64, "remain_gtd": pl.Float64}
-    return pl.DataFrame(recs, schema=schema).unique("bbref_id", keep="first")
+        tm = team or (cells["team_id"].text_content().strip() if "team_id" in cells else "")
+        recs.append(_contract_row(cells, pc, tm, dead="partial_table" in (tr.get("class") or "")))
+    return recs
+
+
+def parse_contracts(page: str) -> pl.DataFrame:
+    """/contracts/players.html: one row per player and team. salary = this season (y1); y1..y6 = each season's
+    salary, o1..o6 = its option ('player' | 'team' | null); contract_years = seasons left including this one;
+    remain_gtd = guaranteed money left.
+
+    A player waived by one team and signed by another is listed under both, each time with the SUM of what the two
+    pay him. Those rows get two_teams = True and only the first keeps its money until `split_two_teams` replaces
+    them with each team's own amounts (otherwise a payroll would count him twice)."""
+    df = pl.DataFrame(_contract_rows(page, "player-contracts"), schema=_CONTRACT_SCHEMA)
+    if df.is_empty():
+        return df
+    df = df.with_columns(two_teams=pl.len().over("bbref_id") > 1)
+    return df.unique("bbref_id", keep="first", maintain_order=True)
+
+
+def two_team_codes(page: str) -> dict[str, list[str]]:
+    """bbref_id -> the BBRef team codes of a player listed under more than one team (or twice under one)."""
+    out: dict[str, list[str]] = {}
+    for r in _contract_rows(page, "player-contracts"):
+        out.setdefault(r["bbref_id"], []).append(r["team_bbref"])
+    return {k: sorted(set(v)) for k, v in out.items() if len(v) > 1}
+
+
+def parse_team_contracts(page: str, team: str) -> pl.DataFrame:
+    """/contracts/<TEAM>.html: what this team itself pays each player. dead = waived, still on the books."""
+    return pl.DataFrame(_contract_rows(page, "contracts", team), schema=_CONTRACT_SCHEMA)
+
+
+def split_two_teams(contracts: pl.DataFrame, codes: dict[str, list[str]], pages: dict[str, pl.DataFrame]
+                    ) -> pl.DataFrame:
+    """Replace a two-team player's summed row with one row per payer from the team pages. A player whose teams'
+    pages are not all here (or do not list him) keeps the summed row, still marked two_teams."""
+    keep, add = contracts, []
+    for pid, teams in codes.items():
+        rows = [pages[t].filter(pl.col("bbref_id") == pid) for t in teams if t in pages]
+        if len(rows) != len(teams) or any(r.is_empty() for r in rows):
+            continue
+        keep = keep.filter(pl.col("bbref_id") != pid)
+        add.append(pl.concat(rows).with_columns(two_teams=pl.lit(True)))
+    return pl.concat([keep, *add]) if add else keep
 
 
 def _has_rows(parser):
@@ -195,10 +262,26 @@ class BbrefSource:
             try:  # additive: a contracts failure must not cost us the advanced table
                 cpage = self.f.cached("contracts", {"url": curl}, run_date, lambda: self.f.get(curl).text, kind="text",
                                       valid=_has_rows(parse_contracts))
-                out["bbref_contracts"] = parse_contracts(cpage)
+                out["bbref_contracts"] = self._split(parse_contracts(cpage), two_team_codes(cpage), run_date)
             except Exception as exc:
                 log.warning("bbref contracts unavailable: %s", exc)
         return out
+
+    def _split(self, contracts: pl.DataFrame, codes: dict[str, list[str]], run_date: dt.date) -> pl.DataFrame:
+        """Fetch the contract page of each team that shares a player with another (about ten, once a day)."""
+        pages = {}
+        for tm in sorted({t for ts in codes.values() for t in ts}):
+            u = f"{BASE}/contracts/{tm}.html"
+
+            def parser(page: str, team: str = tm) -> pl.DataFrame:
+                return parse_team_contracts(page, team)
+            try:
+                pages[tm] = parser(self.f.cached(f"contracts_{tm}", {"url": u}, run_date,
+                                                 lambda u=u: self.f.get(u).text, kind="text",
+                                                 valid=_has_rows(parser)))
+            except Exception as exc:   # that team's shared players keep the summed amount, marked two_teams
+                log.warning("bbref contracts for %s unavailable: %s", tm, exc)
+        return split_two_teams(contracts, codes, pages)
 
     def awards_voting(self, year: int) -> pl.DataFrame:
         """Actual award voting (MVP, DPOY, ROY, SMOY, MIP) from /awards/awards_<year>.html. Completed

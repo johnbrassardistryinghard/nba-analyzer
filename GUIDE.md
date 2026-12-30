@@ -238,7 +238,7 @@ footnote shows one sentence; "How this works" opens the rest.
 | **Player Rankings** (Players menu) | Every player, sortable and filterable, with a Best Player / Most Valuable switch | Player model and [Section 3](#3-the-scores-and-how-they-are-built). The old Value page redirects to the second view |
 | **Player pages** | Skill profile (percentile bars), Best Player by day, shot profile, impact models side by side, the 5 most similar current players and 5 most similar past seasons (2017-18 to 2025-26) | Similarity = cosine similarity of the percentile profiles |
 | **Weights** (Weights Studio) | Rebuild the whole ranking with your own weights; presets including "Front Office" | Recomputes Best Player in the browser from the same inputs; at default weights it reproduces the published scores (tested to within 0.05) |
-| **Money** | Player worth vs 2026-27 salary: bargains, overpays, team payroll efficiency | [5.9](#59-moneyball) |
+| **Money** | Three tabs. Player values: paid, market price, worth and whole-contract value for every player. Tools: replace a star, value to his own team, team evaluation, cap sheets. The story: the most underpaid player, step by step | [5.9](#59-moneyball) |
 | **Roles** | Role players grouped into archetypes (Rim-Protecting Big, Energy Big, 3&D Wing, Floor Spacer, Defensive Stopper, Connector, Slasher, Impact Glue Guy) with each player's 3 most distinctive traits | [5.10](#510-role-players) |
 | **Awards** | MVP, DPOY, ROY, Sixth Man, Most Improved, Clutch races, plus an MVP "how voters will actually vote" model | [Section 6](#6-awards) |
 | **Teams** | All 30 teams: Offense, Defense, Power scores, SRS, net rating, shot profile | Team model |
@@ -408,11 +408,36 @@ From the same stints as RAPM:
 
 ### 5.9 Moneyball
 
-- **WAR** = ensemble VORP × 2.7, Basketball-Reference's convention, at full-season pace.
-- **Price of a win** = league salary above the minimum ÷ total WAR. It is about $6.2M per win this season.
-- **Worth** = the minimum salary ($1.36M) + WAR × price. By construction, total worth equals total salary, so surplus is "paid less than produced".
-- **Source.** Salaries come from Basketball-Reference's contracts page.
-- **Caveat.** This is a valuation, not a forecast.
+The page has three tabs. **Player values** answers "what is he worth?" for any player. **Tools** replaces a star, shows who matters most to his own team, evaluates a team and shows cap sheets. **The story** walks through who is the most underpaid player.
+
+**Worth: one number, the same on every page**
+
+- **Wins (WAR)** = ensemble VORP × 2.7, Basketball-Reference's convention, at full-season pace.
+- **Price of a win** = league pay above the minimum ÷ total WAR. It is about $6.0M per win this season.
+- **Worth** = the minimum salary ($1.36M) + WAR × price. By construction, total worth equals total pay.
+- **Why, stat by stat.** A box-score formula splits his wins into scoring, passing, turnovers and so on. It explains worth; it does not set it. The line "What the box score misses" is the rest of his impact rating, so the lines always add up.
+
+**Contract value: the whole deal, not just this season**
+
+- **Projection.** Wins for each season left, from up to three seasons of minutes and impact, and age. Players who leave the league count as zero, so injuries and decline are in the numbers.
+- **Today's dollars.** Later salaries are divided by the salary cap's growth, so $50M in 2029-30 counts as less than $50M now.
+- **Options.** In 4,000 simulated futures, a player leaves an option year that pays less than he is worth and a team drops one that pays more.
+- **Likely range.** The middle 80% of those futures.
+- **Who has none.** Players on pace for under 250 minutes this season.
+
+**Market price: what teams would pay**
+
+What a veteran with his box score and age is paid, held between the league minimum and his maximum. Worth above market price means the market undervalues what he does. It is an estimate: the typical miss is $6.5M.
+
+**Value to his team**
+
+The rest of the season is simulated with him and again with a bench player in his place, for the 150 players whose teams would miss them most. The same player moves a contender's title odds far more than a losing team's.
+
+**Cap sheets**
+
+Each team's committed salary by season against the cap, the luxury tax and both aprons. The 2026-27 lines are official and the 2027-28 cap and tax are the league's projections. Every other line is our estimate, grown with the cap. A player paid by two teams (waived by one, signed by another) counts on both teams' books at what each one pays.
+
+**What it leaves out:** medicals, fit, character, draft picks and each team's actual tax bill. Salaries come from Basketball-Reference's contracts pages.
 
 ### 5.10 Role players
 
@@ -554,7 +579,9 @@ Every predictive model is tested on data it did not see. Full tables are in `rep
 | **Lineups** | First half → second half | 5-man: r 0.35 (RAPM-based) vs 0.29 (raw net) | That is why team pages rank units by expected net |
 | **Shot quality** | First half → second half | First-half expected eFG predicts second-half eFG better than eFG itself (r 0.32 vs 0.20) | Selection is a skill; hot shooting mostly isn't |
 | **This Week** | Does a big week predict the next? | r = **−0.17** (players), −0.07 (teams) | No: risers are news, not a forecast. The page says so. |
-| **Moneyball** | None possible yet | No salary history | Descriptive only |
+| **Projected wins (contract value)** | Every season from 2015 projected by a model that saw only earlier ones: 4,576 player seasons | Typical miss 2.08 wins one year out and 2.26 five years out, vs 2.40 and 3.34 for "he repeats this season"; the 80% range of a 3-season total held 81% | Clearly better than assuming a repeat. Tested on BPM, because the impact blend has no history. Superstars run about 1.2 wins high. |
+| **Market price** | 279 veterans, each priced by a model that had not seen him | R² **0.70** vs 0.66 for points and age alone; typical miss $6.5M | An estimate, slightly better than going by points |
+| **Worth this season** | None possible | It splits what teams really pay | Descriptive only |
 
 ### How a number gets onto the site
 
@@ -579,7 +606,7 @@ Nothing on the site is typed in by hand.
 - **Totals carry little signal** beyond the league average.
 - **Home court is set at 2.0 points.** Home teams have done about 1.2 points worse than that so far this season; it is left unchanged because half a season is noisy.
 - **The trade machine ignores fit.** Two ball-dominant guards add up as if they fit together. Salaries use a simplified rule.
-- **Moneyball is a valuation** resting on two conventions (WAR = VORP × 2.7; replacement level costs the minimum).
+- **Moneyball is a valuation** resting on two conventions (WAR = VORP × 2.7; replacement level costs the minimum). Contract values are projections with wide ranges, and they know nothing about medicals, fit or new roles.
 - **The site is analysis for fun, not betting advice.** It shows sportsbook lines only for comparison and never links to a sportsbook.
 
 ---

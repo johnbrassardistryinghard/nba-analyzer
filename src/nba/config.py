@@ -124,6 +124,33 @@ class Moneyball(BaseModel):
     war_per_vorp: float = Field(gt=0)
 
 
+class CapLines(BaseModel):
+    cap: float = Field(gt=0)
+    tax: float | None = None
+    apron1: float | None = None
+    apron2: float | None = None
+
+
+class ContractValue(BaseModel):
+    """Whole-contract value, market price, value to a team (model/projection, contract_value, market, team_value)."""
+    season_weights: list[float] = [4.0, 2.0, 1.0]
+    horizons: int = Field(5, ge=1, le=5)
+    min_minutes: float = 250
+    max_minutes: float = 3000
+    first_test: int = 2015
+    shrink_k: list[float] = [0, 250, 500, 1000]
+    shrink_r0: list[float] = [-3, -2, -1]
+    draws: int = Field(4000, ge=100)
+    seed: int = 2027
+    cap_lines: dict[int, CapLines]
+    cap_growth: float = Field(ge=0, le=0.10)      # the CBA limits a year's rise to 10%
+    market_lambda: float = Field(3, ge=0)
+    market_min_minutes: float = 300
+    max_share: dict[int, float] = {0: 0.25, 7: 0.30, 10: 0.35}
+    to_team_top: int = Field(150, ge=0)
+    to_team_sims: int = Field(4000, ge=100)
+
+
 class WinDriversCfg(BaseModel):
     first_season: int = 1997          # BBRef season (the year it ends) of the first team-season in the fit
     era_window: int = 5               # seasons per rolling-era price window
@@ -301,6 +328,7 @@ class Season(BaseModel):
     awards: dict[str, dict]
     role_players: dict[str, float]
     moneyball: Moneyball | None = None
+    contract_value: ContractValue | None = None
     win_drivers: WinDriversCfg | None = None
     lineups: Lineups | None = None
     shot_quality: ShotQuality | None = None

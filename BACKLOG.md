@@ -88,6 +88,20 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   addresses redirect), calmer look (no stripes, glows or slanted ticks; red only for the current page and bad
   numbers), headers over their columns everywhere, panels that fill their rows, long footnotes behind "How this
   works". No model, weight or data change.
+- [~] **S28 · Moneyball, the front-office version** (built 2026-12-30, owner request, ahead of S24; branch
+  `front-office`, waiting for the owner's yes on the preview). Three stages, all built:
+  1. One worth number (the impact-based `value_usd`) on every page; the box-score formula only explains it, with a
+     "what the box score misses" line so it adds up. Tabs: Player values, Tools, The story. Test: a player's worth is
+     the same on the Moneyball page, his page and his team's page (tests/test_e2e.py).
+  2. Contracts with every season and option saved daily; players paid by two teams are charged to each (POR payroll
+     $178.7M → $193.6M). Whole-contract value with an 80% range, market price.
+  3. Value to his team (season simulated without him, top 150), team cap sheets (Tools and team pages).
+  Out of sample: projected wins miss by 2.08 (1 year) to 2.26 (5 years) vs 2.40 to 3.34 for "he repeats this
+  season"; the 80% range of a 3-season sum held 81%. Market price R² 0.70 vs 0.66 for points only (279 veterans), typical
+  miss $6.5M. Limits: tested on BPM (the impact blend has no history) and from full seasons; projections of 10+ wins
+  ran 1.2 high. The story's answer changed: Shai Gilgeous-Alexander (first in 5 of 11 versions, top 5 in all), was
+  Dyson Daniels (now 4th). reports/projection.md, reports/market_price.md, reports/surplus.md.
+  Not included: luxury-tax bills per player, draft-pick values, medicals, fit, character.
 - [ ] **S24 · M4 Totals and props minutes**
   Goal: totals from recency ratings with a bias intercept (now −2.4) and shot-selection eFG; props redistribute
   minutes and usage when teammates sit, recalibrated tails (low overs hit 40% vs 30% predicted).

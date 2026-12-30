@@ -31,7 +31,7 @@ SLIM_PLAYERS = [
     "rank", "pos_rank", "tier", "qualified", "limited_sample", "status",
     "most_valuable", "mv_rank", "team_load", "role_eligible", "role_score", "role_rank", "archetype", "role_traits",
     "height", "draft_year", "clutch_min", "clutch_pts", "clutch_pm",
-    "salary", "contract_years", "remain_gtd", "war", "war_pace", "value_usd", "surplus",
+    "salary", "dead_salary", "contract_years", "remain_gtd", "war", "war_pace", "value_usd", "surplus",
     "zone_fga", "xefg", "efg_zones", "shot_selection", "shot_making",
     "ra_freq", "paint_freq", "mid_freq", "c3_freq", "atb3_freq",
 ]

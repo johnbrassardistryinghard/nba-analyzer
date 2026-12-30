@@ -35,6 +35,8 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - `data/boxscores/{players,teams}/<game_date>.parquet` – ESPN box scores, every final game (committed); `ingest/boxscores.py::load_box`
 - `data/shots/<game_date>.parquet` – ESPN shot-zone counts per player per game (committed); `ingest/shots_espn.py::load_shots`
 - `data/shots_xy/<game_date>.parquet` – ESPN per-shot x/y, made, 2/3, period, clock (committed, shot charts); `load_shots_xy`
+- `data/snapshots/<date>/contracts.parquet` – every contract season and option, one row per player and paying team (`dead` =
+  waived, `two_teams`); `to_team.parquet` – the season simulated without each of the top 150 players (both committed; S28)
 - `data/runs.parquet` – run history (committed); `data/warehouse.duckdb` – views over all snapshots
 - Backfilled snapshots (opening night → 2026-12-07) come from date-filtered stats.nba.com only: no BBRef (BPM/VORP/WS/PER) and no pbpstats on/off, so `fallbacks:` in weights.yaml substitute stats.nba.com proxies (PIE, on-court ratings, STL/BLK per game) and composites re-weight over what is available.
 
@@ -49,6 +51,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba check              # Model Check suite
 - uv run nba top -n 20 ; uv run nba sim [backtest] ; uv run nba h2h "A" "B" ; uv run nba comps "A" ; uv run nba quadrant x y
 - uv run nba wins pull|fit|value|skills|formula|surplus|pull-aging   # win drivers (four factors → net rating), player skill wins, salary prices
+- uv run nba wins project|market   # projected wins 1-5 seasons out ; market price (each saved only if it beats its baseline out of sample)
 - uv run nba games pull-prev|ratings|strength|card   # last season's results ; game ratings tune + test → reports/game_ratings.md ;
   player-based strength + blend weights → reports/team_strength.md ; stored picks + props graded → reports/report_card.md
 - uv run nba box [--xy-backfill] # pull ESPN box scores + shot zones + per-shot x/y for finals missing from the stores
@@ -236,5 +239,15 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       works" toggle; fill_rows() picks thirds/halves so rows have no gap. Tables: text columns carry class `l` on BOTH
       th and td, everything else is right-aligned (e2e test checks every server-built table). Red (--accent) = current
       page only; --good/--bad = theme.GOOD/BAD.
+- [x] S28 Moneyball, the front-office version (2026-12-30): one worth everywhere = `value_usd` (model/money.py; the
+      player formula only explains it, `pf_rest` = what the box score misses). model/front_office.py::load_day → D["money"]
+      feeds money.html, player contract bands and team cap sheets: projection.py (WAR 1-5 seasons out, fitted on BPM,
+      `predict_impact` puts it back on the impact scale), contract_value.py (options, cap growth, 80% range), market.py,
+      team_value.py (run in the pipeline, ~45 s; `anchor` puts it on the Outlook's odds). Config season.yaml
+      `contract_value` (cap lines: add each season's official ones), fits in win_drivers.yaml `projection`, `market_price`.
+      money.html = templates/money.html, three tabs (site/money_page.py, money_story.py, capsheet.py) + data/money.js read
+      by static/moneyball.js (#p= player, #s= replace, #t= team, #c= cap sheet). No contract value under a 250-minute pace.
+      BBRef: a player waived by one team and signed by another is listed twice with the SUM; `split_two_teams` reads those
+      teams' own pages (~10 more requests a day). tests/test_e2e.py checks one worth per player across the pages.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

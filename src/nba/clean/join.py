@@ -161,8 +161,7 @@ def build_players(t: dict[str, pl.DataFrame], *, prior_xw: pl.DataFrame | None =
                 .alias("net_rtg"))
 
     if "bbref_contracts" in t and "bbref_id" in players.columns:
-        c = t["bbref_contracts"].select("bbref_id", "salary", "contract_years", "remain_gtd")
-        players = players.join(c, on="bbref_id", how="left")   # two-way / 10-day deals: no row -> null salary
+        players = players.join(player_contracts(t["bbref_contracts"]), on="bbref_id", how="left")  # two-way: null
 
     for key, df in t.items():
         if not key.startswith("metric_"):
@@ -181,6 +180,20 @@ def build_players(t: dict[str, pl.DataFrame], *, prior_xw: pl.DataFrame | None =
     um_all = pl.concat([u for u in unmatched if u.height], how="diagonal") if any(u.height for u in unmatched) \
         else pl.DataFrame(schema={"source": pl.Utf8, "external_name": pl.Utf8})
     return players, um_all, xw
+
+
+def player_contracts(c: pl.DataFrame) -> pl.DataFrame:
+    """One row per player from the contracts table: the deal he plays under (salary, contract_years, remain_gtd) and
+    dead_salary = what a team that waived him still pays him this season (0 for almost everyone). A player with
+    only waived rows keeps the largest one."""
+    if "dead" not in c.columns:   # tables stored before 2026-12-30
+        return c.select("bbref_id", "salary", "contract_years", "remain_gtd", pl.lit(0.0).alias("dead_salary"))
+    c = c.sort(["dead", "salary"], descending=[False, True], nulls_last=True)
+    live = c.unique("bbref_id", keep="first", maintain_order=True)
+    total = c.group_by("bbref_id").agg(pl.col("salary").sum().alias("_all"))
+    return live.join(total, on="bbref_id").select(
+        "bbref_id", "salary", "contract_years", "remain_gtd",
+        (pl.col("_all") - pl.col("salary").fill_null(0.0)).alias("dead_salary"))
 
 
 def build_teams(t: dict[str, pl.DataFrame]) -> pl.DataFrame:

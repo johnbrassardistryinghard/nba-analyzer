@@ -127,20 +127,25 @@ def price_players(p: pl.DataFrame, min_salary: float, usd_per_win: float) -> pl.
         pf_surplus=pl.col("pf_worth") - pl.col("salary").cast(pl.Float64))
 
 
-def stat_wins(p: pl.DataFrame, wins_per_point: float, replacement: float) -> pl.DataFrame:
-    """Splits pf_wins_pace into the wins each piece adds at full-season pace (they sum to pf_wins_pace):
-    w_<feature> and w_defense against a league-average player, w_minutes = what a league-average player adds over
-    replacement just by playing these minutes. Needs pf_* columns, min and team_games."""
-    k = wins_per_point * pl.col("min") / (48 * pl.col("team_games").cast(pl.Float64))
-    return p.with_columns(**{f"w_{f}": k * pl.col(f"pf_{f}") for f in FEATURES}, w_defense=k * pl.col("pf_def"),
-                          w_minutes=k * (pl.col("pf_base") - replacement))
+def stat_wins(p: pl.DataFrame, wins_per_point: float, replacement: float, total: str = "pf_rating",
+              minutes: str = "min") -> pl.DataFrame:
+    """Splits a player's wins at full-season pace, wins_per_point x (total - replacement) x minutes / (48 x team
+    games), into what each piece adds: w_<feature> and w_defense against a league-average player, w_minutes = what a
+    league-average player adds over replacement just by playing these minutes. When the rating being explained is not
+    the formula's own (`total` = "impact_ensemble"), pf_rest = the part of it the formula does not see and w_rest its
+    wins, so the pieces always add up to the total. Needs pf_* columns and team_games."""
+    k = wins_per_point * pl.col(minutes) / (48 * pl.col("team_games").cast(pl.Float64))
+    return p.with_columns(pf_rest=pl.col(total) - pl.col("pf_rating")).with_columns(
+        **{f"w_{f}": k * pl.col(f"pf_{f}") for f in FEATURES}, w_defense=k * pl.col("pf_def"),
+        w_minutes=k * (pl.col("pf_base") - replacement), w_rest=k * pl.col("pf_rest"))
 
 
 def player_drivers(p: pl.DataFrame) -> pl.DataFrame:
-    """The piece that adds the most wins and the one that costs the most (stats and defense, from stat_wins), so a
-    team page can say why each player helps or hurts: best_piece/best_w and worst_piece/worst_w. A player with no
-    piece below zero gets worst_piece null (and no piece above zero gets best_piece null)."""
-    pieces = [*FEATURES, "defense"]
+    """The piece that adds the most wins and the one that costs the most (stats, defense, and "rest", what the box
+    score misses; from stat_wins), so a team page can say why each player helps or hurts: best_piece/best_w and
+    worst_piece/worst_w. A player with no piece below zero gets worst_piece null (and no piece above zero gets
+    best_piece null)."""
+    pieces = [x for x in [*FEATURES, "defense", "rest"] if f"w_{x}" in p.columns]
     m = p.select(pl.concat_list([pl.col(f"w_{c}").fill_null(0.0) for c in pieces]).alias("_w"))["_w"]
     best = [(pieces[int(np.argmax(w))], float(max(w))) if max(w) > 0 else (None, None) for w in m.to_list()]
     worst = [(pieces[int(np.argmin(w))], float(min(w))) if min(w) < 0 else (None, None) for w in m.to_list()]
@@ -151,13 +156,13 @@ def player_drivers(p: pl.DataFrame) -> pl.DataFrame:
 
 
 def team_wins_check(p: pl.DataFrame, teams: pl.DataFrame, wins_per_point: float, wins_intercept: float,
-                    games: int = 82) -> tuple[pl.DataFrame, float]:
+                    games: int = 82, rating: str = "impact_ensemble") -> tuple[pl.DataFrame, float]:
     """Team net rating from its players: sum of (rating - league average) x on-court share (shares sum to 5),
     turned into wins at full-season pace, against the team's real win pace. Returns (table, r)."""
-    q = p.drop_nulls(["pf_rating", "min", "team_games"]).filter(pl.col("min") > 0)
-    lg = float((q["pf_rating"] * q["min"]).sum() / q["min"].sum())
+    q = p.drop_nulls([rating, "min", "team_games"]).filter(pl.col("min") > 0)
+    lg = float((q[rating] * q["min"]).sum() / q["min"].sum())
     t = q.group_by("team").agg(
-        ((pl.col("pf_rating") - lg) * pl.col("min") / (48 * pl.col("team_games").cast(pl.Float64))).sum()
+        ((pl.col(rating) - lg) * pl.col("min") / (48 * pl.col("team_games").cast(pl.Float64))).sum()
         .alias("pred_net"))
     t = t.with_columns(pred_wins=wins_intercept + wins_per_point * pl.col("pred_net")).join(
         teams.select("team", (pl.col("win_pct").cast(pl.Float64) * games).alias("actual_wins")), on="team")
@@ -165,19 +170,18 @@ def team_wins_check(p: pl.DataFrame, teams: pl.DataFrame, wins_per_point: float,
     return t.sort("pred_wins", descending=True), r
 
 
-def replace_star(p: pl.DataFrame, star_id: int, n: int = 3) -> list[dict]:
+def replace_star(p: pl.DataFrame, star_id: int, n: int = 3, wins: str = "war_pace") -> list[dict]:
     """The movie's 'replace him in the aggregate': the cheapest one or two players (not on the star's team, both
-    with salary and positive wins pace) whose wins above replacement add up to at least the star's, for less
+    with salary and positive `wins` pace) whose wins above replacement add up to at least the star's, for less
     money. Wins above replacement add, so two 5-win players replace a 10-win star if their minutes come from the
     bench. Returns up to n combos, cheapest first: {"ids", "names", "teams", "wins", "salary"}."""
     s = p.filter(pl.col("player_id") == star_id).row(0, named=True)
-    w0, s0 = s["pf_wins_pace"], s["salary"]
+    w0, s0 = s[wins], s["salary"]
     c = p.filter((pl.col("player_id") != star_id) & (pl.col("team") != s["team"]) & pl.col("salary").is_not_null()
-                 & (pl.col("pf_wins_pace") > 0)).select("player_id", "name", "team", "pf_wins_pace",
-                                                         pl.col("salary").cast(pl.Float64))
+                 & (pl.col(wins) > 0)).select("player_id", "name", "team", wins, pl.col("salary").cast(pl.Float64))
     if w0 is None or s0 is None or c.is_empty():
         return []
-    ids, w, sal = c["player_id"].to_numpy(), c["pf_wins_pace"].to_numpy(), c["salary"].to_numpy()
+    ids, w, sal = c["player_id"].to_numpy(), c[wins].to_numpy(), c["salary"].to_numpy()
     out = [((sal[i],), (i,)) for i in np.flatnonzero((w >= w0) & (sal < s0))]
     i, j = np.triu_indices(len(w), 1)
     ok = (w[i] + w[j] >= w0) & (sal[i] + sal[j] < s0)

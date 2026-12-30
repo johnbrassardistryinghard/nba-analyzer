@@ -3,11 +3,22 @@
 import polars as pl
 import pytest
 
-from nba.model.surplus import bpm_deltas, contract_type, fit_aging, fit_shrink, robustness, season_wins, value
+from nba.model.surplus import (
+    bpm_deltas,
+    contract_type,
+    fit_aging,
+    fit_rating_map,
+    fit_shrink,
+    map_rating,
+    robustness,
+    scale_curve,
+    season_wins,
+    value,
+)
 
 BASE = {"w_cur": 2.0, "w_prev": 1.0, "k": 100.0, "r0": 0.0, "curve": {"coef": [1.0, 0.0, 0.0], "center": 27.0,
                                                                      "range": [20.0, 36.0]},
-        "def_scale": 1.0, "wins_per_point": 2.5, "replacement": -0.6, "min_salary": 1.0, "usd_per_win": 10.0}
+        "wins_per_point": 2.5, "replacement": -0.6, "min_salary": 1.0, "usd_per_win": 10.0}
 
 
 def test_fit_shrink_closed_form():
@@ -36,8 +47,8 @@ def test_fit_aging_recovers_quadratic():
 
 
 def player(**kw):
-    row = {"player_id": 1, "pf_off": 1.0, "pf_def": 1.0, "min": 100.0, "team_games": 10.0, "salary": 5.0,
-           "age": 26.0, "off_prev": 3.0, "def_prev": 1.0, "min_prev": 200.0}
+    row = {"player_id": 1, "r_now": 2.0, "min": 100.0, "team_games": 10.0, "salary": 5.0, "age": 26.0,
+           "r_last": 4.0, "min_prev": 200.0}
     return row | kw
 
 
@@ -54,7 +65,7 @@ def test_value_blends_shrinks_ages_and_prices():
 
 def test_value_rookie_without_last_season_and_no_curve():
     # no last season: talent = 200*2 / (200 + 100) = 1.3333; no curve -> no age adjustment
-    r = value(pl.DataFrame([player(off_prev=None, def_prev=None, min_prev=None)]),
+    r = value(pl.DataFrame([player(r_last=None, min_prev=None)]),
               BASE | {"curve": None}).row(0, named=True)
     assert r["sv_talent"] == pytest.approx(4 / 3) and r["sv_age_adj"] == 0.0
 
@@ -73,8 +84,31 @@ def test_contract_type():
 
 
 def test_robustness_hero_and_kept():
-    p = pl.DataFrame([player(player_id=1), player(player_id=2, pf_off=0.0, off_prev=0.0),
-                      player(player_id=3, pf_off=-1.0, off_prev=-1.0)])
+    p = pl.DataFrame([player(player_id=1), player(player_id=2, r_now=1.0, r_last=1.0),
+                      player(player_id=3, r_now=0.0, r_last=0.0)])
     hero, rows = robustness(p, BASE, pl.lit(True), top=2)
     assert hero == 1 and rows[0]["label"] == "Our model" and rows[0]["hero_rank"] == 1 and rows[0]["kept"] == 2
-    assert len(rows) == 11 and all(r["hero_rank"] == 1 for r in rows)
+    assert len(rows) == 10 and all(r["hero_rank"] == 1 for r in rows)
+
+
+def test_robustness_switches_to_the_formula_ratings():
+    # `box` ranks on other columns: player 2 leads there, so our #1 (player 1) falls to second
+    p = pl.DataFrame([player(player_id=1), player(player_id=2, r_now=0.0, r_last=0.0)]).with_columns(
+        f_now=pl.Series([0.0, 5.0]), f_last=pl.Series([0.0, 5.0]))
+    _, rows = robustness(p, BASE | {"box": {"now": "f_now", "last": "f_last"}}, pl.lit(True))
+    assert len(rows) == 11 and rows[-1]["label"].startswith("Box-score formula") and rows[-1]["hero_rank"] == 2
+
+
+def test_rating_map_rebuilds_the_blend():
+    # impact = 0.5 + 0.4 BPM + 0.3 RAPM exactly; the 50-minute player is left out; a missing RAPM counts as 0
+    p = pl.DataFrame({"bpm": [0.0, 5.0, 0.0, -5.0, 9.0], "rapm": [0.0, 0.0, 2.0, 1.0, 9.0],
+                      "impact_ensemble": [0.5, 2.5, 1.1, -1.2, 99.0], "total_min": [500.0, 900.0, 400.0, 700.0, 50.0]})
+    coef = fit_rating_map(p, 250)
+    assert coef == pytest.approx([0.5, 0.4, 0.3])
+    out = pl.DataFrame({"bpm": [10.0, 10.0], "rapm": [1.0, None]}).select(map_rating(coef).alias("r"))["r"].to_list()
+    assert out == pytest.approx([4.8, 4.5])
+
+
+def test_scale_curve():
+    assert scale_curve({"coef": [1.0, -0.5, 0.1], "center": 27}, 0.5) == {"coef": [0.5, -0.25, 0.05], "center": 27}
+    assert scale_curve(None, 0.5) is None

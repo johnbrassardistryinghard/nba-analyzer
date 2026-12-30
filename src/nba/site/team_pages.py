@@ -13,7 +13,7 @@ from pathlib import Path
 import plotly.graph_objects as go
 import polars as pl
 
-from nba.site import brand, theme
+from nba.site import brand, capsheet, theme
 from nba.site.charts.catalog import player_frame
 from nba.site.charts.quadrant import _positions, quadrant
 from nba.site.components import avatar, chart, fmt, leaderboard, section, table
@@ -389,8 +389,8 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
     if t_row.get("payroll") and "surplus" in roster.columns:
         tc = brand.team_color(team)
         ranks = (("Payroll", fmt(t_row["payroll"], "usd"), f'{ordinal(t_row["payroll_rank"])} highest'),
-                 ("Value produced", fmt(t_row.get("team_value"), "usd"), "at full-season pace"),
-                 ("Surplus", fmt(t_row.get("team_surplus"), "usd_signed"),
+                 ("Worth", fmt(t_row.get("team_value"), "usd"), "its players, at full-season pace"),
+                 ("Worth − payroll", fmt(t_row.get("team_surplus"), "usd_signed"),
                   f'{ordinal(t_row["surplus_rank"])} of 30' if t_row.get("surplus_rank") else ""),
                  ("Payroll per win", fmt(t_row.get("payroll_per_win"), "usd"), "spent so far ÷ wins"))
         cards = ('<div class="cards" style="margin-bottom:12px">' + "".join(
@@ -399,11 +399,18 @@ def team_sections(D, team: str) -> tuple[str, list[dict]]:
         paid = roster.filter(pl.col("salary").is_not_null() & pl.col("surplus").is_not_null()) \
             .sort("surplus", descending=True)
         secs.append(section("Payroll", cards + table(paid, [
-            ("name", "Player", ""), ("surplus", "Surplus", "usd_signed"), ("value_usd", "Worth", "usd"),
-            ("salary", "Salary", "usd"), ("contract_years", "Yrs left", "int")], link=True, root=ROOT)
-            + f'<p class="cap"><a href="{ROOT}money.html">League bargains and overpays →</a></p>',
+            ("name", "Player", ""), ("surplus", "Worth − paid", "usd_signed"), ("value_usd", "Worth", "usd"),
+            ("salary", "Paid", "usd"), ("contract_years", "Yrs left", "int")], link=True, root=ROOT)
+            + f'<p class="cap"><a href="{ROOT}money.html#t={team}">Who adds wins and who costs them →</a></p>',
             "Worth = what his season is worth at the market price of a win (full-season pace). Payroll includes "
             "players who have not played."))
+    M = D.get("money")
+    if M and team in M["sheet"]["team"]:
+        body = chart(capsheet.cap_figure(M["sheet"], team)) + capsheet.team_contracts(
+            M["contracts"], M["players"], M["sheet"], team, ROOT)
+        secs.append(section("Cap sheet", body, "PO = the player decides, TO = the team decides. Red = over the line.",
+                            how=capsheet.LINES_NOTE + " Contract value = worth minus salary over every season left, in "
+                            "today's dollars. Dark bars are option years.", wide=True))
     secs += lineup_sections(D.get("lineups", pl.DataFrame()), p, team)
     idf = identity_chart(t, team)
     if idf is not None:

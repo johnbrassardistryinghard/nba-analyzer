@@ -1,18 +1,22 @@
 """Two-season, age-adjusted player value: the 'most underpaid player' story on money.html.
 
 Owner choices (2026-12-16): this season and last count, this season more; rookie-scale and minimum deals get a
-list of their own; ratings are adjusted for age.
+list of their own; ratings are adjusted for age. Since 2026-12-30 the rating is the site's impact rating (the player
+formula is one of the robustness versions).
 
-Steps, each on the player formula's scale (model/player_formula.py: net points per 100 possessions on court):
-  1. Last season's rating: the same formula on last season's box score (BBRef per-game x games) + last season's
-     RAPM D (data/ref/rapm_prior.parquet).
+Steps, each in net points per 100 possessions on court:
+  1. This season's rating r_now = the impact blend (impact_ensemble). The blend has no history, so last season's
+     r_last is rebuilt from last season's BPM and RAPM with the weights that best rebuild this season's blend
+     (fit_rating_map: impact = a + b BPM + c RAPM).
   2. Blend with shrinkage. A minute this season counts w_c, a minute last season w_p; k minutes of a typical
      player (rating r0) are added to every player, so a small sample stays close to r0:
-       talent = (w_c m_c r_c + w_p m_p r_p + k r0) / (w_c m_c + w_p m_p + k)
-     k and r0 are fitted (fit_shrink): last season's rating, shrunk, predicting this season's (minutes-weighted).
+       talent = (w_c m_c r_now + w_p m_p r_last + k r0) / (w_c m_c + w_p m_p + k)
+     k and r0 are fitted (fit_shrink): last season's rating, shrunk, predicting this season's (minutes-weighted), both
+     rebuilt from BPM and RAPM so neither season's rating contains the other.
   3. Age: talent + g(age + 1), g = average change in rating entering an age (delta method, fit_aging):
-     g(a) = c0 + c1 (a - center) + c2 (a - center)^2, held flat outside `range`.
-  4. Wins at this season's minutes pace (as player_formula): wpp x (value - replacement) x MIN / (48 x team games);
+     g(a) = c0 + c1 (a - center) + c2 (a - center)^2, held flat outside `range`. The curve is fitted on BPM, whose
+     spread is wider than the blend's, so scale_curve divides it by that ratio.
+  4. Wins at this season's minutes pace (as model/money.py): wpp x (value - replacement) x MIN / (48 x team games);
      worth = minimum salary + max(wins, 0) x price of a win; surplus = worth - salary.
 """
 
@@ -47,6 +51,26 @@ def prev_ratings(tot: pl.DataFrame, rapm_prior: pl.DataFrame | None, f: dict) ->
     else:
         t = t.with_columns(def_prev=pl.lit(None, pl.Float64))
     return t.with_columns(pl.col("def_prev").fill_null(0.0)).unique("player_id", keep="first")
+
+
+def fit_rating_map(p: pl.DataFrame, min_minutes: float, y: str = "impact_ensemble", minutes: str = "total_min"
+                   ) -> list[float]:
+    """[a, b, c] of y = a + b x BPM + c x RAPM, least squares weighted by minutes, players with min_minutes."""
+    d = p.select(pl.col(x).cast(pl.Float64) for x in (y, "bpm", "rapm", minutes)).drop_nulls().filter(
+        pl.col(minutes) >= min_minutes)
+    X = np.c_[np.ones(d.height), d["bpm"].to_numpy(), d["rapm"].to_numpy()]
+    w = d[minutes].to_numpy()
+    return [float(v) for v in np.linalg.solve(X.T @ (X * w[:, None]), X.T @ (w * d[y].to_numpy()))]
+
+
+def map_rating(coef: list[float]) -> pl.Expr:
+    """a + b x BPM + c x RAPM; a player without a RAPM counts as average on it."""
+    return coef[0] + coef[1] * pl.col("bpm").cast(pl.Float64) + coef[2] * pl.col("rapm").cast(pl.Float64).fill_null(0.0)
+
+
+def scale_curve(curve: dict | None, k: float) -> dict | None:
+    """The age curve in units k times as wide (k < 1: a rating less spread out than the one it was fitted on)."""
+    return None if curve is None else curve | {"coef": [k * c for c in curve["coef"]]}
 
 
 def fit_shrink(pairs: pl.DataFrame, ks: list[float]) -> dict:
@@ -106,20 +130,19 @@ def age_change(age: pl.Expr, curve: dict) -> pl.Expr:
 
 
 def value(p: pl.DataFrame, prm: dict) -> pl.DataFrame:
-    """Adds VALUE_COLS. p needs pf_off, pf_def, min, team_games, salary, age and (left-joined) min_prev, off_prev,
-    def_prev. prm: w_cur, w_prev, k, r0, curve (or None), def_scale, wins_per_point, replacement, min_salary,
-    usd_per_win. sv_shrink = the share of talent that is the typical player r0 (1 = no minutes at all)."""
+    """Adds VALUE_COLS. p needs the two rating columns prm["now"] and prm["last"] (r_now, r_last unless named), min,
+    min_prev (null = no last season), team_games, salary and age. prm: w_cur, w_prev, k, r0, curve (or None),
+    wins_per_point, replacement, min_salary, usd_per_win. sv_shrink = the share of talent that is the typical player
+    r0 (1 = no minutes at all)."""
     def f(x):
         return pl.col(x).cast(pl.Float64)
-    ds = prm.get("def_scale", 1.0)
+    now, last = f(prm.get("now", "r_now")), f(prm.get("last", "r_last"))
     wc = prm["w_cur"] * f("min").fill_null(0.0)
-    wp = prm["w_prev"] * f("min_prev").fill_null(0.0)
-    rc = f("pf_off") + ds * f("pf_def").fill_null(0.0)
-    rp = f("off_prev") + ds * f("def_prev").fill_null(0.0)
+    wp = prm["w_prev"] * pl.when(last.is_not_null()).then(f("min_prev")).fill_null(0.0)
     den = wc + wp + prm["k"]
-    talent = (wc * rc.fill_null(0.0) + wp * rp.fill_null(0.0) + prm["k"] * prm["r0"]) / den
+    talent = (wc * now.fill_null(0.0) + wp * last.fill_null(0.0) + prm["k"] * prm["r0"]) / den
     adj = age_change(f("age") + 1, prm["curve"]) if prm.get("curve") else pl.lit(0.0)
-    out = p.with_columns(sv_talent=pl.when(f("pf_off").is_not_null()).then(talent), sv_shrink=prm["k"] / den,
+    out = p.with_columns(sv_talent=pl.when(now.is_not_null()).then(talent), sv_shrink=prm["k"] / den,
                          sv_age_adj=pl.when(f("age").is_not_null()).then(adj).otherwise(0.0))
     tg = f("team_games")
     out = out.with_columns(sv_value=pl.col("sv_talent") + pl.col("sv_age_adj")).with_columns(
@@ -130,10 +153,10 @@ def value(p: pl.DataFrame, prm: dict) -> pl.DataFrame:
 
 
 def season_wins(p: pl.DataFrame, wins_per_point: float, replacement: float, games: int = 82) -> pl.DataFrame:
-    """Wins above replacement each season, 'not one hot year': sv_wins_prev = last season's rating and minutes over
-    a full season; this season is pf_wins_pace (full-season pace)."""
-    r = pl.col("off_prev") + pl.col("def_prev").fill_null(0.0)
-    return p.with_columns(sv_wins_prev=wins_per_point * (r - replacement) * pl.col("min_prev") / (48 * games))
+    """Wins above replacement each season, 'not one hot year': sv_wins_prev = last season's rating (r_last) and
+    minutes over a full season; this season is war_pace (full-season pace)."""
+    return p.with_columns(sv_wins_prev=wins_per_point * (pl.col("r_last") - replacement) * pl.col("min_prev")
+                          / (48 * games))
 
 
 def contract_type(p: pl.DataFrame, bbref_year: int, rookie_seasons: int, min_deal_max: float) -> pl.DataFrame:
@@ -147,7 +170,8 @@ def contract_type(p: pl.DataFrame, bbref_year: int, rookie_seasons: int, min_dea
 
 
 def variants(base: dict) -> list[tuple[str, dict]]:
-    """The robustness grid: change one choice at a time."""
+    """The robustness grid: change one choice at a time. base["box"] = the parameters that switch to the box-score
+    formula's ratings, price and bench level."""
     return [("Our model", base),
             ("Both seasons count the same", base | {"w_cur": 1.0, "w_prev": 1.0}),
             ("This season only", base | {"w_prev": 0.0}),
@@ -158,7 +182,7 @@ def variants(base: dict) -> list[tuple[str, dict]]:
             ("A win costs 20% more", base | {"usd_per_win": base["usd_per_win"] * 1.2}),
             ("Bench level 0.5 points higher", base | {"replacement": base["replacement"] + 0.5}),
             ("Bench level 0.5 points lower", base | {"replacement": base["replacement"] - 0.5}),
-            ("Defense counts half", base | {"def_scale": 0.5})]
+            *([("Box-score formula instead of the impact rating", base | base["box"])] if base.get("box") else [])]
 
 
 def robustness(p: pl.DataFrame, base: dict, eligible: pl.Expr, top: int = 10) -> tuple[int | None, list[dict]]:

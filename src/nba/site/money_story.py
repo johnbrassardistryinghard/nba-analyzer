@@ -1,5 +1,5 @@
-"""The 'most underpaid player' story at the top of money.html (owner plan 2026-12-16): one idea per scene, from a
-bench player's zero to the reveal, then the checks. Numbers come from model/surplus.py through
+"""The 'most underpaid player' story on money.html (owner plan 2026-12-16; on the impact rating since 2026-12-30): one
+idea per scene, from a bench player's zero to the reveal, then the checks. Numbers come from model/surplus.py through
 model/wins_data.current_value (info["surplus"]); wording is our own. Any missing piece drops the story, not the page."""
 
 from __future__ import annotations
@@ -115,15 +115,15 @@ def story(p: pl.DataFrame, info: dict, chart) -> str | None:
     main = q.filter(pl.col("sv_deal") == "veteran").sort("sv_surplus", descending=True)
     cheap = q.filter(pl.col("sv_deal").is_in(["rookie", "minimum"])).sort("sv_surplus", descending=True)
     wpp, repl, price = base["wins_per_point"], base["replacement"], base["usd_per_win"]
-    rc = (r["pf_off"] or 0) + (r["pf_def"] or 0)
-    rp = None if r.get("off_prev") is None else r["off_prev"] + (r["def_prev"] or 0)
+    rc, rp = r["r_now"], r.get("r_last")
     k = base["k"]
     ratio = base["w_cur"] / base["w_prev"] if base["w_prev"] else None
     times = "twice" if ratio == 2 else f"{ratio:g} times" if ratio else "all the weight compared with"
     scenes = [
         _scene("The question", "Who is the NBA's most underpaid player?",
                "<p>Every player's wins, priced in dollars and set against the salary. Six steps get there, and "
-               "then we try to knock the answer down.</p>"),
+               "then we try to knock the answer down. This is the two-season view, so its dollars differ a little "
+               "from this season's worth on the Player values tab.</p>"),
         _scene("Step 1", "Start from a bench player",
                f"<p>A team can always sign someone off the end of a bench for the minimum. That player is the zero "
                f"line: a rating of {repl:+.1f} points per 100 possessions. Every player is measured by the wins "
@@ -132,7 +132,8 @@ def story(p: pl.DataFrame, info: dict, chart) -> str | None:
                f"<p>This season and last both count, and a minute this season counts {times} a minute "
                f"last season. {html.escape(r['name'])}: {rc:+.1f} this season over {r['min']:,.0f} minutes"
                + (f", {rp:+.1f} last season over {r['min_prev']:,.0f}." if rp is not None else ", no last season.")
-               + "</p>"),
+               + "</p><p>The rating is the site's impact rating. It has no history, so last season's is rebuilt from "
+               "last season's BPM and RAPM.</p>"),
         _scene("Step 3", "Barely played? Pulled toward typical",
                f"<p>Every player gets {k:,.0f} minutes of a typical player ({base['r0']:+.1f}) added in. A regular "
                f"hardly moves; someone with 200 minutes stays close to typical until the minutes prove otherwise. "
@@ -164,7 +165,7 @@ def story(p: pl.DataFrame, info: dict, chart) -> str | None:
     ]
     if rp is not None:
         wp = r.get("sv_wins_prev")
-        rows = [("Last season", rp, r["min_prev"], wp), ("This season (pace)", rc, r["min"], r.get("pf_wins_pace"))]
+        rows = [("Last season", rp, r["min_prev"], wp), ("This season (pace)", rc, r["min"], r.get("war_pace"))]
         trs = "".join(f"<tr><td>{s}</td><td>{x:+.1f}</td><td>{m:,.0f}</td><td>{w:.1f}</td>"
                       f"<td>{_m(base['min_salary'] + max(w, 0) * price)}</td></tr>"
                       for s, x, m, w in rows if w is not None)

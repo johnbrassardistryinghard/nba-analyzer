@@ -32,6 +32,7 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
     bp = D.get("box_p", pl.DataFrame())
     logs = {k[0]: g for k, g in bp.filter(pl.col("player_id").is_not_null()).group_by("player_id")}         if bp.height else {}
     hexes = D.get("shot_hex") or {}
+    deals = {r["player_id"]: r for r in D["money"]["players"].iter_rows(named=True)} if D.get("money") else {}
     n = 0
     for i, r in enumerate(p.iter_rows(named=True)):
         v = P[i]
@@ -79,6 +80,7 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
             tc=brand.team_color(r.get("team")), logo=brand.logo_url(r.get("team")),
             shot=brand.headshot_url(r.get("player_id"), "1040x760"),
             shotq=shot_band(r, lg, min_fga, brand.team_color(r.get("team"))),
+            deal=deals.get(r.get("player_id"), {}),
             glog=player_log_html(logs[r["player_id"]], D["box_t"], D["recent_games"])
             if r.get("player_id") in logs else "",
             shothex=json.dumps(hexes[r["player_id"]], separators=(",", ":")) if r.get("player_id") in hexes else "",

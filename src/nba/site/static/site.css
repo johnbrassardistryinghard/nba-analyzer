@@ -457,9 +457,28 @@ table.data sup{color:var(--muted);font-size:10px;margin-left:2px}
 .rc{scroll-margin-top:84px}
 /* Moneyball page (moneyball.js): pickers, replace-a-star options, team evaluation bars */
 .mbx select{font-size:16px;max-width:100%;min-width:220px}
-.mbjumps{margin:14px 0 0;font-size:14px}.mbjumps a{color:var(--blue-hi)}
-.mbjump{margin:0 0 12px}.mbjump a{color:var(--blue-hi);font-weight:600}
-.mbline{margin:4px 0 12px}
+.mbjump{margin:0 0 4px;font-size:13.5px}.mbjump a{color:var(--blue-hi);font-weight:600}
+.mbline{margin:4px 0 10px}
+/* one player: paid (grey), market price (orange), worth (blue) beside his contract, season by season */
+.mbtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 32px;align-items:start}
+.mbtop.one{grid-template-columns:minmax(0,720px)}
+.mbvs{display:grid;gap:14px;margin:4px 0 16px}
+.mbv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:end}
+.mbv-k b{font:600 15px/1.2 var(--display);letter-spacing:.03em;color:#fff;margin-right:8px}.mbv-k span{color:var(--muted);font-size:12.5px}
+.mbv-t{grid-column:1/-1;height:14px;border-radius:3px;background:rgba(255,255,255,.04)}
+.mbv-t i{display:block;height:100%;border-radius:0 3px 3px 0}
+.mbv-t i.paid{background:#5d6b86}.mbv-t i.market{background:var(--orange)}.mbv-t i.worth{background:var(--blue)}
+.mbv-v{grid-row:1;grid-column:2;font:600 20px/1 var(--display);color:#fff;font-variant-numeric:tabular-nums}
+.mbtop #mbchart{min-height:270px}
+#mb-board,#mb-replace,#mb-team,#mb-cap{scroll-margin-top:124px}   /* clears the header and shows the panel's title */
+.mbtiles{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:16px 0}
+@media (max-width:860px){.mbtop{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.mbwhy .big{display:none}table.data.mbwhy td,table.data.mbwhy th{padding:7px 5px;font-size:12.5px}
+  table.data.mbwhy th{font-size:10.5px;letter-spacing:.04em;white-space:normal}table.data.mbwhy td:first-child{white-space:normal}}
+/* phones: the numbers come first; team (and age) are on the player's own page */
+@media (max-width:600px){.narrow-team table.data tr>:nth-child(2),.narrow-age table.data tr>:nth-child(-n+3):not(:first-child){display:none}}
+table.data.capt abbr{color:var(--gold);font-size:10.5px;font-weight:600;text-decoration:none;margin-left:3px;cursor:help}
+table.data.capt tfoot td{border-top:1px solid var(--line);border-bottom:0}
 .mbreps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .mbrep .v{font-size:17px;line-height:1.35}.mbrep .v a{color:var(--text)}
 .mbt-list{display:flex;flex-direction:column;gap:6px}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+{% if tabs | length > 1 %}<div class="tabs big" data-hash>
+  {% for t in tabs %}<button{% if loop.first %} class="on"{% endif %} data-tab="{{ loop.index0 }}" data-name="{{ t.key }}">{{ t.title }}</button>{% endfor %}
+</div>{% endif %}
+{% for t in tabs %}
+<div class="tabpane"{% if not loop.first %} hidden{% endif %}><div class="grid">{% set sections = t.sections %}{% include "_sections.html" %}</div></div>
+{% endfor %}
+{% endblock %}
+{% block scripts %}{% if data_ver %}<script src="data/money.js?v={{ data_ver }}"></script><script src="moneyball.js?v={{ js_ver }}"></script><script>MB.start();</script>{% endif %}{% endblock %}

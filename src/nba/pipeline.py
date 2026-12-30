@@ -366,6 +366,50 @@ def run_sim(date: dt.date, teams: pl.DataFrame, schedule: pl.DataFrame, players:
         return f"FAILED: {exc}"[:200]
 
 
+def write_contracts(date: dt.date, tables: dict[str, pl.DataFrame], xw: pl.DataFrame) -> str:
+    """Every contract season and option on BBRef's page → data/snapshots/<date>/contracts.parquet (Moneyball)."""
+    raw = tables.get("bbref_contracts")
+    if raw is None or raw.height == 0 or "y1" not in raw.columns:
+        return "skipped (no contracts page)"
+    try:
+        from nba.clean.join import teams_ref
+        from nba.model.front_office import contracts_table
+        t = contracts_table(raw, xw, teams_ref())
+        t.write_parquet(paths.snapshots_dir() / date.isoformat() / "contracts.parquet", compression="zstd",
+                        compression_level=19)
+        split = t.filter(pl.col("two_teams"))["bbref_id"].n_unique()
+        return f"ok ({t['bbref_id'].n_unique()} players, {split} paid by two teams)"
+    except Exception as exc:  # additive: the page falls back to the newest earlier file
+        log.error("contracts failed: %s", exc)
+        return f"FAILED: {exc}"[:200]
+
+
+def write_to_team(date: dt.date, players: pl.DataFrame, teams: pl.DataFrame, schedule: pl.DataFrame) -> str:
+    """The season simulated again without each of the most valuable players → data/snapshots/<date>/to_team.parquet
+    (model/team_value.py; about a minute). Uses the same rating changes as the day's simulation (run_sim)."""
+    season = load_season()
+    cv = season.contract_value
+    if cv is None or season.trade is None or cv.to_team_top == 0:
+        return "skipped (no config)"
+    try:
+        from nba.model.team_value import value_to_team
+        t0, d = time.time(), paths.snapshots_dir() / date.isoformat()
+        adj = pl.read_parquet(d / "sim_adj.parquet") if (d / "sim_adj.parquet").exists() else None
+        back = {}
+        if (d / "returns.parquet").exists():
+            r = pl.read_parquet(d / "returns.parquet").filter(pl.col("on_roster") & pl.col("return_date").is_not_null())
+            back = {int(k): v for k, v in r.select("player_id", "return_date").iter_rows()}
+        v = value_to_team(players, teams, schedule, load_weights().team_outlook, season.trade, top=cv.to_team_top,
+                          sims=cv.to_team_sims, start=date, adj=adj, back=back, drift=season.sim.drift,
+                          game_sd=season.game_ratings.margin_sd if season.game_ratings.enabled else None,
+                          step_days=season.sim.step_days)
+        v.write_parquet(d / "to_team.parquet", compression="zstd")
+        return f"ok ({v.height} players, {time.time() - t0:.0f}s)"
+    except Exception as exc:  # additive: never block a snapshot
+        log.error("value to team failed: %s", exc)
+        return f"FAILED: {exc}"[:200]
+
+
 @dataclass
 class RunSummary:
     snapshot_date: dt.date
@@ -522,9 +566,13 @@ def run_update(run_date: dt.date, *, date_to: dt.date | None = None, cloud_safe_
     snapshot.guard_downgrade(run_date, coverage, allow=allow_downgrade)   # before the warehouse is touched
     snapshot.write_joined(run_date, players_j, teams_j)
     snapshot.write_snapshot(run_date, players, teams, meta, allow_downgrade=allow_downgrade)
+    if not backfill:
+        meta["contracts"] = write_contracts(run_date, ing.tables, xw)
     if "schedule" in ing.tables:          # sim first: the MVP voter model uses projected records
         meta["sim"] = run_sim(run_date, teams, ing.tables["schedule"], players,
                               None if backfill else ing.tables.get("espn_injuries"))   # the report is today's
+        if not backfill:
+            meta["to_team"] = write_to_team(run_date, players, teams, ing.tables["schedule"])
         meta["lineups"] = write_lineups(run_date, players, ing.tables["schedule"], through)
     meta["awards"] = write_awards(run_date, players, teams)
     snapshot.write_snapshot(run_date, players, teams, meta, allow_downgrade=allow_downgrade)
@@ -573,6 +621,8 @@ def rescore(date: dt.date) -> RunSummary:
         through = dt.date.fromisoformat(str(meta.get("stats_through", date - dt.timedelta(days=1))))
         sched = NbaLiveSource(Fetcher("nba_live")).fetch(dt.date.today(), date_to=through)["schedule"]
         meta["sim"] = run_sim(date, teams, sched, players, stored_injuries(date))
+        if date == snapshot.snapshot_dates()[-1]:   # a minute a day: only the day the site shows
+            meta["to_team"] = write_to_team(date, players, teams, sched)
         meta["lineups"] = write_lineups(date, players, sched, through)
     except Exception as exc:
         meta["sim"] = f"skipped: {exc}"[:120]

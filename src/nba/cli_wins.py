@@ -15,11 +15,12 @@ from nba.model.wins_data import (
     backtest_half,
     current_value,
     formula_training,
+    load_conf,
     load_history,
     load_season_cfg,
     player_seasons_path,
     prev_players_path,
-    prev_season_table,
+    save_conf,
     skills_table,
     surplus_pairs,
     team_seasons_path,
@@ -172,7 +173,6 @@ def wd_season(bbref_year: int) -> str:
 @wins_app.command("fit")
 def wins_fit() -> None:
     """Fit the win-drivers model on the team-season history -> reports/win_drivers.md + config/win_drivers.yaml."""
-    import yaml
 
     from nba.config import load_season
     from nba.ingest.boxscores import load_box
@@ -188,11 +188,9 @@ def wins_fit() -> None:
     md, conf = fit_report(h, cfg.win_drivers, chk)
     out = paths.root() / "reports" / "win_drivers.md"
     out.write_text(md, encoding="utf-8")
-    if win_drivers_cfg_path().exists():  # keep what `nba wins skills` / `nba wins formula` froze
-        old = yaml.safe_load(win_drivers_cfg_path().read_text(encoding="utf-8")) or {}
-        conf |= {k: old[k] for k in ("skill_prices", "player_formula") if k in old}
-    win_drivers_cfg_path().write_text("# Frozen by `nba wins fit` (do not edit by hand); see reports/win_drivers.md\n"
-                                      + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
+    old = load_conf()  # keep what the other `nba wins` commands froze
+    save_conf(conf | {k: old[k] for k in ("skill_prices", "player_formula", "surplus", "projection", "market_price")
+                      if k in old})
     console.print(md)
     console.print(f"→ {out}\n→ {win_drivers_cfg_path()}")
 
@@ -259,7 +257,6 @@ def wins_value(date: str = typer.Option(None, help="Snapshot date (default lates
 @wins_app.command("skills")
 def wins_skills(date: str = typer.Option(None, help="Snapshot date for salaries (default latest).")) -> None:
     """Hakes and Sauer for the NBA: what the salary market pays per win of each skill -> reports/skill_prices.md."""
-    import yaml
 
     from nba.model.factor_value import SKILL_LABELS
     _vet, prices, with_pts, info = skills_table(dt.date.fromisoformat(date) if date else None)
@@ -312,7 +309,6 @@ def wins_skills(date: str = typer.Option(None, help="Snapshot date for salaries 
 @wins_app.command("formula")
 def wins_formula() -> None:
     """Fit the Moneyball player formula (box stats -> RAPM offense) -> config/win_drivers.yaml + reports/."""
-    import yaml
 
     from nba.model.player_formula import FEATURES, LABELS, fit_formula
     cfg = load_season_cfg().win_drivers
@@ -380,15 +376,12 @@ def wins_surplus() -> None:
     import numpy as np
 
     from nba.model.surplus import bpm_deltas, fit_aging, fit_shrink, pair_deltas, robustness
-    wd = load_season_cfg().win_drivers
-    cfgp = win_drivers_cfg_path()
-    conf = yaml.safe_load(cfgp.read_text(encoding="utf-8"))
-    conf.pop("surplus", None)
-    cfgp.write_text("# Frozen by `nba wins fit|skills|formula|surplus` (do not edit by hand); see reports/\n"
-                    + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
+    from nba.model.wins_data import add_last_season
+    cfg = load_season_cfg()
+    wd = cfg.win_drivers
     p, _, info = current_value()
-    f = info["formula"]["fit"]
-    pairs = surplus_pairs(p, prev_season_table(f))
+    p, _ = add_last_season(p, info["formula"]["fit"], cfg.bbref_year - 1, cfg.contract_value.min_minutes)
+    pairs = surplus_pairs(p)
     sh = fit_shrink(pairs, [round(float(k)) for k in np.geomspace(100, 10000, 41)])
     if player_seasons_path().exists():
         seasons = pl.read_parquet(player_seasons_path())
@@ -401,11 +394,9 @@ def wins_surplus() -> None:
                            "`nba wins pull-aging` on a PC or Codespace, then `nba wins surplus`")
     sv = {"k": sh["k"], "r0": round(sh["r0"], 4), "mse": round(sh["mse"], 4), "n": sh["n"],
           "aging": curve if player_seasons_path().exists() else None, "fit_date": today().isoformat()}
-    conf["surplus"] = sv
-    cfgp.write_text("# Frozen by `nba wins fit|skills|formula|surplus` (do not edit by hand); see reports/\n"
-                    + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
+    save_conf(load_conf() | {"surplus": sv})
     p, _, info = current_value()
-    base = info["surplus"]["base"]
+    base, coef = info["surplus"]["base"], info["surplus"]["map"]
     elig = pl.col("qualified") & pl.col("sv_story") & (pl.col("sv_deal") == "veteran")
     hero, grid = robustness(p, base, elig)
 
@@ -413,7 +404,10 @@ def wins_surplus() -> None:
     lines = [f"# Most underpaid players: two seasons, age-adjusted ({info['date']})", "",
              "Owner choices 2026-12-16: this season and last (a minute this season counts "
              f"{base['w_cur']:g}x, last season {base['w_prev']:g}x), rookie-scale and minimum deals in their own list, "
-             "age-adjusted. Ratings are the player formula's (net points per 100 possessions); model/surplus.py.", "",
+             "age-adjusted. Since 2026-12-30 the rating is the site's impact rating; the blend has no history, so last "
+             f"season's is rebuilt from its BPM and RAPM ({coef[0]:+.2f} {coef[1]:+.2f} BPM {coef[2]:+.2f} RAPM, the "
+             "weights that best rebuild this season's blend). Dollars use the site's price of a win "
+             f"({usd(base['usd_per_win'])}); model/surplus.py.", "",
              "## Pull toward a typical player", "",
              f"Last season's rating, shrunk toward r0 with k minutes, predicting this season's ({sh['n']} players, "
              f"weights = this season's minutes): best **k = {sh['k']:.0f} minutes**, **r0 = {sh['r0']:+.2f}**, "
@@ -422,6 +416,9 @@ def wins_surplus() -> None:
              f"g(a) = {curve['coef'][0]:+.3f} {curve['coef'][1]:+.4f} (a - 27) {curve['coef'][2]:+.5f} (a - 27)^2, "
              f"flat outside {curve['range'][0]:g}-{curve['range'][1]:g}.", "", "| Age | Mean change | Curve |",
              "|---:|---:|---:|"]
+    if base.get("curve"):
+        share = base["curve"]["coef"][0] / curve["coef"][0]
+        lines[-4] += f" The story uses {share:.2f} of it: the impact rating is less spread out than BPM."
     c0, c1, c2 = curve["coef"]
     for a, v in curve["by_age"].items():
         x = min(max(a, curve["range"][0]), curve["range"][1]) - 27
@@ -444,7 +441,137 @@ def wins_surplus() -> None:
     out = paths.root() / "reports" / "surplus.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     console.print("\n".join(lines))
-    console.print(f"hero {hero} -> {out}\n-> {cfgp}")
+    console.print(f"hero {hero} -> {out}\n-> {win_drivers_cfg_path()}")
+
+
+@wins_app.command("project")
+def wins_project() -> None:
+    """Fit projected wins 1-5 seasons ahead on BBRef player seasons and test it walk-forward -> config/win_drivers.yaml
+    (projection) + reports/projection.md. It is only saved when it beats 'he repeats this season' at every horizon."""
+    from nba.model.projection import backtest, choose_shrink, fit_projection, origins, season_rows
+    cfg = load_season_cfg()
+    cv = cfg.contract_value
+    raw = pl.read_parquet(player_seasons_path())
+    d = origins(season_rows(raw, cfg.moneyball.war_per_vorp), cv.horizons)
+    kw = {"weights": cv.season_weights, "min_minutes": cv.min_minutes, "max_minutes": cv.max_minutes,
+          "war_per_vorp": cfg.moneyball.war_per_vorp}
+    k, r0 = choose_shrink(d, cv.first_test, cv.shrink_k, cv.shrink_r0, **kw)
+    res, rows, total = backtest(d, cv.first_test, cv.horizons, k=k, r0=r0, **kw)
+    wins = all(x["rmse"] < x["rmse_naive"] for x in res)
+    fit = fit_projection(d, cv.horizons, k=k, r0=r0, **kw)
+    s0, s1 = int(raw["season"].min()), int(raw["season"].max())
+    star = rows.filter(pl.col("pred") >= 10)
+    solid = rows.filter(pl.col("pred") >= 3)
+    hurt = rows.join(d.select("season", "bbref_id", "m0", "m1"), on=["season", "bbref_id"]).filter(
+        (pl.col("m0") < 900) & (pl.col("m1") >= 1800) & (pl.col("h") == 1))
+
+    def cover(q: pl.DataFrame) -> float:
+        a, p, s = (q[c].to_numpy() for c in ("actual", "pred", "sd"))
+        return float(((a >= p - 1.2816 * s) & (a <= p + 1.2816 * s)).mean())
+    lines = [f"# Projected wins for the seasons ahead ({today().isoformat()})", "",
+             f"Fitted on {raw.height:,} player seasons ({s0} to {s1}, BBRef BPM and minutes; model/projection.py). "
+             f"WAR = {cfg.moneyball.war_per_vorp:g} x VORP, the site's own scale. Players who left the league count "
+             "as 0 wins, so injuries and decline are in the numbers.", "",
+             "## Out of sample", "",
+             f"Walk-forward: every origin season from {cv.first_test} is projected by a model that saw only earlier "
+             f"results. The pull toward average (k = {k:g} minutes, r0 = {r0:+g}) was chosen on seasons before "
+             f"{cv.first_test}. 'Repeat' = he does the same as this season.", "",
+             "| Years ahead | Players | Typical miss (RMSE, wins) | Repeat | r | Repeat r | 80% range held |",
+             "|---:|---:|---:|---:|---:|---:|---:|"]
+    lines += [f"| {x['h']} | {x['n']:,} | **{x['rmse']:.2f}** | {x['rmse_naive']:.2f} | {x['r']:.2f} | "
+              f"{x['r_naive']:.2f} | {x['cover']:.0%} |" for x in res]
+    lines += ["", "The best 10% of players each season (the ones on big contracts):", "",
+              "| Years ahead | Really added | Projected | Repeat | 80% range held |", "|---:|---:|---:|---:|---:|"]
+    lines += [f"| {x['h']} | {x['top_actual']:.1f} | **{x['top_pred']:.1f}** | {x['top_naive']:.1f} | "
+              f"{x['cover_top']:.0%} |" for x in res]
+    lines += ["", f"Ranges: the 80% range held {cover(solid):.0%} of the time for players projected at 3 or more wins, "
+              f"and {total['cover']:.0%} for the sum of the next {total['years']} seasons "
+              f"({total['cover_top']:.0%} for the top 10%). For fringe players it holds more often, because a season "
+              "can't be worth less than nothing.", "",
+              "## Honest limits", "",
+              "- Tested on BPM. The site's impact blend (mRAPM, DARKO, BPM) has no history, so for today's players the "
+              "blend is put on the BPM scale first; that step cannot be tested yet.",
+              "- Tested from full seasons. During a season the starting point is noisier than here.",
+              "- Superstars run high: projections of 10 or more wins came in "
+              f"{(star['pred'] - star['actual']).mean():.1f} wins lower ({star.height} projections, "
+              f"{star['bbref_id'].n_unique()} players). Stars play fewer minutes "
+              "than they used to.",
+              f"- Regulars who missed most of a season (under 900 minutes after 1,800 or more, {hurt.height} cases): "
+              f"projected {hurt['pred'].mean():.1f} wins for the next season, really added "
+              f"{hurt['actual'].mean():.1f}. "
+              "Slightly low for them; a separate term for missed time hardly changed the typical miss, so it was "
+              "left out.",
+              "- Age, minutes and past results only: no injury news, role changes or new teams.", ""]
+    out = paths.root() / "reports" / "projection.md"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    console.print("\n".join(lines))
+    if not wins:
+        console.print("[red]does not beat 'repeat' at every horizon: not saved[/red]")
+        raise typer.Exit(1)
+    conf = load_conf()
+    fit["horizons"] = [{a: ([round(v, 6) for v in b] if isinstance(b, list) else b) for a, b in h.items()}
+                       for h in fit["horizons"]]
+    fit["corr"] = [[round(v, 4) for v in r] for r in fit["corr"]]
+    conf["projection"] = fit | {"seasons": [s0, s1], "rows": raw.height,
+                                "total": {"years": total["years"], "cover": round(float(total["cover"]), 3)},
+                                "test": [{a: round(b, 4) if isinstance(b, float) else b for a, b in x.items()}
+                                         for x in res],
+                                "fit_date": today().isoformat()}
+    save_conf(conf)
+    console.print(f"-> {out}\n-> {win_drivers_cfg_path()}")
+
+
+@wins_app.command("market")
+def wins_market() -> None:
+    """Fit the market price (this season's veteran salaries on last season's box score and age) and test it on
+    left-out players -> config/win_drivers.yaml (market_price) + reports/market_price.md. Only saved when it beats
+    points and age alone."""
+    from nba.clean.snapshot import snapshot_dates
+    from nba.model.front_office import market_training
+    from nba.model.market import cv as market_cv
+    from nba.model.market import fit_market
+    cfg = load_season_cfg()
+    c = cfg.contract_value
+    day = snapshot_dates()[-1]
+    d = market_training(day, cfg)
+    cap = c.cap_lines[cfg.bbref_year].cap
+    lo = cfg.moneyball.min_salary / cap
+    t = market_cv(d, c.market_lambda, lo, c.max_share)
+    fit = fit_market(d, c.market_lambda)
+    m = {k: (t[k]["r2"], t[k]["mae"] * cap / 1e6) for k in ("full", "points")}
+    names = {"pts_pg": "Points", "reb_pg": "Rebounds", "ast_pg": "Assists", "blk_pg": "Blocks", "stl_pg": "Steals",
+             "mpg": "Minutes a game", "games": "Games played"}
+    lines = [f"# Market price ({day})", "",
+             f"What teams pay a veteran with these numbers at this age: {cfg.season} salaries of {d.height} "
+             "players not on rookie-scale deals, from their last season's box score (contracts are signed on past "
+             "production). model/market.py.", "", "## On players left out of the fit", "",
+             f"{t['repeats']} rounds of 10-fold cross-validation:", "",
+             "| Model | Pay explained (R2) | Typical miss |", "|---|---:|---:|",
+             f"| Box score and age | **{m['full'][0]:.2f}** | ${m['full'][1]:.1f}M |",
+             f"| Points and age only | {m['points'][0]:.2f} | ${m['points'][1]:.1f}M |", "",
+             f"The full model had the smaller error in {t['wins']} of {t['repeats']} rounds.", "",
+             "## What moves pay", "", "One standard deviation more of each stat, others held equal:", "",
+             "| Stat | Salary |", "|---|---:|",
+             *[f"| {names[f]} | {'+' if b >= 0 else '-'}${abs(b) * cap / 1e6:.1f}M |"
+               for f, b in sorted(zip(fit["features"], fit["coef"], strict=False), key=lambda x: -x[1])], "",
+             "## Honest limits", "",
+             "- It learns from deals already signed, some of them years ago under a lower cap, so it runs behind "
+             "today's open market.",
+             "- One salary year; no signing dates, so a new deal and an old one count the same.",
+             "- Capped at the player's maximum (25, 30 or 35% of the cap by years in the league). Award-based "
+             "exceptions are not modelled.", ""]
+    out = paths.root() / "reports" / "market_price.md"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    console.print("\n".join(lines))
+    if t["full"]["mae"] >= t["points"]["mae"] or t["full"]["r2"] <= t["points"]["r2"]:
+        console.print("[red]does not beat points and age alone: not saved[/red]")
+        raise typer.Exit(1)
+    conf = load_conf()
+    rnd = {k: [round(v, 6) for v in fit[k]] for k in ("mean", "sd", "coef")}
+    conf["market_price"] = fit | rnd | {"intercept": round(fit["intercept"], 6), "cv_r2": round(t["full"]["r2"], 3),
+                                        "cv_mae_usd": round(t["full"]["mae"] * cap), "fit_date": today().isoformat()}
+    save_conf(conf)
+    console.print(f"-> {out}\n-> {win_drivers_cfg_path()}")
 
 
 def _lc(s: str) -> str:

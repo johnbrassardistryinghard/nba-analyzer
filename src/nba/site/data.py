@@ -49,6 +49,7 @@ def load(date: dt.date | None = None) -> dict:
     from nba.ingest.shots_espn import load_shots_xy
     xy = load_shots_xy(through, since=load_season().first_game_date)
     return {
+        "money": money(d, players),
         "shots_xy": xy, "shot_hex": shot_hex(xy),
         "box_p": box_p, "box_t": box_t, "team_log": team_log, "team_box": team_box_stats(team_log, last_n),
         "box_last_n": last_n, "recent_games": bcfg.recent_games if bcfg else [5, 10], "preds": predictions(d),
@@ -62,6 +63,19 @@ def load(date: dt.date | None = None) -> dict:
         "aw_hist": aw_hist, "history": history, "runs": runs, "pj": pj, "tj": tj,
         "sim_hist": read_history("sim", d),
     }
+
+def money(d: dt.date, players: pl.DataFrame) -> dict | None:
+    """Contract values, market prices, value to his team and cap sheets (model/front_office.py) for every page that
+    shows money, or None: the pages then show this season's worth alone."""
+    from nba.model.front_office import load_day
+    if "war_pace" not in players.columns or "salary" not in players.columns:
+        return None
+    try:
+        return load_day(d, players)
+    except Exception as e:  # additive: never block the site
+        print(f"  money: contract values skipped ({type(e).__name__}: {e})")
+        return None
+
 
 def shot_hex(xy: pl.DataFrame) -> dict[int, dict]:
     """player_id -> shot-chart payload (model/shot_chart.py) from the per-shot store rows (data/shots_xy/)."""

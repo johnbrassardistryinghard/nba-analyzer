@@ -13,7 +13,6 @@ from nba import paths
 from nba.config import load_rapm, load_season, load_shrinkage, load_weights
 from nba.site import brand, theme
 from nba.site.charts.catalog import player_charts, team_charts
-from nba.site.charts.quadrant import quadrant
 from nba.site.components import avatar, chart, fmt, leaderboard, note, section, table
 
 
@@ -220,77 +219,6 @@ def page_awards(D) -> list[dict]:
                                    "VORP, so their odds are flatter." if award == "MVP" else ""), wide=True))
     return secs
 
-MONEY_COLS = [("name", "Player", ""), ("team", "Tm", ""), ("surplus", "Surplus", "usd_signed"),
-              ("value_usd", "Worth", "usd"), ("salary", "Salary", "usd"), ("war_pace", "WAR pace", "1"),
-              ("best_player", "Best", "1"), ("age", "Age", "int"), ("contract_years", "Yrs left", "int")]
-
-def page_money(D) -> list[dict]:
-    from nba.model.money import market_rate, war_pace
-    p, t = D["players"], D["teams"]
-    cfg = load_season().moneyball
-    if cfg is None or "surplus" not in p.columns or p["salary"].drop_nulls().len() == 0:
-        return [section("Moneyball", "<p>No contract data in this snapshot yet.</p>", wide=True)]
-    _, pace = war_pace(p, cfg)
-    rate = market_rate(p["salary"].cast(pl.Float64).fill_null(float("nan")).to_numpy(), pace, cfg)
-    q = p.filter(pl.col("qualified") & pl.col("surplus").is_not_null())
-    games = int(t["games"].median()) if "games" in t.columns else 0
-    bb, op = q.sort("surplus", descending=True).row(0, named=True), q.sort("surplus").row(0, named=True)
-
-    def card(k, team, v, s):
-        lg = brand.logo_url(team) if team else None
-        img = f'<img src="{lg}" alt="" onerror="this.remove()">' if lg else ""
-        return (f'<div class="card" style="--tc:{brand.team_color(team) if team else "var(--blue)"}">'
-                f'<div class="k">{k}</div><div class="v">{img}{html.escape(v)}</div><div class="s">{s}</div></div>')
-    cards = [card("Market price of a win", None, f"{fmt(rate, 'usd')} per WAR",
-                  f"league money above the minimum ÷ wins above replacement ({games} games in)"),
-             card("Best bargain", bb["team"], bb["name"],
-                  f'worth {fmt(bb["value_usd"], "usd")}, paid {fmt(bb["salary"], "usd")}'),
-             card("Biggest overpay", op["team"], op["name"],
-                  f'worth {fmt(op["value_usd"], "usd")}, paid {fmt(op["salary"], "usd")}')]
-    if "team_surplus" in t.columns and t["team_surplus"].drop_nulls().len():
-        te = t.sort("team_surplus", descending=True, nulls_last=True).row(0, named=True)
-        cards.append(card("Most efficient payroll", te["team"], te["team"],
-                          f'{fmt(te["team_surplus"], "usd_signed")} of value over a {fmt(te["payroll"], "usd")} payroll'))
-    from nba.site import money_page, money_wins
-    v3 = money_page.sections(D, section, chart, table, fmt)
-    if v3:  # players-first page (player formula); payroll vs wins kept at the end
-        return v3[:-1] + payroll_vs_wins(t, section) + v3[-1:]
-    secs = [section("", f'<div class="cards">{"".join(cards)}</div>', wide=True, bare=True)]
-    secs += money_wins.sections(D, section, chart, table, fmt)
-    cap = (f"Worth = the minimum salary plus wins above replacement at full-season pace × {fmt(rate, 'usd')} per win "
-           "(WAR = our impact-ensemble VORP × 2.7). Salaries: Basketball-Reference, 2026-27. Qualified players only; "
-           f"after {games} games the pace is still noisy.")
-    secs.append(section("Bargains", table(q.sort("surplus", descending=True).head(20), MONEY_COLS,
-                                          heat_cols={"best_player"}, link=True),
-                        "Paid less than their play is worth at the market price of a win.", how=cap, wide=True))
-    secs.append(section("Overpays", table(q.sort("surplus").head(20), MONEY_COLS, heat_cols={"best_player"},
-                                          link=True), "Same scale. Long injuries show up here: a max salary with "
-                                                      "few games played is worth little so far.", wide=True))
-    if "team_surplus" in t.columns:
-        secs += payroll_vs_wins(t, section)
-        secs.append(section("Team payroll efficiency", table(t.sort("team_surplus", descending=True, nulls_last=True), [
-            ("surplus_rank", "#", "int"), ("team", "Team", ""), ("w", "W", "int"), ("l", "L", "int"),
-            ("payroll", "Payroll", "usd"), ("team_value", "Value produced", "usd"),
-            ("team_surplus", "Surplus", "usd_signed"), ("payroll_per_win", "Payroll per win", "usd"),
-            ("payroll_rank", "Payroll rank", "int")]),
-            "What each team's contracted players are worth against what they are paid.",
-            how="Value produced = the worth of this season's contracted players at full-season pace. Payroll includes "
-            "players who have not played, so injured salary counts against the team. Payroll per win = payroll "
-            "spent so far ÷ wins. Traded players count for their current team.", wide=True))
-    return secs
-
-def payroll_vs_wins(t: pl.DataFrame, section) -> list[dict]:
-    if "payroll" not in t.columns or t["payroll"].drop_nulls().len() == 0:
-        return []
-    tm = t.with_columns((pl.col("payroll") / 1e6).alias("payroll_m"))
-    logos = {x: brand.logo_url(x) for x in tm["team"].to_list() if brand.logo_url(x)}
-    fig = quadrant(tm, "payroll_m", "win_pct", label="team", annotate_top=30, hover=["w", "l"], logos=logos,
-                   height=600, x_title="Payroll ($M)", y_title="Win %",
-                   quadrant_labels=("Paying and winning", "Paying, losing", "Winning on a budget",
-                                    "Cheap and losing"))
-    return [section("Payroll vs wins", chart(fig), "Lines are league medians. Top-left teams win without spending; "
-                    "bottom-right teams spend without winning.", wide=True)]
-
 def page_teams(D) -> list[dict]:
     t = D["teams"].sort("power_rank")
     secs = [section("Team rankings", table(t, [
@@ -492,11 +420,19 @@ def page_methodology(D) -> list[dict]:
     if sc is not None:
         secs.append(section("Moneyball", (
             f"<p>WAR = our impact-ensemble VORP × {sc.war_per_vorp:g} (Basketball-Reference's VORP-to-wins "
-            "convention), at full-season pace. The market price of a win = league salary above the minimum ÷ "
-            "wins above replacement, over players who have played. Worth = the minimum "
-            f"(${sc.min_salary / 1e6:.2f}M) + WAR × that price, so total worth equals total salary. Salaries come "
-            "from Basketball-Reference's contracts page. This is a valuation, not a prediction: nothing here is "
-            "tested out of sample (reports/moneyball.md).</p>"), wide=False))
+            "convention), at full-season pace. The price of a win = league pay above the minimum ÷ wins above "
+            "replacement, over players who have played. <b>Worth</b> = the minimum "
+            f"(${sc.min_salary / 1e6:.2f}M) + WAR × that price, so total worth equals total pay. It is one number, the "
+            "same on every page; the box-score lines on the <a href=\"money.html\">Moneyball</a> page only explain "
+            "it.</p><p><b>Contract value</b> = worth minus salary for every season left, in today's dollars: later "
+            "salaries are divided by the salary cap's growth. Future wins are projected from up to three seasons of "
+            "minutes and impact and from age, fitted on two decades of player seasons, and tested only on seasons "
+            "the model had not seen (reports/projection.md). That test uses BPM, because the impact blend has no "
+            "history. In thousands of simulated futures a player leaves an option year that pays less than he is worth "
+            "and a team drops one that pays more; the range holds the middle 80%. <b>Market price</b> = what teams "
+            "pay a veteran with his box score and age (reports/market_price.md). <b>Value to his team</b> = the rest "
+            "of the season simulated with him and without him. Not covered: medicals, fit, character, draft picks "
+            "and each owner's tax bill. Salaries come from Basketball-Reference's contracts pages.</p>"), wide=False))
     secs.append(section("Weights Studio", (
         "<p>The <a href=\"weights.html\">Weights Studio</a> rebuilds every Best Player score in your browser from the "
         "same 0–100 metric inputs the published rankings use, with your own block and metric weights. At the "

@@ -38,6 +38,13 @@ def test_market_rate_value_and_surplus():
     assert p.filter(pl.col("salary").is_not_null())["value_usd"].sum() == pytest.approx(14.0)  # = total salary
 
 
+def test_dead_money_counts_in_the_price_of_a_win_only():
+    # A is also paid 2.2 by a team that waived him: the league paid 13.2 above the minimum for 10 wins, not 11
+    p, _, rate = add_money(_players().with_columns(dead_salary=pl.Series([2.2, 0.0, 0.0, 0.0])), _teams(), CFG)
+    assert rate == pytest.approx(1.32)
+    assert p["surplus"][0] == pytest.approx(1 + 8 * 1.32 - 9.0)   # against what his own team pays
+
+
 def test_team_payroll_efficiency():
     _, t, _ = add_money(_players(), _teams(), CFG)
     t = {r["team"]: r for r in t.iter_rows(named=True)}

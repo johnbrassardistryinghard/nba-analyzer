@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import shutil
 import socket
 from html.parser import HTMLParser
@@ -80,6 +81,48 @@ def _misaligned(html: str) -> list[int]:
     return bad
 
 
+def _worths(html: str) -> dict[str, list[int]]:
+    """player page name -> the raw numbers in his row, for every linked row of the page's tables (whole dollars)."""
+    out: dict[str, list[int]] = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", html, re.S):
+        if m := re.search(r'href="[^"]*players/([^"]+)\.html"', row):
+            out.setdefault(m[1], []).extend(round(float(v)) for v in re.findall(r'data-v="(-?[\d.]+)"', row))
+    return out
+
+
+def _check_money(out: Path) -> None:
+    """Moneyball: three tabs, and one worth per player on the Moneyball page, his own page and his team's page."""
+    from nba.config import load_season
+    from nba.site.components import fmt
+    page = (out / "money.html").read_text(encoding="utf-8")
+    assert re.findall(r'data-name="(\w+)"', page) == ["players", "tools", "story"]
+    assert "data/money.js?v=" in page and "Team cap sheets" in page and "Worth most to his own team" in page
+    raw = (out / "data" / "money.js").read_text(encoding="utf-8")
+    money = json.loads(raw.removeprefix("window.MONEY=").removesuffix(";"))
+    meta, players = money["meta"], money["players"]
+    assert len(players) >= 400 and len(money["cap"]) == len(money["teams"]) == 30 and money["stars"]
+    assert sum("tot" in q for q in players) >= 250 and sum("lost" in q for q in players) >= 100
+    table = _worths(page)
+    teams = {f.stem: _worths(f.read_text(encoding="utf-8")) for f in (out / "teams").glob("*.html")}
+    on_team = 0
+    for q in players:
+        assert q["worth"] == pytest.approx(meta["minsal"] + max(q["wins"], 0) * meta["rate"], abs=0.006 * meta["rate"])
+        own = (out / "players" / f"{q['k']}.html").read_text(encoding="utf-8")
+        if q["sal"] is not None:
+            assert f"Worth <b>{fmt(q['worth'], 'usd')}</b>" in own, q["n"]
+            assert q["worth"] in teams[q["t"]][q["k"]], q["n"]
+            on_team += 1
+        if q["q"]:
+            assert q["worth"] in table[q["k"]], q["n"]
+        if "tot" in q:   # the contract: the same total everywhere, inside its own range
+            assert q["tot"][1] <= q["tot"][0] <= q["tot"][2] or q["tot"][1] == q["tot"][2], q["n"]
+            assert fmt(q["tot"][0], "usd_signed") in own and round(q["tot"][0]) in table[q["k"]], q["n"]
+        if "w" in q:     # the stat-by-stat lines add up to his wins and his rating
+            assert sum(q["w"]) == pytest.approx(q["wins"], abs=0.06), q["n"]
+            assert q["base"] + sum(q["c"]) + q["def"] + q["rest"] == pytest.approx(q["rt"], abs=0.06), q["n"]
+    assert on_team >= 350 and load_season().moneyball.min_salary == meta["minsal"]
+
+
 @pytest.fixture
 def offline_root(tmp_path, monkeypatch):
     for rel in COPY:
@@ -87,6 +130,10 @@ def offline_root(tmp_path, monkeypatch):
         if src.exists():
             shutil.copytree(src, tmp_path / rel)
     (tmp_path / "data" / "snapshots").mkdir(parents=True)
+    conf = tmp_path / "config" / "season.yaml"   # fewer simulations without each star: same code, a minute less
+    text, n = re.subn(r"to_team_sims: \d+", "to_team_sims: 400", conf.read_text(encoding="utf-8"))
+    assert n == 1
+    conf.write_text(text, encoding="utf-8")
     monkeypatch.setenv("NBA_ROOT", str(tmp_path))
 
     def blocked(*args, **kwargs):
@@ -123,9 +170,10 @@ def test_update_and_site_offline(offline_root):
     assert teams.height == 30 and players.height >= 400
     assert players["best_player"].drop_nulls().len() >= 400
     assert teams["game_rtg"].drop_nulls().len() == 30
-    for kind in ("sim", "awards", "games", "props", "injuries", "sim_adj", "returns"):   # sim v2: return dates
+    for kind in ("sim", "awards", "games", "props", "injuries", "sim_adj", "returns", "contracts", "to_team"):
         assert (snap / f"{kind}.parquet").exists(), kind
-    returns = pl.read_parquet(snap / "returns.parquet")
+    assert meta["contracts"].startswith("ok") and meta["to_team"].startswith("ok")
+    returns = pl.read_parquet(snap / "returns.parquet")   # sim v2: return dates
     assert returns.filter(pl.col("on_roster")).height > 0 and returns["delta"].is_finite().all()
     assert meta["sim"].startswith("ok") and "return dates" in meta["sim"]
     games = pl.read_parquet(snap / "games.parquet")
@@ -158,6 +206,7 @@ def test_update_and_site_offline(offline_root):
     assert [charts.count(f'data-name="{n}"') for n in ("team", "player", "build")] == [1, 1, 1]
     search = (out / "data" / "search.js").read_text(encoding="utf-8")
     assert all(f'"{n}"' in search for n in ("Most Valuable", "This Week", "Charts", "Quadrants"))
+    _check_money(out)
     # every server-built table: a header sits over its column
     pages = [*out.glob("*.html"), *(out / "teams").glob("*.html"), *(out / "games").glob("*.html"),
              *sorted((out / "players").glob("*.html"))[:40]]

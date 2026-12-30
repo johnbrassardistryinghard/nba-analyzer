@@ -26,7 +26,6 @@ from nba.site.pages import (
     page_awards,
     page_dashboard,
     page_methodology,
-    page_money,
     page_outlook,
     page_roles,
     page_teams,
@@ -101,7 +100,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     updated = f"Through {through_s}"
     kickers = {"index.html": f"2026-27 season, stats through {through_s}",
                "thisweek.html": f"Games {D['week']['span']}" if D["week"] else "Week over week",
-               "money.html": "What wins, and what the market pays for it",
+               "money.html": "What every player is worth, and what he is paid",
                "roles.html": "Players outside the stars, grouped by the job they do",
                "awards.html": f"Races as of {through_s}",
                "teams.html": "All 30 teams by power score", "outlook.html": "From 10,000 simulated seasons",
@@ -116,7 +115,6 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
 
     pages = {"index.html": ("Dashboard", page_dashboard),
              "thisweek.html": ("This Week", lambda D: page_thisweek(D, D["week"], persist_r)),
-             "money.html": ("Moneyball", page_money),
              "roles.html": ("Role Players", page_roles), "awards.html": ("Award Races", page_awards),
              "teams.html": ("Team Ratings", page_teams), "outlook.html": ("Season Outlook", page_outlook),
              "standings.html": ("Standings", lambda D: _standings(D)),
@@ -125,6 +123,15 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
         (out / fname).write_text(env.get_template("page.html").render(
             root="", active=fname, title=title, sections=fn(D), footer=footer, banner=banner,
             updated=updated, kicker=kickers.get(fname, "")), encoding="utf-8")
+    from nba.site import money_page
+    tabs, money = money_page.build(D)
+    data = f"window.MONEY={json.dumps(money, separators=(',', ':'))};" if money else ""
+    if data:
+        (out / "data" / "money.js").write_text(data, encoding="utf-8")
+    (out / "money.html").write_text(env.get_template("money.html").render(
+        root="", active="money.html", title="Moneyball", footer=footer, banner=banner, updated=updated,
+        kicker=kickers["money.html"], tabs=tabs, data_ver=hashlib.sha1(data.encode()).hexdigest()[:8] if data else ""),
+        encoding="utf-8")
     from nba.model.report_card import summarize_props
     card = card_html(P["picks"], summarize_props(P["prop_rows"], load_season().games.dispersion)
                      if P["prop_rows"].height else None, preview_ids)

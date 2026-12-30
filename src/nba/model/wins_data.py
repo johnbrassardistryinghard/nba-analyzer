@@ -35,6 +35,16 @@ def load_model():
     p = win_drivers_cfg_path()
     return from_config(yaml.safe_load(p.read_text(encoding="utf-8"))) if p.exists() else None
 
+def load_conf() -> dict:
+    """config/win_drivers.yaml (every frozen fit), or {} before the first one."""
+    p = win_drivers_cfg_path()
+    return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
+
+def save_conf(conf: dict) -> None:
+    win_drivers_cfg_path().write_text(
+        "# Frozen by `nba wins fit|skills|formula|surplus|project|market` (do not edit by hand); see reports/\n"
+        + yaml.safe_dump(conf, sort_keys=False), encoding="utf-8")
+
 def load_formula() -> dict | None:
     """The frozen player formula (config/win_drivers.yaml `player_formula`), or None before `nba wins formula`."""
     import yaml
@@ -53,40 +63,75 @@ def prev_season_table(f: dict) -> pl.DataFrame:
     rp = pl.read_parquet(ref / "rapm_prior.parquet") if (ref / "rapm_prior.parquet").exists() else None
     return prev_ratings(tot, rp, f)
 
-def surplus_base(fi: dict, m, sv: dict | None) -> dict:
-    """Our model's parameters for model/surplus.py::value (season weights from season.yaml, k/r0/age curve frozen)."""
+def last_season_bpm(season: int) -> pl.DataFrame:
+    """player_id, bpm, rapm, min_prev for one past season, from the committed ref files (rapm: that season's RAPM,
+    offense + defense; null for a player without one)."""
+    ref = paths.root() / "data" / "ref"
+    xw = pl.read_parquet(ref / "crosswalk_bbref.parquet").select("bbref_id", pl.col("player_id").cast(pl.Int64))
+    d = pl.read_parquet(player_seasons_path()).filter(pl.col("season") == season).join(
+        xw.unique("bbref_id"), on="bbref_id").select("player_id", "bpm", pl.col("mp").alias("min_prev"))
+    if (ref / "rapm_prior.parquet").exists():
+        rp = pl.read_parquet(ref / "rapm_prior.parquet").select(pl.col("player_id").cast(pl.Int64),
+                                                                (pl.col("o") + pl.col("d")).alias("rapm"))
+        return d.join(rp.unique("player_id"), on="player_id", how="left").unique("player_id", keep="first")
+    return d.with_columns(rapm=pl.lit(None, pl.Float64)).unique("player_id", keep="first")
+
+def surplus_base(fi: dict, rate: float, m, sv: dict | None, curve_scale: float) -> dict:
+    """Our model's parameters for model/surplus.py::value: season weights from season.yaml, k/r0/age curve frozen,
+    wins and dollars on the site's own scale (model/money.py). `box` = the same on the box-score formula's scale."""
     from nba.config import load_season
+    from nba.model.ensemble import REPLACEMENT
+    from nba.model.surplus import scale_curve
     cfg = load_season()
     wd = cfg.win_drivers
+    curve = (sv or {}).get("aging")
     return {"w_cur": wd.surplus_season_weights[0], "w_prev": wd.surplus_season_weights[1],
-            "k": sv["k"] if sv else 0.0, "r0": sv["r0"] if sv else 0.0, "curve": (sv or {}).get("aging"),
-            "def_scale": 1.0, "wins_per_point": m.wins_per_point, "replacement": fi["replacement"],
-            "min_salary": cfg.moneyball.min_salary, "usd_per_win": fi["usd_per_win"]}
+            "k": sv["k"] if sv else 0.0, "r0": sv["r0"] if sv else 0.0, "curve": scale_curve(curve, curve_scale),
+            "now": "r_now", "last": "r_last", "wins_per_point": cfg.moneyball.war_per_vorp,
+            "replacement": REPLACEMENT, "min_salary": cfg.moneyball.min_salary, "usd_per_win": rate,
+            "box": {"now": "pf_rating", "last": "r_last_box", "curve": curve, "wins_per_point": m.wins_per_point,
+                    "replacement": fi["replacement"], "usd_per_win": fi["usd_per_win"]}}
 
-def add_surplus(p: pl.DataFrame, f: dict, fi: dict, m, sv: dict) -> tuple[pl.DataFrame, dict]:
+def add_last_season(p: pl.DataFrame, f: dict, season: int, min_minutes: float) -> tuple[pl.DataFrame, dict]:
+    """Players + r_now (impact), r_last and min_prev (last season's impact, rebuilt from its BPM and RAPM), r_last_box
+    (last season's formula rating) and r_map (this season rebuilt the same way, for fitting only)."""
+    from nba.model.surplus import fit_rating_map, map_rating
+    coef = fit_rating_map(p, min_minutes)
+    last = last_season_bpm(season).select("player_id", "min_prev", map_rating(coef).alias("r_last"))
+    box = prev_season_table(f).select("player_id", (pl.col("off_prev") + pl.col("def_prev")).alias("r_last_box"))
+    p = p.with_columns(pl.col("player_id").cast(pl.Int64)).drop(["min_prev", "r_last", "r_last_box"], strict=False)
+    return p.join(last, on="player_id", how="left").join(box, on="player_id", how="left").with_columns(
+        r_now=pl.col("impact_ensemble"), r_map=map_rating(coef)), {"map": coef}
+
+def add_surplus(p: pl.DataFrame, f: dict, fi: dict, rate: float, m, sv: dict) -> tuple[pl.DataFrame, dict]:
     """Snapshot players + last season's rating, two-season age-adjusted value, deal type, wins each season."""
     from nba.config import load_season
+    from nba.model.projection import to_bpm_scale
     from nba.model.surplus import contract_type, season_wins, value
     cfg = load_season()
     wd = cfg.win_drivers
-    prev = prev_season_table(f)
-    p = p.drop(["min_prev", "off_prev", "def_prev"], strict=False).join(
-        prev, on="player_id", how="left") if "player_id" in p.columns else p
-    p = p.with_columns(pl.col("player_id").cast(pl.Int64))
-    base = surplus_base(fi, m, sv)
+    p, info = add_last_season(p, f, cfg.bbref_year - 1, cfg.contract_value.min_minutes)
+
+    def a(c):
+        return p[c].cast(pl.Float64).fill_null(float("nan")).to_numpy()
+    _, wider = to_bpm_scale(a("impact_ensemble"), a("bpm"), a("total_min"), cfg.contract_value.min_minutes)
+    base = surplus_base(fi, rate, m, sv, 1 / wider)
     p = value(p, base)
     p = season_wins(contract_type(p, cfg.bbref_year, wd.rookie_scale_seasons, wd.surplus_min_deal_max),
-                    m.wins_per_point, fi["replacement"], cfg.regular_season_games)
+                    base["wins_per_point"], base["replacement"], cfg.regular_season_games)
     p = p.with_columns(sv_story=(pl.col("min").fill_null(0) + pl.col("min_prev").fill_null(0))
                        >= wd.surplus_story_min_minutes)
-    return p, {"base": base, "fit": sv}
+    return p, info | {"base": base, "fit": sv}
 
 def _box_through(d: dt.date):
     from nba.ingest.boxscores import load_box
     return load_box(d)
 
-def current_value(date: dt.date | None = None):
-    """(players with factor value + money columns, teams with factor columns, info) for a snapshot date."""
+def current_value(date: dt.date | None = None, players: pl.DataFrame | None = None,
+                  teams: pl.DataFrame | None = None):
+    """(players with factor value, formula and story columns, teams with factor columns, info) for a snapshot date.
+    The site passes its own re-scored players and teams, so every page shows the same worth. info["usd_per_war"] =
+    the price of a win behind value_usd (model/money.py)."""
     import numpy as np
 
     from nba.clean.snapshot import snapshot_dates
@@ -100,13 +145,18 @@ def current_value(date: dt.date | None = None):
         raise FileNotFoundError("config/win_drivers.yaml missing: run `nba wins fit`")
     d = date or snapshot_dates()[-1]
     snap = paths.root() / "data" / "snapshots" / d.isoformat()
-    players, teams = pl.read_parquet(snap / "players.parquet"), pl.read_parquet(snap / "teams.parquet")
+    players = pl.read_parquet(snap / "players.parquet") if players is None else players
+    teams = pl.read_parquet(snap / "teams.parquet") if teams is None else teams
     bp, bt = _box_through(d - dt.timedelta(days=1))
     counts = team_counts_from_box(bt, cfg.bbref_year)
     p, info = add_factor_value(players, bp, counts, m, cfg.win_drivers.replacement_rank,
                                cfg.regular_season_games, teams=teams)
     sal = p["salary"].cast(pl.Float64).fill_null(np.nan).to_numpy() if "salary" in p.columns else None
     if sal is not None and cfg.moneyball:
+        dead = p["dead_salary"].fill_null(0.0).to_numpy() if "dead_salary" in p.columns else 0.0
+        if "war_pace" in p.columns:
+            info["usd_per_war"] = market_rate(sal + dead, p["war_pace"].cast(pl.Float64).fill_null(np.nan).to_numpy(),
+                                              cfg.moneyball)
         pace = p["fwar_pace"].cast(pl.Float64).fill_null(np.nan).to_numpy()
         rate = market_rate(sal, pace, cfg.moneyball)
         worth = np.where(np.isnan(pace), np.nan, cfg.moneyball.min_salary + np.maximum(pace, 0) * rate)
@@ -124,8 +174,8 @@ def current_value(date: dt.date | None = None):
             p = price_players(p, cfg.moneyball.min_salary, rate_f)
             info["formula"]["usd_per_win"] = rate_f
             sv = load_surplus()
-            if sv is not None:
-                p, info["surplus"] = add_surplus(p, f, info["formula"], m, sv)
+            if sv is not None and "usd_per_war" in info and cfg.contract_value is not None:
+                p, info["surplus"] = add_surplus(p, f, info["formula"], info["usd_per_war"], m, sv)
     tf = league_relative(team_factors(counts.with_columns(pl.lit(0).alias("season"))))
     return p, tf, info | {"model": m, "date": d}
 
@@ -232,10 +282,9 @@ def formula_training() -> pl.DataFrame:
                             orb=c("orb_pg") * c("g"), fg3a=c("fg3a_pg") * c("g"))
     return tot.join(xw, on="bbref_id").join(rp.select("player_id", "o", "poss"), on="player_id")
 
-def surplus_pairs(p: pl.DataFrame, prev: pl.DataFrame) -> pl.DataFrame:
-    """Players with a rating both seasons: r_cur, m_cur, r_prev, m_prev, age (this season)."""
-    return p.select(pl.col("player_id").cast(pl.Int64), pl.col("pf_rating").alias("r_cur"),
-                    pl.col("min").alias("m_cur"), "age").join(
-        prev.select("player_id", (pl.col("off_prev") + pl.col("def_prev")).alias("r_prev"),
-                    pl.col("min_prev").alias("m_prev")), on="player_id").drop_nulls(
+def surplus_pairs(p: pl.DataFrame) -> pl.DataFrame:
+    """Players with a rating both seasons: r_cur, m_cur, r_prev, m_prev, age (this season). Both ratings are rebuilt
+    from that season's own BPM and RAPM (add_last_season), so last season is not already inside this season's."""
+    return p.select(pl.col("player_id").cast(pl.Int64), pl.col("r_map").alias("r_cur"), pl.col("min").alias("m_cur"),
+                    pl.col("r_last").alias("r_prev"), pl.col("min_prev").alias("m_prev"), "age").drop_nulls(
         ["r_cur", "m_cur", "r_prev", "m_prev"]).filter((pl.col("m_cur") > 0) & (pl.col("m_prev") > 0))
