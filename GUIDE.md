@@ -105,6 +105,8 @@ Percentages are stored as fractions (0.576) and shown as percents (57.6%). "Per 
 | **Expected eFG (xeFG)** | The eFG% a league-average shooter would post on the same shots, from where they were taken (rim, paint, mid-range, corner 3, above-the-break 3) |
 | **Shot selection** | xeFG minus the league's: are his looks good ones? |
 | **Shot making** | Actual eFG minus xeFG on those shots: does he beat the expectation? Shrunk toward 0 for small samples |
+| **Shot chart (player page)** | Every located shot this season (ESPN coordinates) grouped into 1.5 ft hexagons. Bigger hex = more attempts there; blue = he shoots better than the league from that spot, red = worse. The difference is pulled toward the league's for spots with few shots (8 shots of league average are added), so one lucky make does not turn a hex blue. Players with fewer than 25 located attempts get no chart |
+| **Shot chart (box score)** | Both teams' shots from that game: filled dot = made, x = missed. Pick a player in the menu to highlight his shots |
 
 ### Words used about model accuracy
 

@@ -71,6 +71,13 @@ shot_quality:
     max_unlocated_share: 0.05
     max_box_diff_fga: 2       # ~1 game in 6 has a shot logged twice / missing / on a teammate; worse games are skipped
 
+shot_chart:           # player pages (hexes vs league) and box scores; per-shot store data/shots_xy/ (ESPN spots)
+  hex_size: 1.5         # ft, hex center to corner (about 2.6 ft across)
+  min_fga: 25           # located attempts needed for a chart on a player page
+  diff_clip: 0.15       # color scale ends at FG% 15 points above / below the league's in that hex
+  shrink_fga: 8         # color = (made + 8 x league FG%) / (att + 8) - league FG%: a 2-for-2 hex is not "hot"
+  show_y_max: 32        # ft from the hoop drawn (heaves beyond are left out)
+
 # Cloud runs (--cloud-safe-only: no stats.nba.com) carry these slow-moving columns forward from the newest
 # FULL snapshot (src/nba/clean/carry.py; meta.carried_forward says from when). Fresh values always win.
 cloud_carry_forward:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +31,7 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
     from nba.site.boxscore_pages import player_log_html
     bp = D.get("box_p", pl.DataFrame())
     logs = {k[0]: g for k, g in bp.filter(pl.col("player_id").is_not_null()).group_by("player_id")}         if bp.height else {}
+    hexes = D.get("shot_hex") or {}
     n = 0
     for i, r in enumerate(p.iter_rows(named=True)):
         v = P[i]
@@ -76,6 +78,8 @@ def player_pages(D, env, out: Path, footer: str, updated: str = "") -> int:
             shot=brand.headshot_url(r.get("player_id"), "1040x760"),
             shotq=shot_band(r, lg, min_fga, brand.team_color(r.get("team"))),
             glog=player_log_html(logs[r["player_id"]], D["box_t"], D["recent_games"])
-            if r.get("player_id") in logs else ""), encoding="utf-8")
+            if r.get("player_id") in logs else "",
+            shothex=json.dumps(hexes[r["player_id"]], separators=(",", ":")) if r.get("player_id") in hexes else "",
+            shotatt=hexes[r["player_id"]]["att"] if r.get("player_id") in hexes else 0), encoding="utf-8")
         n += 1
     return n

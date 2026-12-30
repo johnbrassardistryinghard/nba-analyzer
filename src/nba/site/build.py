@@ -78,7 +78,7 @@ def build(out: Path | None = None, date: dt.date | None = None, partial: bool = 
     if gp is not None:
         gp["results"] = results_index(D["box_t"], D["preds"])
         gp["previews"] = sorted(preview_ids)
-    write_box_files(out, D["box_p"], D["box_t"], key_map(D["players"]))
+    write_box_files(out, D["box_p"], D["box_t"], key_map(D["players"]), D.get("shots_xy"))
     (out / "data" / "games.js").write_text(
         f"window.GAMES_DATA={json.dumps(gp, separators=(',', ':'), default=str) if gp else 'null'};", encoding="utf-8")
 

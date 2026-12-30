@@ -46,7 +46,10 @@ def load(date: dt.date | None = None) -> dict:
     bcfg = load_season().boxscores
     last_n = bcfg.recent_games[-1] if bcfg else 10
     team_log = team_game_log(box_t)
+    from nba.ingest.shots_espn import load_shots_xy
+    xy = load_shots_xy(through, since=load_season().first_game_date)
     return {
+        "shots_xy": xy, "shot_hex": shot_hex(xy),
         "box_p": box_p, "box_t": box_t, "team_log": team_log, "team_box": team_box_stats(team_log, last_n),
         "box_last_n": last_n, "recent_games": bcfg.recent_games if bcfg else [5, 10], "preds": predictions(d),
         "lineups": pl.read_parquet(lu_files[-1]) if lu_files else pl.DataFrame(),
@@ -59,6 +62,15 @@ def load(date: dt.date | None = None) -> dict:
         "aw_hist": aw_hist, "history": history, "runs": runs, "pj": pj, "tj": tj,
         "sim_hist": read_history("sim", d),
     }
+
+def shot_hex(xy: pl.DataFrame) -> dict[int, dict]:
+    """player_id -> shot-chart payload (model/shot_chart.py) from the per-shot store rows (data/shots_xy/)."""
+    from nba.model.shot_chart import payload, player_hexes
+    cfg = load_season().shot_chart
+    if xy.height == 0:
+        return {}
+    return {pid: payload(g, cfg) for (pid,), g in player_hexes(xy, cfg).group_by("player_id")}
+
 
 def remaining_schedule(D) -> pl.DataFrame | None:
     """Unplayed games as of this snapshot (cdn.nba.com schedule: cloud-safe, cached for the day)."""

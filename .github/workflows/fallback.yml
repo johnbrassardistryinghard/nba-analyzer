@@ -121,7 +121,7 @@ jobs:
         run: |
           git config user.name "nba-analyzer-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/snapshots data/runs.parquet data/stints data/boxscores data/shots
+          git add data/snapshots data/runs.parquet data/stints data/boxscores data/shots data/shots_xy
           if [ -d posts ]; then git add posts; fi
           git commit -m "snapshot $D (cloud refresh, partial)" || echo "nothing to commit"
           # The local PC job or the owner may have pushed while we ran: replay our commit on top, retrying.

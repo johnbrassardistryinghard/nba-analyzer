@@ -610,7 +610,10 @@ def _shots_espn(src, today: dt.date, start: dt.date, split: dt.date, end: dt.dat
 
 
 @app.command()
-def box(through: str = typer.Option(None, help="Last game date (default yesterday).")) -> None:
+def box(through: str = typer.Option(None, help="Last game date (default yesterday)."),
+        xy_backfill: bool = typer.Option(False, "--xy-backfill", help="Only fill data/shots_xy/ for games in the box "
+                                         "store (cached ESPN summaries first), then check it against data/shots/.")
+        ) -> None:
     """Pull ESPN box scores and shot zones for every final game not yet in data/boxscores/ or data/shots/
     (cloud-safe; the daily update does this too)."""
     _setup_logging(False)
@@ -620,6 +623,9 @@ def box(through: str = typer.Option(None, help="Last game date (default yesterda
     from nba.pipeline import _player_ref
     t = _date(through) if through else dt.date.today() - dt.timedelta(days=1)
     ref = _player_ref(pl.DataFrame(schema={"player_id": pl.Int64, "name": pl.Utf8, "team": pl.Utf8}))
+    if xy_backfill:
+        _xy_backfill(t, ref, load_overrides())
+        return
     sched = NbaLiveSource().fetch(dt.date.today())["schedule"]
     added, failed = BoxScoreSource().update(sched, t, ref, load_overrides())
     from nba.ingest.shots_espn import ShotSource, load_shots
@@ -632,6 +638,28 @@ def box(through: str = typer.Option(None, help="Last game date (default yesterda
                   f"{p.height} player rows; {unmatched['espn_id'].n_unique()} players who played have no NBA id")
     if unmatched.height:
         console.print(unmatched.unique("espn_id").select("name", "team").sort("team"))
+
+
+def _xy_backfill(through: dt.date, ref: pl.DataFrame, overrides: pl.DataFrame) -> None:
+    from nba.config import load_season
+    from nba.ingest.shots_espn import ZONES, backfill_xy, load_shots, load_shots_xy, xy_zone_counts
+    season = load_season()
+    added, missing = backfill_xy(through, ref, overrides, since=season.first_game_date)
+    xy = load_shots_xy(through)
+    console.print(f"shot charts: +{added} games; store has {xy['game_id'].n_unique()} games, "
+                  f"{xy.height} shots; {len(missing)} games not in the cache or failing: {missing[:10]}")
+    zones = load_shots(through)
+    cols = [f"{z}_{k}" for z in ZONES for k in ("fga", "fgm")]
+    rebuilt = xy_zone_counts(xy, season.shot_quality.espn)
+    both = sorted(set(zones["game_id"]) & set(rebuilt["game_id"]))
+    same = 0
+    for gid in both:
+        a = zones.filter(pl.col("game_id") == gid).select("espn_id", *cols).sort("espn_id")
+        b = rebuilt.filter(pl.col("game_id") == gid).select("espn_id", *cols).sort("espn_id")
+        a = a.filter(pl.sum_horizontal(cols) > 0)
+        same += a.equals(b)
+    console.print(f"consistency: {same} of {len(both)} games have identical zone counts in data/shots/ and "
+                  f"data/shots_xy/")
 
 
 @app.command()

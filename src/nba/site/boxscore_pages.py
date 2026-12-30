@@ -94,9 +94,12 @@ def _player_row(r: dict, keys: dict[int, str]) -> list:
     return head + [_n(r[c], 1) if c == "min" else r[c] for c in BOX_COLS]
 
 
-def write_box_files(out: Path, players_box: pl.DataFrame, teams_box: pl.DataFrame, keys: dict[int, str]) -> int:
+def write_box_files(out: Path, players_box: pl.DataFrame, teams_box: pl.DataFrame, keys: dict[int, str],
+                    shots_xy: pl.DataFrame | None = None) -> int:
     """data/box/<date>.js per game day: window.BOX[date] = {cols, tcols, games: {id: {t: {team: totals},
-    p: {team: [player rows]}}}}. Player rows: [key, id, name, starter, *BOX_COLS] or [key, id, name, 0, "DNP – …"]."""
+    p: {team: [player rows]}, s: {team: [shots]}}}}. Player rows: [key, id, name, starter, *BOX_COLS] or
+    [key, id, name, 0, "DNP – …"]. Shots (data/shots_xy/, game order): [row index in p[team] (-1 = not in the box
+    score), x, y, made, pa, period, clock_s] for the shot charts (static/shotchart.js)."""
     if teams_box.height == 0:
         return 0
     bdir = out / "data" / "box"
@@ -110,9 +113,18 @@ def write_box_files(out: Path, players_box: pl.DataFrame, teams_box: pl.DataFram
             g["t"][r["team"]] = [r[c] for c in TEAM_COLS]
         day_p = pb.filter(pl.col("game_date") == day).sort(["game_id", "team", "_dnp", "starter", "_m"],
                                                           descending=[False, False, False, True, True])
+        row_of: dict[tuple[str, str, str], int] = {}
         for r in day_p.iter_rows(named=True):
             if r["game_id"] in games:
-                games[r["game_id"]]["p"].setdefault(r["team"], []).append(_player_row(r, keys))
+                rows = games[r["game_id"]]["p"].setdefault(r["team"], [])
+                row_of[(r["game_id"], r["team"], r["espn_id"])] = len(rows)
+                rows.append(_player_row(r, keys))
+        if shots_xy is not None and shots_xy.height:
+            for s in shots_xy.filter(pl.col("game_date") == day).iter_rows(named=True):
+                if s["game_id"] in games:
+                    games[s["game_id"]].setdefault("s", {}).setdefault(s["team"], []).append(
+                        [row_of.get((s["game_id"], s["team"], s["espn_id"]), -1), s["x"], s["y"], int(s["made"]),
+                         s["pa"], s["period"], s["clock_s"]])
         payload = {"cols": BOX_COLS, "tcols": TEAM_COLS, "games": games}
         (bdir / f"{day.isoformat()}.js").write_text(
             f"(window.BOX=window.BOX||{{}})[{json.dumps(day.isoformat())}]="

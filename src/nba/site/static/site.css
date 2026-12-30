@@ -512,3 +512,10 @@ table.data.mini td,table.data.mini th{padding:4px 8px;font-size:13px}
 table.tape{width:100%;max-width:560px}table.tape td,table.tape th{text-align:center}table.tape td.c{color:var(--muted);font-size:12.5px}
 table.props .act{display:block;font-size:12px;font-weight:700}
 @media (max-width:640px){.pcols{grid-template-columns:1fr}.phero .gside .gp{font-size:28px}}
+/* shot charts (static/shotchart.js): player pages and box scores */
+.shotchart{width:100%;max-width:560px;margin:4px auto 0}
+.bxcharts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 4px}
+.bxs{min-width:0}
+.bxsh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+.bxsh select{margin-left:auto;max-width:60%}
+@media (max-width:760px){.bxcharts{grid-template-columns:1fr}}

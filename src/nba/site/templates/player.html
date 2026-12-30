@@ -43,7 +43,9 @@
 {% endif %}
 {{ shotq | safe }}
 <div class="grid" style="margin-top:14px">
-<section><h2>Skill profile</h2>{{ bars | safe }}</section>
+<section><h2>Skill profile</h2>{{ bars | safe }}
+{% if shothex %}<h2 style="margin-top:14px">Shot chart</h2><div class="shotchart" id="shotchart"></div>
+<p class="cap">{{ shotatt }} located shots this season (ESPN spots). Bigger hex = more of his shots from there; color = his FG% there vs the league's at that spot (blue above, red below; hexes with few shots lean toward the league average). Hover a hex for the numbers.</p>{% endif %}</section>
 <section><h2>Best Player score by day</h2>{{ spark | safe }}
 <h2 style="margin-top:14px">Most similar this season</h2><div class="tablewrap"><table class="data"><tbody>
 {% for n, t, k, s, pid in comps %}<tr><td class="l"><span class="pl">{{ avatar(pid, t, n) | safe }}<a href="{{ k }}.html">{{ n }}</a></span></td><td class="l">{{ team_cell(t) | safe }}</td><td>{{ '%.3f' % s }}</td></tr>{% endfor %}
@@ -54,3 +56,5 @@
 {% if glog %}<section class="wide" id="gamelog"><h2>Game log</h2>{{ glog | safe }}</section>{% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{% if shothex %}<script src="../shotchart.js?v={{ js_ver }}"></script>
+<script>window.SHOTHEX={{ shothex | safe }};(function(){const el=document.getElementById("shotchart");const go=()=>SHOTCHART.drawHex(el,window.SHOTHEX);go();let t;window.addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(go,200);});})();</script>{% endif %}{% endblock %}

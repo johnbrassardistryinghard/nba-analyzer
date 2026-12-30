@@ -19,7 +19,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE = REPO / "tests" / "fixtures" / "e2e"
-COPY = ["config", "reports", "posts", "data/ref", "data/stints", "data/boxscores", "data/shots"]
+COPY = ["config", "reports", "posts", "data/ref", "data/stints", "data/boxscores", "data/shots", "data/shots_xy"]
 
 pytestmark = pytest.mark.e2e
 
@@ -96,10 +96,16 @@ def test_update_and_site_offline(offline_root):
     # the site, from that snapshot only
     out = build(out=offline_root / "docs", date=day)
     cfg = SiteCheck(min_total_mb=1.0, required_files=["site.css", "site.js", "data/players.js", "data/games.js",
-                                                     "feed.xml", "page_games.js"])
+                                                     "feed.xml", "page_games.js", "shotchart.js"])
     assert check_docs(out, [p for p, _ in NAV], players.height, cfg) == []
     assert len(list((out / "games").glob("*.html"))) == games.height
     html = (out / "games.html").read_text(encoding="utf-8")
     assert "page_games.js?v=" in html and "Report card" in html
     outlook = (out / "outlook.html").read_text(encoding="utf-8")
     assert "Expected returns" in outlook and "reports/sim.md" in outlook
+    # shot charts (data/shots_xy/): hexes on player pages, every shot in the box files
+    charted = [f for f in (out / "players").glob("*.html") if "window.SHOTHEX=" in f.read_text(encoding="utf-8")]
+    assert len(charted) >= 200 and "shotchart.js?v=" in charted[0].read_text(encoding="utf-8")
+    assert "shotchart.js?v=" in html
+    box = sorted((out / "data" / "box").glob("*.js"))[-1].read_text(encoding="utf-8")
+    assert '"s":{' in box

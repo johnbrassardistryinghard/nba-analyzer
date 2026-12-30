@@ -176,6 +176,15 @@ class Weekly(BaseModel):
     list_n: int = Field(gt=0)          # rows per risers / fallers list
 
 
+class ShotChart(BaseModel):
+    """Shot charts (model/shot_chart.py, static/shotchart.js) from the per-shot store data/shots_xy/."""
+    hex_size: float = Field(1.5, gt=0)        # hex center-to-corner, ft (ESPN spots are whole feet)
+    min_fga: int = Field(25, ge=1)            # located attempts a player needs for a chart on his page
+    diff_clip: float = Field(0.15, gt=0)      # color scale end: FG% this far above/below the league's at that spot
+    shrink_fga: float = Field(8.0, ge=0)      # color uses (made + k x league FG%) / (att + k): few shots stay neutral
+    show_y_max: float = Field(32.0, gt=0)     # ft from the hoop drawn (deeper heaves are left out of the chart)
+
+
 class Boxscores(BaseModel):
     recent_games: list[int] = Field(min_length=1)   # "last N games" averages on player and team pages
     check_grace_days: int = Field(2, ge=0)          # Model Check: a game missing its box score this long fails
@@ -297,6 +306,7 @@ class Season(BaseModel):
     shot_quality: ShotQuality | None = None
     weekly: Weekly | None = None
     boxscores: Boxscores | None = None
+    shot_chart: ShotChart = ShotChart()
     site_check: SiteCheck = SiteCheck()
     feed: Feed = Feed()
     trade: Trade | None = None

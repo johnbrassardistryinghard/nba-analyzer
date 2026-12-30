@@ -198,6 +198,28 @@
       return `<div class="tablewrap"><table class="data box"><thead><tr><th>${teamCell(t)}</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th>` +
         `<th>BLK</th><th>TOV</th><th>FG</th><th>3PT</th><th>FT</th><th>OREB</th><th>PF</th><th>+/-</th></tr></thead><tbody>${body}${foot}</tbody></table></div>`;
     }
+    // shot charts (static/shotchart.js): one half court per team, a player menu highlights one shooter
+    function shotBlock(B, gid, t) {
+      const bg = B.games[gid], shots = bg && bg.s && bg.s[t];
+      if (!shots || !shots.length || !window.SHOTCHART) return "";
+      const rows = bg.p[t] || [], by = {};
+      shots.forEach(s => { const o = by[s[0]] = by[s[0]] || [0, 0]; o[0] += s[3]; o[1] += 1; });
+      const opts = Object.keys(by).map(Number).filter(i => i >= 0).sort((a, b) => by[b][1] - by[a][1])
+        .map(i => `<option value="${i}">${esc(rows[i] ? rows[i][2] : "?")} (${by[i][0]}/${by[i][1]})</option>`).join("");
+      const made = shots.filter(s => s[3]).length;
+      return `<div class="bxs"><div class="bxsh">${teamCell(t)}<span class="muted">${made}/${shots.length} FG</span>` +
+        `<select data-sc="${esc(gid)}" data-team="${esc(t)}" aria-label="Highlight a player"><option value="-1">All players</option>${opts}</select></div>` +
+        `<div class="shotchart" data-scg="${esc(gid)}" data-team="${esc(t)}"></div></div>`;
+    }
+    function drawShotBlocks(B, gid, box) {
+      box.querySelectorAll(".shotchart[data-scg]").forEach(el => {
+        const t = el.dataset.team, bg = B.games[gid], names = (bg.p[t] || []).map(r => r[2]);
+        const sel = box.querySelector(`select[data-sc][data-team="${CSS.escape(t)}"]`);
+        const draw = () => SHOTCHART.drawShots(el, bg.s[t], names, tcolor(t), +(sel ? sel.value : -1));
+        draw();
+        if (sel) sel.addEventListener("change", draw);
+      });
+    }
     function toggleBox(gid, scroll) {
       const g = resById[gid], box = $("bx-" + gid), btn = $("rlist").querySelector(`button[data-box="${CSS.escape(gid)}"]`);
       if (!g || !box) return;
@@ -206,8 +228,13 @@
       if (btn) btn.textContent = open ? "Box score ▴" : "Box score ▾";
       if (open && !box.innerHTML) {
         box.innerHTML = '<p class="muted">Loading…</p>';
-        loadBox(g.d).then(B => { box.innerHTML = boxTable(B, gid, g.a) + boxTable(B, gid, g.h) +
-          '<p class="cap">* started. Minutes are whole minutes (ESPN box score).</p>'; })
+        loadBox(g.d).then(B => {
+          const sc = shotBlock(B, gid, g.a) + shotBlock(B, gid, g.h);
+          box.innerHTML = (sc ? `<div class="bxcharts">${sc}</div><p class="cap">Shot charts: ● made, × missed (ESPN shot ` +
+            "spots, to the foot; shots from the same spot are spread a little). Pick a player to highlight his shots.</p>" : "") +
+            boxTable(B, gid, g.a) + boxTable(B, gid, g.h) + '<p class="cap">* started. Minutes are whole minutes (ESPN box score).</p>';
+          if (sc) drawShotBlocks(B, gid, box);
+        })
           .catch(() => { box.innerHTML = '<p class="muted">Box score unavailable.</p>'; });
       }
       if (open && scroll) box.closest(".gc").scrollIntoView({behavior: "smooth", block: "start"});

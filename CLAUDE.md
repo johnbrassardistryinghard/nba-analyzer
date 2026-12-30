@@ -34,6 +34,7 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - `data/ref/games_2025-26.parquet` – last season's team-game rows (ESPN summaries; `nba games pull-prev`), the game-rating prior (committed)
 - `data/boxscores/{players,teams}/<game_date>.parquet` – ESPN box scores, every final game (committed); `ingest/boxscores.py::load_box`
 - `data/shots/<game_date>.parquet` – ESPN shot-zone counts per player per game (committed); `ingest/shots_espn.py::load_shots`
+- `data/shots_xy/<game_date>.parquet` – ESPN per-shot x/y, made, 2/3, period, clock (committed, shot charts); `load_shots_xy`
 - `data/runs.parquet` – run history (committed); `data/warehouse.duckdb` – views over all snapshots
 - Backfilled snapshots (opening night → 2026-12-07) come from date-filtered stats.nba.com only: no BBRef (BPM/VORP/WS/PER) and no pbpstats on/off, so `fallbacks:` in weights.yaml substitute stats.nba.com proxies (PIE, on-court ratings, STL/BLK per game) and composites re-weight over what is available.
 
@@ -50,7 +51,8 @@ Roadmap: `NBA_Model_Roadmap.md` (kept outside the repo). Work proceeds one phase
 - uv run nba wins pull|fit|value|skills|formula|surplus|pull-aging   # win drivers (four factors → net rating), player skill wins, salary prices
 - uv run nba games pull-prev|ratings|strength|card   # last season's results ; game ratings tune + test → reports/game_ratings.md ;
   player-based strength + blend weights → reports/team_strength.md ; stored picks + props graded → reports/report_card.md
-- uv run nba box                # pull ESPN box scores + shot zones for finals missing from the stores (update does this too)
+- uv run nba box [--xy-backfill] # pull ESPN box scores + shot zones + per-shot x/y for finals missing from the stores
+  (update does this too); --xy-backfill fills data/shots_xy from cached summaries and checks it against data/shots
 - uv run nba shrink estimate|compare ; uv run nba rapm pull|fit [--cv]|history [--latest]|migrate [--rebuild]|espn-compare|prior|prior-test ; uv run nba backtest
 - uv run nba schedule install   # Windows Task Scheduler, 7:00 AM ET, wake + run-if-missed
 - uv run pytest ; uv run ruff check
@@ -224,5 +226,9 @@ The active work queue is **BACKLOG.md**; run `/next` to plan and build the top i
       Model Check "BBRef advanced + contracts present" warns on any non-backfill snapshot without BPM or salary.
       Same day the cloud refresh failed twice (issues #7, #8): BBRef is its player base, so 0 players and a site-build
       crash. run_update now stops right after the join when no source gave players (PipelineError, nothing written).
+- [x] S23 F3 shot charts (2026-12-29): per-shot store data/shots_xy/ (same ESPN summary fetch as the zones; backfill
+      481/481 games, zone counts identical in 480/480). model/shot_chart.py: pointy-top hexes (season.yaml `shot_chart`),
+      FG% vs league per hex shrunk by shrink_fga. static/shotchart.js draws player hexes (player pages, ≥ min_fga) and
+      box-score dots (data/box/<date>.js `s`, player menu); node-tested. daily_update.ps1 + fallback.yml git add it.
 - [ ] Owner to-do: LEBRON CSV (no automatic source found; BBall Index access appears to be app/subscription)
 - [x] Phase 10 backlog: lineups (S6), shot-quality xFG (S7), weekly post (S8), trade machine (S9) all shipped

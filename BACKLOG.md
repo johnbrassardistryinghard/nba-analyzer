@@ -78,7 +78,9 @@ numbers in reports/), but a fitted value replacing a weights.yaml setting is sti
   (0.648 vs 0.643). Starting-uncertainty grid: sd x2 without drift ties drift (CRPS 2.793 vs 2.796), no proposal.
   Goal: sim on the M2 ratings with injury return dates, rating drift and a preseason prior (roster + age curve);
   backtest from every daily snapshot (it has never been backtested).
-- [ ] **S23 · F3 Shot charts**
+- [x] **S23 · F3 Shot charts** (2026-12-29): data/shots_xy/ backfilled, 481/481 games, 84,482 shots (zone counts
+  rebuilt from it match data/shots in 480/480 games); hex chart vs league on 410 player pages, both teams' shot
+  charts with a player menu in every box score.
   Goal: committed per-shot store data/shots_xy/ (backfill from the local ESPN cache); half-court chart on player
   pages and in box scores.
 - [ ] **S24 · M4 Totals and props minutes**
