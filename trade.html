@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Machine · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="alternate" type="application/rss+xml" title="NBA Season Analyzer: posts and game previews" href="feed.xml">
+<link rel="stylesheet" href="site.css?v=4aa83ed8">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body data-root="">
+<header class="top">
+  <a class="brand" href="index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav id="sitenav" aria-label="Main">
+    <a class="navt" href="index.html">Home</a>
+    <a class="navt" href="games.html">Games</a>
+    <div class="navg"><button class="navt" type="button" aria-expanded="false" aria-controls="nm-players">Players<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-players"><a href="players.html">Rankings</a><a href="awards.html">Award Races</a><a href="roles.html">Role Players</a><a href="h2h.html">Compare</a></div></div>
+    <div class="navg"><button class="navt" type="button" aria-expanded="false" aria-controls="nm-teams">Teams<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-teams"><a href="team.html">My Team</a><a href="standings.html">Standings</a><a href="teams.html">Team Ratings</a><a href="outlook.html">Season Outlook</a></div></div>
+    <div class="navg"><button class="navt on" type="button" aria-expanded="false" aria-controls="nm-money">Money<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-money"><a href="money.html">Moneyball</a><a href="trade.html" class="on">Trade Machine</a></div></div>
+    <div class="navg"><button class="navt" type="button" aria-expanded="false" aria-controls="nm-tools">Tools<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-tools"><a href="charts.html">Charts</a><a href="weights.html">Weights Studio</a><a href="methodology.html">Methodology</a></div></div>
+  </nav>
+  <div class="search" role="search">
+    <button class="sbtn" type="button" aria-label="Search players and teams"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <input type="search" placeholder="Search players, teams" autocomplete="off" spellcheck="false" aria-label="Search players, teams and pages"><kbd>/</kbd>
+    <ul class="sres" hidden></ul>
+  </div>
+  <span class="thru">Through Jan 1</span>
+  <button class="nbtn" type="button" aria-expanded="false" aria-controls="sitenav"><svg viewBox="0 0 18 14" width="17" height="13" aria-hidden="true"><path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</button>
+</header>
+<div class="banner">Cloud refresh: box scores are current; position and clutch as of 2026-12-30.</div>
+<main>
+<div class="pagehead"><h1>Trade Machine</h1><p class="subtitle">Make a deal and re-simulate the season</p></div>
+
+<div class="controls tctl">
+  <select id="ta" aria-label="Team 1"></select>
+  <select id="tb" aria-label="Team 2"></select>
+  <select id="tc" aria-label="Team 3 (optional)"></select>
+  <button id="reset" class="wbtn">Clear trade</button><button id="share" class="wbtn">Copy share link</button>
+  <span class="muted" id="copied"></span>
+</div>
+<div class="tcols" id="tcols"></div>
+<div class="tsum" id="tsum"></div>
+<section class="wide"><h2>Rest-of-season outlook</h2><div id="tres"></div></section>
+<p class="cap">Each number is what a player adds to his team's rating at his minutes. The salary check is a simplified rule.</p>
+  <details class="how"><summary>How this works</summary><p>Each player's number is what he adds to his team's rating (points per 100 over a
+  replacement-level player) at his minutes per game: our impact ensemble, scaled by how team net rating tracks the
+  minutes-weighted sum of its players' impact. A trade moves those numbers; the minutes a player brings or frees
+  come from / go to replacement-level players. The salary check is a simplified rule (incoming ≤ 125% of outgoing +
+  $250k); aprons, cap space and exceptions are not modeled. See Methodology and reports/trade.md.</p></details>
+
+</main>
+<footer><span class="flinks"><a href="thisweek.html">This Week</a><a href="methodology.html">Methodology</a><a href="feed.xml">RSS</a></span>Updated Jan 02, 2027 10:04 · stats through 2027-01-01 · 6 games added · coverage: partial
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="search_core.js?v=7aa603e9"></script>
+<script src="site.js?v=7aa603e9"></script>
+<script src="sim_core.js?v=7aa603e9"></script><script src="data/trade.js"></script><script src="page_trade.js?v=7aa603e9"></script><script>NBA.tradePage();</script>
+</body>
+</html>

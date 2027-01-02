@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ernest Udeh Jr. · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="alternate" type="application/rss+xml" title="NBA Season Analyzer: posts and game previews" href="../feed.xml">
+<link rel="stylesheet" href="../site.css?v=4aa83ed8">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body data-root="../">
+<header class="top">
+  <a class="brand" href="../index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav id="sitenav" aria-label="Main">
+    <a class="navt" href="../index.html">Home</a>
+    <a class="navt" href="../games.html">Games</a>
+    <div class="navg"><button class="navt on" type="button" aria-expanded="false" aria-controls="nm-players">Players<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-players"><a href="../players.html" class="on">Rankings</a><a href="../awards.html">Award Races</a><a href="../roles.html">Role Players</a><a href="../h2h.html">Compare</a></div></div>
+    <div class="navg"><button class="navt" type="button" aria-expanded="false" aria-controls="nm-teams">Teams<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-teams"><a href="../team.html">My Team</a><a href="../standings.html">Standings</a><a href="../teams.html">Team Ratings</a><a href="../outlook.html">Season Outlook</a></div></div>
+    <div class="navg"><button class="navt" type="button" aria-expanded="false" aria-controls="nm-money">Money<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-money"><a href="../money.html">Moneyball</a><a href="../trade.html">Trade Machine</a></div></div>
+    <div class="navg"><button class="navt" type="button" aria-expanded="false" aria-controls="nm-tools">Tools<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navm" id="nm-tools"><a href="../charts.html">Charts</a><a href="../weights.html">Weights Studio</a><a href="../methodology.html">Methodology</a></div></div>
+  </nav>
+  <div class="search" role="search">
+    <button class="sbtn" type="button" aria-label="Search players and teams"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <input type="search" placeholder="Search players, teams" autocomplete="off" spellcheck="false" aria-label="Search players, teams and pages"><kbd>/</kbd>
+    <ul class="sres" hidden></ul>
+  </div>
+  <span class="thru">Through Jan 1</span>
+  <button class="nbtn" type="button" aria-expanded="false" aria-controls="sitenav"><svg viewBox="0 0 18 14" width="17" height="13" aria-hidden="true"><path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</button>
+</header>
+
+<main>
+
+<div class="hero" style="--tc:#B5123F;margin-bottom:18px">
+  <img class="watermark" src="https://cdn.nba.com/logos/nba/1610612739/global/D/logo.svg" alt="" onerror="this.remove()">
+  <div class="info">
+    <div class="eyebrow"><img src="https://cdn.nba.com/logos/nba/1610612739/global/D/logo.svg" alt="" onerror="this.remove()"><a href="../teams/CLE.html" style="color:inherit">CLE</a> · C · age 23</div>
+    <h1 class="name" style="margin:10px 0 12px">Ernest Udeh Jr.</h1>
+    <div class="stats">
+      <div class="big"><small>Best Player</small>25.0</div>
+      <div class="mini"><small>PTS</small>0.0</div>
+      <div class="mini"><small>REB</small>1.0</div>
+      <div class="mini"><small>AST</small>0.0</div>
+      <div class="mini"><small>TS%</small>—</div>
+      <span class="tier t7">Bench/Developing</span>
+    </div>
+  </div>
+  <div class="shot"><img src="https://cdn.nba.com/headshots/nba/latest/1040x760/1643640.png" alt="" onerror="this.remove()"></div>
+</div>
+
+
+<p class="warn">⚠ Limited sample; Availability; No defense score</p>
+<div class="cards six" style="margin-bottom:18px">
+
+ <div class="card" style="--tc:#B5123F"><div class="k">Offense</div><div class="n">24.2</div>
+ <div class="bar" style="margin-top:10px"><i style="width:24.2%"></i></div></div>
+
+ <div class="card" style="--tc:#B5123F"><div class="k">Defense</div><div class="n">—</div>
+ <div class="bar" style="margin-top:10px"><i style="width:0%"></i></div></div>
+
+ <div class="card" style="--tc:#B5123F"><div class="k">Impact</div><div class="n">30.2</div>
+ <div class="bar" style="margin-top:10px"><i style="width:30.2%"></i></div></div>
+
+ <div class="card" style="--tc:#B5123F"><div class="k">Two-Way</div><div class="n">—</div>
+ <div class="bar" style="margin-top:10px"><i style="width:0%"></i></div></div>
+
+ <div class="card" style="--tc:#B5123F"><div class="k">Workload</div><div class="n">9.6</div>
+ <div class="bar" style="margin-top:10px"><i style="width:9.6%"></i></div></div>
+
+ <div class="card" style="--tc:#B5123F"><div class="k">Most Valuable</div><div class="n">10.9</div>
+ <div class="bar" style="margin-top:10px"><i style="width:10.9%"></i></div></div>
+
+</div>
+<div class="statline"><span><b>1.0</b> MPG</span><span><b>1</b> games</span>
+ <span>BPM <b>+2.0</b></span>
+ <span>RAPM <b>+0.2</b> ±3.9</span>
+ <span title="Multi-season RAPM: last season's RAPM as the prior ; the rankings use this one">mRAPM <b>+0.2</b></span>
+ <span>DARKO <b>-2.6</b></span>
+ <span>USG <b>42.8%</b></span>
+ </div>
+
+
+
+<div class="grid" style="margin-top:14px">
+<section class="half"><h2>Skill profile</h2><div style="height:420px; width:100%;">                            <div id="83630eb2-9ebc-4a2f-bb72-b658f18430b0" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("83630eb2-9ebc-4a2f-bb72-b658f18430b0")) {                    Plotly.newPlot(                        "83630eb2-9ebc-4a2f-bb72-b658f18430b0",                        [{"hovertemplate":"%{y}: %{x:.0f}th percentile\u003cextra\u003e\u003c\u002fextra\u003e","marker":{"color":"#3987e5","cornerradius":4},"orientation":"h","text":["0","0","0","68","2","100","0","100","0","100","0"],"textfont":{"color":"#b9c3d6"},"textposition":"outside","x":{"dtype":"f8","bdata":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn3WDKfL5UEBvMEU+6wb7PwAAAAAAAFlAAAAAAAAAAAAAAAAAAABZQAAAAAAAAAAAAAAAAAAAWUAAAAAAAAAAAA=="},"y":["Points","Rebounds","Assists","Steals","Blocks","Usage","Turnover %","Def. reb %","OBPM","DBPM","Minutes"],"type":"bar"}],                        {"template":{"layout":{"colorway":["#3987e5","#d95926","#199e70","#c98500","#d55181","#0ca30c","#9085e9","#e66767"],"font":{"color":"#b9c3d6","family":"Inter, Segoe UI, system-ui, sans-serif","size":12},"hoverlabel":{"bgcolor":"#050913","bordercolor":"#28365a","font":{"color":"#eef2f8","family":"Inter, Segoe UI, system-ui, sans-serif","size":12.5}},"legend":{"bgcolor":"rgba(0,0,0,0)","font":{"color":"#b9c3d6"}},"margin":{"b":52,"l":60,"r":24,"t":56},"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","title":{"font":{"color":"#eef2f8","family":"Oswald, Arial Narrow, Segoe UI, sans-serif","size":17},"x":0.01,"xanchor":"left"},"xaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"},"yaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"}}},"shapes":[{"layer":"below","line":{"color":"#28365a","width":1.2},"type":"line","x0":50,"x1":50,"xref":"x","y0":0,"y1":1,"yref":"y domain"}],"xaxis":{"range":[0,116]},"yaxis":{"autorange":"reversed","automargin":true},"margin":{"l":110,"r":10,"t":24},"title":{"text":""},"bargap":0.35,"height":420},                        {"displaylogo": false, "responsive": true}                    )                };            </script>        </div>
+<p class="cap">League percentile among qualified players. The line marks the average player.</p></section>
+
+<section class="half"><h2>Best Player score by day</h2><div style="height:420px; width:100%;">                            <div id="777db90b-8bca-4244-826f-c6962756f1ef" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("777db90b-8bca-4244-826f-c6962756f1ef")) {                    Plotly.newPlot(                        "777db90b-8bca-4244-826f-c6962756f1ef",                        [{"fill":"tozeroy","fillcolor":"rgba(57,135,229,0.12)","hovertemplate":"%{x|%b %d}: %{y:.1f}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#3987e5","width":2.5},"mode":"lines","x":["2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-19","2026-12-20","2026-12-21","2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29","2026-12-30","2026-12-31","2027-01-01","2027-01-02"],"y":{"dtype":"f8","bdata":"ItsQUHx2QkBXLTBj+dhEQPqZ0+DO00RAtcCM5SPeRED1x\u002ff0xxc2QJucyZmceTlA6quEsVnYOUCBXBOBXOM1QEIplEIpNDlAx13cxV08OUBnZmZmZtY4QN22bdu2DTlArNAZrNBRNUBtK3DMOr06QOzHmWLp2jpA60A0Pm3hNkAhXJjUEE07QKBVxpkQCTxA8fNSr6x9OEA3x+zdWmg8QAyeNGqiczVAp+7LYyuyPECYx1YEDac8QI71obE+LDxAXzbBYUPYOECPt6kDO\u002fE4QAQ70\u002fWU\u002fDhA"},"type":"scatter"}],                        {"template":{"layout":{"colorway":["#3987e5","#d95926","#199e70","#c98500","#d55181","#0ca30c","#9085e9","#e66767"],"font":{"color":"#b9c3d6","family":"Inter, Segoe UI, system-ui, sans-serif","size":12},"hoverlabel":{"bgcolor":"#050913","bordercolor":"#28365a","font":{"color":"#eef2f8","family":"Inter, Segoe UI, system-ui, sans-serif","size":12.5}},"legend":{"bgcolor":"rgba(0,0,0,0)","font":{"color":"#b9c3d6"}},"margin":{"b":52,"l":60,"r":24,"t":56},"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","title":{"font":{"color":"#eef2f8","family":"Oswald, Arial Narrow, Segoe UI, sans-serif","size":17},"x":0.01,"xanchor":"left"},"xaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"},"yaxis":{"gridcolor":"#1c2741","linecolor":"#28365a","tickfont":{"color":"#7f8ca6"},"title":{"font":{"color":"#b9c3d6","size":12}},"zerolinecolor":"#28365a"}}},"yaxis":{"range":[13.319590336134453,100]},"margin":{"l":40,"r":10,"t":24,"b":30},"title":{"text":""},"height":420},                        {"displaylogo": false, "responsive": true}                    )                };            </script>        </div></section>
+<section class="half"><h2>Most similar this season</h2><div class="tablewrap"><table class="data"><thead><tr><th>Player</th><th class="l">Team</th><th>Similarity</th></tr></thead><tbody>
+<tr><td><span class="pl"><span class="av sm" style="--tc:#6E8BC4"><span class="ini">SP</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1630590.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1630590.html">Scotty Pippen Jr.</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612763/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">MEM</span></td><td>0.797</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#8E5CD9"><span class="ini">JO</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1629006.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1629006.html">Josh Okogie</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612762/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">UTA</span></td><td>0.701</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#FDBB30"><span class="ini">JW</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1641716.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1641716.html">Jarace Walker</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612754/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">IND</span></td><td>0.667</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#C8A85A"><span class="ini">BM</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1631121.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1631121.html">Bryce McGowens</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612740/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">NOP</span></td><td>0.657</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#FDBB30"><span class="ini">QJ</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1631245.png" alt="" loading="lazy" onerror="this.remove()"></span><a href="1631245.html">Quenton Jackson</a></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612754/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">IND</span></td><td>0.645</td></tr>
+</tbody></table></div></section>
+<section class="half"><h2>Most similar player-seasons (2017–26)</h2><div class="tablewrap"><table class="data"><thead><tr><th>Player</th><th class="l">Team</th><th>Similarity</th></tr></thead><tbody>
+<tr><td><span class="pl"><span class="av sm" style="--tc:#D6213A"><span class="ini">RH</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1641842.png" alt="" loading="lazy" onerror="this.remove()"></span><span>Ron Holland<small class="sub">2025-26</small></span></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612765/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">DET</span></td><td>0.793</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#FFC72C"><span class="ini">GS</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1630611.png" alt="" loading="lazy" onerror="this.remove()"></span><span>Gui Santos<small class="sub">2025-26</small></span></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612744/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">GSW</span></td><td>0.719</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#6E8BC4"><span class="ini">RR</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1641712.png" alt="" loading="lazy" onerror="this.remove()"></span><span>Rayan Rupert<small class="sub">2025-26</small></span></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612763/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">MEM</span></td><td>0.715</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#D4144D"><span class="ini">NJ</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1631107.png" alt="" loading="lazy" onerror="this.remove()"></span><span>Nikola Jović<small class="sub">2025-26</small></span></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612748/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">MIA</span></td><td>0.698</td></tr><tr><td><span class="pl"><span class="av sm" style="--tc:#E03A3E"><span class="ini">BH</span><img src="https://cdn.nba.com/headshots/nba/latest/260x190/1627741.png" alt="" loading="lazy" onerror="this.remove()"></span><span>Buddy Hield<small class="sub">2025-26</small></span></span></td><td class="l"><span class="tm"><img src="https://cdn.nba.com/logos/nba/1610612737/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">ATL</span></td><td>0.694</td></tr>
+</tbody></table></div></section>
+<section class="wide" id="gamelog"><h2>Game log</h2><div class="tablewrap"><table class="data avg"><thead><tr><th></th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>FG%</th><th>3P%</th><th>FT%</th><th>+/-</th></tr></thead><tbody><tr><td class="l">Season</td><td>1</td><td>1.0</td><td>0.0</td><td>1.0</td><td>0.0</td><td>1.0</td><td>0.0</td><td>1.0</td><td>—</td><td>—</td><td>—</td><td>+4.0</td></tr></tbody></table></div><div class="tablewrap" style="margin-top:12px"><table class="data sortable glog"><thead><tr><th>Date</th><th class="l">Opp</th><th class="l">Result</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>FG</th><th>3PT</th><th>FT</th><th>OREB</th><th>PF</th><th>+/-</th></tr></thead><tbody><tr><td class="l" data-v="739956"><a href="../games.html#g=0022601207">Dec 6</a></td><td class="l">vs <a class="tm" href="../teams/ORL.html"><img src="https://cdn.nba.com/logos/nba/1610612753/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">ORL</a></td><td class="l"><b class="neg">L</b> 105-118</td><td>1</td><td><b>0</b></td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td><td data-v="0">0-0</td><td data-v="0">0-0</td><td data-v="0">0-0</td><td>0</td><td>0</td><td data-v="4" class="pos">+4</td></tr><tr><td class="l" data-v="739918"><a href="../games.html#g=0022600144">Oct 29</a></td><td class="l">@ <a class="tm" href="../teams/ATL.html"><img src="https://cdn.nba.com/logos/nba/1610612737/global/D/logo.svg" alt="" loading="lazy" onerror="this.remove()">ATL</a></td><td class="l"><b class="neg">L</b> 111-114</td><td colspan="13" class="l muted">Did not play – Coach&#x27;s decision</td></tr></tbody></table></div><p class="cap">* started. Click a date for the full box score. Box scores from ESPN.</p></section>
+</div>
+
+</main>
+<footer><span class="flinks"><a href="../thisweek.html">This Week</a><a href="../methodology.html">Methodology</a><a href="../feed.xml">RSS</a></span>Updated Jan 02, 2027 10:04 · stats through 2027-01-01 · 6 games added · coverage: partial
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="../search_core.js?v=7aa603e9"></script>
+<script src="../site.js?v=7aa603e9"></script>
+
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><!-- nba-preview --><meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[Preview] Player Rankings · NBA Season Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://cdn.nba.com">
+<link rel="stylesheet" href="site.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body><!-- nba-preview --><div style="position:sticky;top:0;z-index:9999;background:#f5b301;color:#111;font:600 13px/1.4 Inter,system-ui,sans-serif;padding:6px 12px;text-align:center">Preview of branch <code>claude/project-thread-hq31xc</code> @ a4de932: not the live site. <a href="https://johnbrassardistryinghard.github.io/nba-analyzer/" style="color:#111;text-decoration:underline">Open the live site</a></div>
+<header class="top">
+  <a class="brand" href="index.html"><span class="mark"></span>Season Analyzer <span class="yr">26-27</span></a>
+  <nav><a href="index.html" class="">Dashboard</a><a href="thisweek.html" class="">This Week</a><a href="games.html" class="">Games</a><a href="team.html" class="">My Team</a><a href="players.html" class="on">Players</a><a href="weights.html" class="">Weights</a><a href="value.html" class="">Value</a><a href="money.html" class="">Money</a><a href="roles.html" class="">Roles</a><a href="awards.html" class="">Awards</a><a href="teams.html" class="">Teams</a><a href="outlook.html" class="">Outlook</a><a href="trade.html" class="">Trade</a><a href="quadrants.html" class="">Quadrants</a><a href="explore.html" class="">Explore</a><a href="h2h.html" class="">Compare</a><a href="methodology.html" class="">Methodology</a></nav>
+  <span class="live"><i></i>Thru Dec 14</span>
+</header>
+<div class="banner">Cloud refresh: box scores are current; position and clutch as of 2026-12-13.</div>
+<main>
+<div class="pagehead"><div class="kicker">Every player, ranked</div><h1>Player Rankings</h1></div>
+
+<div class="controls">
+  <input id="q" placeholder="Search player…">
+  <select id="team"><option value="">All teams</option></select>
+  <select id="pos"><option value="">All positions</option><option>G</option><option>F</option><option>C</option></select>
+  <select id="conf"><option value="">Both conferences</option><option>East</option><option>West</option></select>
+  <select id="sort"></select>
+  <label><input type="checkbox" id="qual" checked> Qualified only</label>
+  <span id="count" class="muted"></span>
+</div>
+<div class="tablewrap"><table class="data" id="ptable"><thead></thead><tbody></tbody></table></div>
+<p class="cap">Scores are 0–100 percentiles vs qualified players (≥12 G and ≥15 MPG). Click a column to sort; click a name for the player page.</p>
+
+</main>
+<footer>Updated Dec 15, 2026 13:42 · stats through 2026-12-14 · 0 games added · coverage: partial · <a href="methodology.html">Methodology</a>
+<span class="credit">Data: NBA.com · Basketball-Reference · pbpstats · ESPN · DARKO by Kostya Medvedovsky (darko.app). Player headshots and team logos © NBA, loaded from cdn.nba.com. Unofficial fan project.</span></footer>
+<script src="site.js"></script>
+<script src="data/players.js"></script><script>NBA.playersPage();</script>
+</body>
+</html>
